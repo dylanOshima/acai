@@ -76,6 +76,7 @@ export type Action =
   | { type: 'undo' }
   // transport
   | { type: 'play' }
+  | { type: 'note'; note: number; on: boolean; velocity?: number } // on-screen keyboard note on/off (live, not reduced)
   | { type: 'stop' }
   // views
   | { type: 'setView'; view: View }
