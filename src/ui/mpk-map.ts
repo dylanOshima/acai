@@ -186,6 +186,7 @@ export function createMpkMap(h: ScreenHandlers): MpkMap {
         b.querySelector('.mpk-lbl')!.textContent = shownLabel(mm.transport[c]);
         b.classList.toggle('down', a.pressed.has(c));
         b.classList.toggle('hit', hit(a, c, now));
+        b.classList.toggle('hl', hl.has(`transport.${c}`));
       });
       bend.thumb.style.setProperty('--pos', String(0.5 - a.bend / 2));
       mod.thumb.style.setProperty('--pos', String(1 - a.mod));
@@ -201,7 +202,7 @@ export function createMpkMap(h: ScreenHandlers): MpkMap {
         p.classList.toggle('locked', label === LOCKED_LABEL);
         p.classList.toggle('down', a.pressed.has(c));
         p.classList.toggle('hit', hit(a, c, now));
-        p.classList.toggle('hl', hl.has(c));
+        p.classList.toggle('hl', hl.has(`pad.a${n}`) || hl.has(`pad.b${n}`));
       }
 
       knobs.forEach((k, i) => {
@@ -226,6 +227,7 @@ export function createMpkMap(h: ScreenHandlers): MpkMap {
         k.textContent = note % 12 === 0 ? noteName(note) : '';
         k.classList.toggle('down', a.notes.has(note));
         k.classList.toggle('hit', hit(a, `note.${note}`, now));
+        k.classList.toggle('hl', hl.has('keys') || hl.has(`key.${note}`));
       });
     },
   };

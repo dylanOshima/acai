@@ -144,3 +144,14 @@
 .mpk-key.black { background: #000; border-color: var(--teal2); height: 60%; color: transparent; }
 .mpk-key.down, .mpk-key.hit { background: var(--teal); color: var(--bg); box-shadow: 0 0 10px var(--teal); }
 @media (prefers-reduced-motion: reduce) { .mpk-map .hit, .mpk-map .down { box-shadow: none; } }
+
+/* Pulsing lesson highlight (glow 0 -> strong, 1.2s); static strong glow when motion is reduced */
+@keyframes hl-pulse {
+  0%, 100% { box-shadow: 0 0 0 transparent; }
+  50% { box-shadow: var(--glow-strong); }
+}
+.screen .mpk-map .hl, .screen .pd.hl, .screen .kn.hl .cap { animation: hl-pulse 1.2s ease-in-out infinite; }
+.mpk-map .mpk-key.hl { background: var(--teal2); }
+@media (prefers-reduced-motion: reduce) {
+  .screen .mpk-map .hl, .screen .pd.hl, .screen .kn.hl .cap { animation: none; box-shadow: var(--glow-strong); }
+}

@@ -212,6 +212,12 @@ function highlight(c: Ctx, v: unknown, path: string, widgetIds: ReadonlySet<stri
       if (!/^knob\.[1-8]$/.test(h)) c.e.push(`${p}: unknown knob ${q(h)} (expected knob.1–knob.8)`);
     } else if (h.startsWith('pad.')) {
       if (!/^pad\.[AB][1-8]$/.test(h)) c.e.push(`${p}: unknown pad ${q(h)} (expected pad.A1–pad.B8)`);
+    } else if (h === 'keys') {
+      // all keys on the MPK map
+    } else if (h.startsWith('key.')) {
+      if (!/^key\.\d{1,3}$/.test(h) || Number(h.slice(4)) > 127) c.e.push(`${p}: unknown key ${q(h)} (expected key.0–key.127)`);
+    } else if (h.startsWith('transport.')) {
+      if (!/^transport\.(rew|ff|stop|play|rec)$/.test(h)) c.e.push(`${p}: unknown transport button ${q(h)} (expected transport.rew|ff|stop|play|rec)`);
     } else if (!c.known.has(h)) c.e.push(`${p}: unknown feature id ${q(h)}`);
   });
 }
