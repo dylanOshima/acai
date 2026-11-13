@@ -30,11 +30,11 @@
 .screen .mini i { height: 5px; background: var(--line); }
 .screen .mini i.on { background: var(--teal); }
 
-/* Centre: prompt + widgets, with the lesson card overlaid top-right in the same grid cell
-   (spec §3.3) so the centre grows to fit whichever is taller and nothing is clipped. */
-.screen .centre { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; align-content: start; gap: 8px; min-width: 0; position: relative; }
+/* Centre: prompt, then the lesson card (its own row, right-aligned, spec §3.3), then widgets.
+   The card reserves its own space so it never covers a widget. */
+.screen .centre { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; align-content: start; gap: 8px; min-width: 0; position: relative; }
 .screen .start-prompt-slot { grid-column: 1; grid-row: 1; }
-.screen .widget-host { grid-column: 1; grid-row: 2; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; min-width: 0; }
+.screen .widget-host { grid-column: 1; grid-row: 3; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; min-width: 0; }
 .screen .widget { background: var(--panel); border: 1px solid var(--line); padding: 8px; position: relative; min-height: 120px; min-width: 0; }
 .screen .widget canvas { display: block; width: 100%; min-width: 240px; min-height: 120px; }
 .screen .widget-error { color: var(--teal); padding: 8px; }
@@ -44,7 +44,7 @@
 
 /* Lesson card over the centre widget area (spec §3.3). */
 .screen .lesson-card {
-  grid-column: 1; grid-row: 1 / span 2; justify-self: end; align-self: start; z-index: 5;
+  grid-column: 1; grid-row: 2; justify-self: end; align-self: start; z-index: 5;
   width: min(420px, 100%); max-width: 420px; box-sizing: border-box; max-height: 70vh;
   background: rgba(6, 16, 16, .92); border: 1px solid var(--teal2); box-shadow: var(--glow-strong);
   padding: 12px 14px;
