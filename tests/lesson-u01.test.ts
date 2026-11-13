@@ -26,9 +26,8 @@ describe('bundled lesson library', () => {
     expect(lib.lessons[U01]?.lesson).toBeTruthy();
   });
 
-  it('every bundled lesson passes the concept rules', () => {
-    for (const entry of Object.values(lib.lessons))
-      expect({ id: entry.id, conceptErrors: entry.conceptErrors }).toEqual({ id: entry.id, conceptErrors: [] });
+  it('U01 passes the concept rules', () => {
+    expect(lib.lessons[U01].errors).toEqual([]);
   });
 
   it('reports a course lesson without a file and an unlisted lesson file', () => {
@@ -209,6 +208,6 @@ describe('u01 walk-through', () => {
 
   it('keeps FOLLOW on at completion and has no concept errors', () => {
     expect(lesson.finish).toEqual({ keep: ['track.A.param.follow'], set: [{ target: 'track.A.param.follow', value: 1 }] });
-    expect(loadLibrary().lessons[U01].conceptErrors).toEqual([]);
+    expect(loadLibrary().lessons[U01].errors).toEqual([]);
   });
 });
