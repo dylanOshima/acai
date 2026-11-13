@@ -45,7 +45,7 @@ ALL_CONTROLS.forEach((c, i) => {
 });
 const profile: DeviceProfile = { version: 1, bindings };
 
-type Log = { track: number; what: string; note?: number; time: number }[];
+type Log = { track: number; what: string; note?: number; vel?: number; time: number }[];
 
 /**
  * Spy instruments. The registry trial-creates one instance per plugin on load, then the engine
@@ -61,7 +61,7 @@ function spies(log: Log, counters: { allNotesOff: number }): InstrumentPlugin[] 
       const g = c.createGain();
       return {
         output: g,
-        noteOn: (note, _v, time) => log.push({ track, what: 'on', note, time }),
+        noteOn: (note, vel, time) => log.push({ track, what: 'on', note, vel, time }),
         noteOff: (note, time) => log.push({ track, what: 'off', note, time }),
         setParam: () => {},
         allNotesOff: () => { counters.allNotesOff++; },
@@ -81,6 +81,7 @@ type Rig = {
   press(c: ControlName): void; release(c: ControlName): void; tap(c: ControlName): void;
   knob(c: ControlName, v: number): void;
   noteOn(n: number): void; noteOff(n: number): void;
+  keyDown(key: string): void; keyUp(key: string): void;
 };
 
 async function rig(opts: { stored?: Record<string, string>; noProfile?: boolean; requestAccess?: (() => Promise<MidiAccessLike>) | null } = {}): Promise<Rig> {
@@ -91,6 +92,7 @@ async function rig(opts: { stored?: Record<string, string>; noProfile?: boolean;
   const log: Log = [];
   const counters = { allNotesOff: 0 };
   const seen: Action[] = [];
+  const keyTarget = new EventTarget();
   let now = 0;
   let wall = 0;
   const app = createApp({
@@ -103,7 +105,7 @@ async function rig(opts: { stored?: Record<string, string>; noProfile?: boolean;
     registry: createPluginRegistry(spies(log, counters)),
     tickMs: 0,
     labScheduler: (cb) => { cb(); return () => {}; },
-    keyTarget: new EventTarget(),
+    keyTarget,
     sinks: [(a) => { seen.push(a); }],
   });
   await app.start();
@@ -119,6 +121,8 @@ async function rig(opts: { stored?: Record<string, string>; noProfile?: boolean;
     release: (c) => send(c, 0),
     tap(c) { send(c, 127); send(c, 0); },
     knob: (c, v) => send(c, Math.round(v * 127)),
+    keyDown: (key) => keyTarget.dispatchEvent(Object.assign(new Event('keydown'), { key })),
+    keyUp: (key) => keyTarget.dispatchEvent(Object.assign(new Event('keyup'), { key })),
     noteOn: (n) => input.emit([0x90, n, 100]),
     noteOff: (n) => input.emit([0x80, n, 0]),
   };
@@ -142,6 +146,18 @@ describe('app wiring (v2)', () => {
     r.at(3);
     r.noteOn(67);
     expect(r.log.at(-1)).toMatchObject({ track: 2, what: 'on', note: 67, time: 3 });
+  });
+
+  it('a screen-input note and a MIDI note reach the instrument at the same velocity', async () => {
+    const screen = await rig({ requestAccess: null }); // no MIDI: the screen is the active source
+    screen.keyDown('z'); // default octave 4: note 60
+    screen.keyUp('z');
+    const midi = await rig();
+    midi.noteOn(60); // MIDI velocity 100
+    midi.noteOff(60);
+    const vels = (r: Rig) => r.log.filter((e) => e.what === 'on').map((e) => [e.note, e.vel]);
+    expect(vels(screen)).toEqual([[60, 100]]);
+    expect(vels(midi)).toEqual(vels(screen));
   });
 
   it('ff changes view, skipping locked views; the screen follows', async () => {
