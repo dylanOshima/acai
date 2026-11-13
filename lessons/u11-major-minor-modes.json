@@ -18,7 +18,7 @@
     "locrian"
   ],
   "prerequisites": [
-    "u07-notes-tuning-octaves"
+    "u10-tonal-centers"
   ],
   "competence": "understand",
   "setup": {
