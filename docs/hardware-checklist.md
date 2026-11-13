@@ -23,13 +23,22 @@ Record each step as **Pass**, **Fail** (write what happened), or **Blocked** (wr
 1. Load the page. Confirm a "Click to start" overlay covers the grid.
 2. Click once. Confirm the overlay goes away and the grid is visible.
 3. Confirm the setup screen appears (first run, or after clearing `localStorage`).
-4. Touch each control in the order the screen asks for: pads `a1`–`a8`, pads `b1`–`b8`,
-   knobs 1–8, `rew`, `ff`, `stop`, `play`, `rec`. Confirm each one is recognised as it is touched.
-5. For any transport button that sends nothing the app can see, use the setup screen's skip
-   or bind option, then bind that function to another pad. Note which.
-6. Play a key. Confirm sound comes out of the selected track's instrument.
-7. Turn a knob. Confirm the setup screen reports whether it is absolute or relative. Note which.
-8. Finish setup. Reload the page. Confirm the setup screen does not reappear.
+4. Confirm the setup screen says "AKAI MPK Mini Plus detected" and asks for a **Quick check:
+   pads**. If it doesn't, write down the MIDI input name shown by Chrome; the name match in
+   `src/midi-input/factory.ts` may need changing.
+5. With Pad Bank A selected, hit pad 1. Record which of these you see:
+   - "Factory layout found: all 16 pads are set": the factory guess was right for pads.
+   - "isn't on the factory layout": the screen then asks for each pad by name. Confirm the
+     prompts are clear, including the Bank B switch before Pad 1 (Bank B).
+6. Turn knob 1. Record the same outcome for knobs.
+7. Press each transport button when asked. For any button that sends nothing the app can see,
+   click Skip, then bind that function to another pad in Map mode. Note which.
+8. Confirm setup closes by itself after the last transport button and the grid appears.
+9. In DevTools, copy `localStorage['acai.midiProfile']` into the test notes. These numbers let
+   a later change correct the factory profile and add the transport buttons to it, so a
+   factory-default MPK needs no setup at all. Note whether any knob shows `"relative": true`.
+10. Play a key. Confirm sound comes out of the selected track's instrument.
+11. Reload the page. Confirm the setup screen does not reappear.
 
 ## 2. Record with a leading pause
 

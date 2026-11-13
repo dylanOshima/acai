@@ -22,3 +22,10 @@ body { margin:0; background:var(--bg); color:var(--fg); font-family:system-ui,sa
 .map-action.selected { color:var(--fg); background:var(--accent); }
 .start-overlay { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,.85); font-size:2rem; cursor:pointer; }
 .fatal { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; padding:2rem; text-align:center; font-size:1.25rem; background:var(--bg); }
+.setup { max-width:36rem; margin:0 auto; padding:2rem 1rem; }
+.setup [data-role="progress"] { color:var(--dim); font-size:.85rem; margin:0; }
+.setup [data-role="control"] { font-size:1.75rem; font-weight:700; margin:.25rem 0 .5rem; }
+.setup [data-role="prompt"] { font-size:1.1rem; line-height:1.5; }
+.setup [data-role="notice"] { min-height:1.5em; color:var(--accent); }
+.setup [data-role="skip"] { font:inherit; padding:.4rem .9rem; border-radius:4px; border:1px solid var(--dim); background:transparent; color:var(--fg); cursor:pointer; }
+.setup [data-role="captured"] { margin-top:1.5rem; color:var(--dim); font-size:.85rem; columns:2; }

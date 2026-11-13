@@ -1,6 +1,6 @@
 // Pure device-profile logic: setup capture, relative-knob detection, decoding.
 // Nothing here knows any device's note/CC numbers; they come only from the captured profile.
-import { ALL_CONTROLS, KNOB_CONTROLS } from '../types';
+import { ALL_CONTROLS, KNOB_CONTROLS, PAD_CONTROLS } from '../types';
 import type { ControlEvent, ControlName, MidiProfile, RawMidiBinding } from '../types';
 
 export type DeviceProfile = MidiProfile;
@@ -47,19 +47,50 @@ const isKnob = (c: ControlName) => (KNOB_CONTROLS as ControlName[]).includes(c);
 // ---- Setup state machine ----
 export const KNOB_SAMPLES = 4;
 
+// Something worth telling the person about the last message they sent.
+export type SetupNotice =
+  | { kind: 'taken'; control: ControlName } // that physical control is already set as `control`
+  | { kind: 'confirmed'; control: ControlName; count: number } // a check matched; `count` controls set at once
+  | { kind: 'custom'; control: ControlName }; // a check did not match; that group is now set up by hand
+
 export type SetupState = {
-  controls: ControlName[];
+  controls: ControlName[]; // steps, in order (a check step stands in for its whole group)
   index: number;
   bindings: Partial<Record<ControlName, RawMidiBinding>>;
   samples: number[]; // values seen for the knob currently being captured
+  candidate?: MidiProfile; // guessed profile (e.g. factory default) that check steps test
+  checks?: Partial<Record<ControlName, ControlName[]>>; // check step -> the group it vouches for
+  notice?: SetupNotice;
 };
 
-export function setupStart(controls: ControlName[] = ALL_CONTROLS): SetupState {
-  return { controls, index: 0, bindings: {}, samples: [] };
+const GROUPS: ControlName[][] = [PAD_CONTROLS, KNOB_CONTROLS];
+
+/**
+ * Start setup for `controls`. With a `candidate` profile, each fully-covered group (pads,
+ * knobs) collapses to one check step on its first control: if the device sends what the
+ * candidate expects, the whole group is taken from the candidate; otherwise the group is
+ * captured control by control.
+ */
+export function setupStart(controls: ControlName[] = ALL_CONTROLS, candidate?: MidiProfile): SetupState {
+  if (!candidate) return { controls, index: 0, bindings: {}, samples: [] };
+  const checks: Partial<Record<ControlName, ControlName[]>> = {};
+  let steps = [...controls];
+  for (const group of GROUPS) {
+    const members = group.filter((c) => controls.includes(c));
+    if (members.length < 2 || !members.every((c) => candidate.bindings[c])) continue;
+    checks[members[0]] = members;
+    steps = steps.filter((c) => c === members[0] || !members.includes(c));
+  }
+  return { controls: steps, index: 0, bindings: {}, samples: [], candidate, checks };
 }
 
 export const setupCurrent = (s: SetupState): ControlName | null => s.controls[s.index] ?? null;
 export const setupDone = (s: SetupState): boolean => s.index >= s.controls.length;
+/** The group the current step checks in one go, or null for an ordinary capture step. */
+export const setupCheckGroup = (s: SetupState): ControlName[] | null => {
+  const c = setupCurrent(s);
+  return (c && s.checks?.[c]) ?? null;
+};
 
 // Finish the current control (finalising knob relative detection) and move on.
 export function setupAdvance(s: SetupState): SetupState {
@@ -71,14 +102,50 @@ export function setupAdvance(s: SetupState): SetupState {
   return { ...s, bindings, index: s.index + 1, samples: [] };
 }
 
+// Replace the current check step with one capture step per control in its group.
+function expandCheck(s: SetupState, notice: SetupNotice | undefined): SetupState {
+  const control = setupCurrent(s);
+  const group = control && s.checks?.[control];
+  if (!control || !group) return s;
+  const checks = { ...s.checks };
+  delete checks[control];
+  const controls = [...s.controls.slice(0, s.index), ...group, ...s.controls.slice(s.index + 1)];
+  return { ...s, controls, checks, notice };
+}
+
+// Skip leaves an ordinary control unbound. On a check step it declines the guess instead:
+// the group is then captured control by control.
 export function setupSkip(s: SetupState): SetupState {
-  return setupDone(s) ? s : { ...s, index: s.index + 1, samples: [] };
+  if (setupDone(s)) return s;
+  if (setupCheckGroup(s)) return expandCheck(s, undefined);
+  return { ...s, index: s.index + 1, samples: [], notice: undefined };
 }
 
 export function setupFeed(s: SetupState, bytes: ArrayLike<number>): SetupState {
   const control = setupCurrent(s);
   const m = parseMidi(bytes);
   if (!control || !m || m.off) return s;
+
+  const group = setupCheckGroup(s);
+  if (group) {
+    const expected = s.candidate?.bindings[control];
+    if (expected && sameSource(expected, m) && (!isKnob(control) || m.type === 'cc')) {
+      const bindings = { ...s.bindings };
+      for (const c of group) {
+        const b = s.candidate?.bindings[c];
+        if (b && !bindings[c]) bindings[c] = { ...b };
+      }
+      const checks = { ...s.checks };
+      delete checks[control];
+      return {
+        ...s, bindings, checks, index: s.index + 1, samples: [],
+        notice: { kind: 'confirmed', control, count: group.length },
+      };
+    }
+    // Not the expected message: set this group up by hand, starting with this message.
+    return setupFeed(expandCheck(s, { kind: 'custom', control }), bytes);
+  }
+
   const existing = s.bindings[control];
   if (existing) {
     // Knob in progress: collect more values from the same source.
@@ -89,9 +156,11 @@ export function setupFeed(s: SetupState, bytes: ArrayLike<number>): SetupState {
     return s;
   }
   // One physical control cannot claim two logical names.
-  if (Object.values(s.bindings).some((b) => b && sameSource(b, m))) return s;
+  const owner = (Object.keys(s.bindings) as ControlName[]).find((c) => sameSource(s.bindings[c]!, m));
+  if (owner) return s.notice?.kind === 'taken' && s.notice.control === owner ? s : { ...s, notice: { kind: 'taken', control: owner } };
   const binding: RawMidiBinding = { type: m.type, channel: m.channel, number: m.number };
-  const withBinding = { ...s, bindings: { ...s.bindings, [control]: binding }, samples: [m.value] };
+  const keep = s.notice?.kind === 'custom' ? s.notice : undefined;
+  const withBinding = { ...s, bindings: { ...s.bindings, [control]: binding }, samples: [m.value], notice: keep };
   return isKnob(control) && m.type === 'cc' ? withBinding : setupAdvance({ ...withBinding, samples: [] });
 }
 

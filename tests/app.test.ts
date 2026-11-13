@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { OfflineAudioContext } from 'node-web-audio-api';
 import { BINDINGS_KEY, createApp, type App } from '../src/app';
+import { factoryProfileFor } from '../src/midi-input/factory';
 import { createPluginRegistry } from '../src/engine/plugins';
 import { PROFILE_KEY } from '../src/midi-input/device';
 import type { MidiAccessLike, MidiInputLike } from '../src/midi-input/device';
@@ -256,7 +257,8 @@ describe('app wiring', () => {
 
   it('runs first-run setup when no profile is stored, then uses the captured profile', async () => {
     const r = await rig({ noProfile: true });
-    expect(r.root.querySelector('[data-role="prompt"]')?.textContent).toContain('pad.a1');
+    // The fake input is named like an MPK Mini Plus, so setup opens with the factory check.
+    expect(r.root.querySelector('[data-role="control"]')?.textContent).toBe('Quick check: pads');
     expect(r.root.querySelector('.grid')).toBeNull();
     for (const c of ALL_CONTROLS) {
       const b = bindings[c]!;
@@ -271,6 +273,23 @@ describe('app wiring', () => {
     expect(r.root.querySelector('.grid')).not.toBeNull();
     r.tap('pad.a5');
     expect(r.app.getState().selectedTrack).toBe(4);
+  });
+
+  it('first-run setup on an MPK Mini Plus with the factory layout needs one pad, one knob and the transport', async () => {
+    const r = await rig({ noProfile: true });
+    const factory = factoryProfileFor('MPK Mini Plus')!.profile.bindings;
+    const pad = factory['pad.a1']!;
+    const knob = factory['knob.1']!;
+    r.input.emit([0x90 | pad.channel, pad.number, 100]);
+    r.input.emit([0xb0 | knob.channel, knob.number, 64]);
+    for (const c of ['rew', 'ff', 'stop', 'play', 'rec'] as const) r.input.emit([0xb0, bindings[c]!.number, 127]);
+    await Promise.resolve();
+    await Promise.resolve();
+    const saved = JSON.parse(r.storage.data[PROFILE_KEY]).bindings;
+    expect(saved['pad.b8']).toEqual(factory['pad.b8']);
+    expect(saved['knob.8']).toEqual(factory['knob.8']);
+    expect(saved.rec).toEqual(bindings.rec);
+    expect(r.root.querySelector('.grid')).not.toBeNull();
   });
 
   it('autosaves the project and restores it on the next start', async () => {

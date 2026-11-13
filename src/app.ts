@@ -30,6 +30,7 @@ import { createSession, reduce, type Catalog, type SessionState } from './sessio
 import { createAutosaver, restoreProject, type Autosaver, type KeyValueStorage } from './session/storage';
 import { render, type CellRef, type RenderStatus } from './ui/render';
 import { mountSetup, type SetupScreen } from './ui/setup';
+import { factoryProfileFor } from './midi-input/factory';
 import type { Action, Clip, NoteEvent, Param } from './types';
 
 export const BINDINGS_KEY = 'acai.bindings';
@@ -380,7 +381,9 @@ export function createApp(options: AppOptions): App {
     if (setup || !device) return;
     const dev = device;
     if (capture) dev.setCapture(true);
-    const screen = mountSetup(root);
+    // A recognised controller gets one-touch checks against its factory layout.
+    const factory = deviceStatus.state === 'connected' ? factoryProfileFor(deviceStatus.name) : null;
+    const screen = mountSetup(root, factory ? { candidate: factory.profile, deviceLabel: factory.label } : {});
     setup = screen;
     void screen.done.then((profile) => {
       if (setup !== screen) return;

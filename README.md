@@ -35,8 +35,13 @@ corepack pnpm dev
 Chrome or Edge, with the MPK connected, then click anywhere once. The click starts audio;
 Chrome does not allow audio to start without a user gesture.
 
-On first run the app shows a setup screen that asks you to touch each control once, so it
-can learn what your MPK sends. The result is saved in the browser's `localStorage` and can
+On first run the app shows a setup screen so it can learn what your MPK sends. If the MIDI
+input is named like an AKAI MPK Mini Plus, setup assumes the factory default program and checks
+it with two touches: hit pad 1 and turn knob 1. If they match, all 16 pads and 8 knobs are set at
+once; if not, that group is set up one control at a time. The transport buttons (Rewind,
+Fast-forward, Stop, Play, Record) are always captured, one press each. Other controllers go
+through the full one-control-at-a-time setup. The factory numbers live in
+`src/midi-input/factory.ts` and have not yet been checked against real hardware. The result is saved in the browser's `localStorage` and can
 be run again from Map mode.
 
 Other scripts:

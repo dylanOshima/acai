@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
-  decode, detectRelative, setupStart, setupFeed, setupSkip, setupAdvance, setupCurrent, setupDone, setupProfile,
+  decode, detectRelative, setupCheckGroup, setupStart, setupFeed, setupSkip, setupAdvance, setupCurrent, setupDone, setupProfile,
 } from '../src/midi-input/profile';
+import { factoryProfileFor } from '../src/midi-input/factory';
 import type { MidiProfile } from '../src/types';
 
 // Arbitrary synthetic numbers; nothing here reflects real hardware.
@@ -108,5 +109,43 @@ describe('decode', () => {
     expect(decode(profile, cc(0, 99, 5))).toEqual({ kind: 'ignored' });
     expect(decode(profile, [0xf8])).toEqual({ kind: 'ignored' });
     expect(decode(profile, [])).toEqual({ kind: 'ignored' });
+  });
+});
+
+describe('setup with a candidate profile', () => {
+  const candidate = {
+    version: 1 as const,
+    bindings: {
+      'pad.a1': { type: 'note' as const, channel: 9, number: 36 },
+      'pad.a2': { type: 'note' as const, channel: 9, number: 37 },
+      'knob.1': { type: 'cc' as const, channel: 0, number: 70 },
+    },
+  };
+
+  it('collapses each fully covered group to one check step', () => {
+    const s = setupStart(['pad.a1', 'pad.a2', 'knob.1', 'knob.2', 'rec'], candidate);
+    // knobs are not fully covered (knob.2 missing), so they stay one step each
+    expect(s.controls).toEqual(['pad.a1', 'knob.1', 'knob.2', 'rec']);
+    expect(setupCheckGroup(s)).toEqual(['pad.a1', 'pad.a2']);
+  });
+
+  it('a knob check only matches a CC from the expected source', () => {
+    const full = { version: 1 as const, bindings: { ...candidate.bindings, 'knob.2': { type: 'cc' as const, channel: 0, number: 71 } } };
+    let s = setupStart(['knob.1', 'knob.2'], full);
+    s = setupFeed(s, cc(1, 70, 10)); // right number, wrong channel
+    expect(s.notice).toEqual({ kind: 'custom', control: 'knob.1' });
+    expect(setupCurrent(s)).toBe('knob.1');
+    expect(s.bindings['knob.1']).toEqual({ type: 'cc', channel: 1, number: 70 });
+  });
+});
+
+describe('factory profiles', () => {
+  it('recognises the MPK Mini Plus by input name and covers pads and knobs only', () => {
+    const f = factoryProfileFor('MPK mini Plus MIDI 1');
+    expect(f?.id).toBe('mpk-mini-plus');
+    expect(Object.keys(f!.profile.bindings)).toHaveLength(24);
+    expect(f!.profile.bindings.rec).toBeUndefined();
+    expect(factoryProfileFor('MPK mini 3')).toBeNull();
+    expect(factoryProfileFor(null)).toBeNull();
   });
 });
