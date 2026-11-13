@@ -1,16 +1,14 @@
-// Project persistence: the .acai.json format and debounced autosave.
-// See docs/mvp/specs/2026-11-13-acai-design.md#saving-and-export and #errors.
+// Project persistence: the .acai.json v2 format and debounced autosave.
+// See docs/mvp/specs/2026-11-13-groovebox-lab-design.md §8 (errors) and §9 (saving and export).
 
-import { EFFECT_SLOTS, NUM_SCENES, NUM_TRACKS, type Clip, type Project } from '../types';
+import { EFFECT_SLOTS, NUM_PATTERNS, NUM_TRACKS, type Project, type StepEvent, type Track } from '../model';
+import type { PluginSlot } from '../types';
 
-export const PROJECT_FILE_VERSION = 1;
-export const AUTOSAVE_KEY = 'acai.project';
+export const PROJECT_FILE_VERSION = 2;
+export const AUTOSAVE_KEY = 'acai.project.v2';
 export const AUTOSAVE_DELAY_MS = 500;
 
-const QUANTIZE_VALUES = [0, 8, 16, 32];
-const LENGTH_SCALES = [0.5, 1, 2];
-
-/** Raised for corrupt or newer-version project data. The message is safe to show the user. */
+/** Raised for corrupt, older (v1) or newer-version project data. The message is safe to show the user. */
 export class ProjectFormatError extends Error {
   constructor(message: string) {
     super(message);
@@ -32,6 +30,7 @@ type Rec = Record<string, unknown>;
 
 const isRecord = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
 function corrupt(detail: string): never {
   throw new ProjectFormatError(`Project file is corrupt: ${detail}.`);
 }
@@ -46,14 +45,14 @@ function expectNum(v: unknown, where: string): number {
   return v as number;
 }
 
+function expectBool(v: unknown, where: string): boolean {
+  if (typeof v !== 'boolean') corrupt(`${where} must be a boolean`);
+  return v as boolean;
+}
+
 function expectArray(v: unknown, length: number, where: string): unknown[] {
   if (!Array.isArray(v) || v.length !== length) corrupt(`${where} must have ${length} entries`);
   return v as unknown[];
-}
-
-function expectOneOf<T>(v: unknown, allowed: readonly T[], where: string): T {
-  if (!allowed.includes(v as T)) corrupt(`${where} has an unsupported value`);
-  return v as T;
 }
 
 function checkParams(v: unknown, where: string): Record<string, number> {
@@ -62,53 +61,50 @@ function checkParams(v: unknown, where: string): Record<string, number> {
   return params as Record<string, number>;
 }
 
-
-function checkPlugin(v: unknown, where: string): { id: string; params: Record<string, number> } {
+function checkPlugin(v: unknown, where: string): PluginSlot {
   const o = expectRecord(v, where);
   if (typeof o.id !== 'string') corrupt(`${where}.id must be a string`);
   return { id: o.id as string, params: checkParams(o.params, where) };
 }
 
-function checkClip(v: unknown, where: string): Clip {
+function checkStep(v: unknown, where: string): StepEvent {
   const o = expectRecord(v, where);
-  const events = o.events;
-  if (!Array.isArray(events)) corrupt(`${where}.events must be an array`);
-  for (const [i, e] of (events as unknown[]).entries()) {
-    const ev = expectRecord(e, `${where}.events[${i}]`);
-    for (const k of ['t', 'dur', 'note', 'vel']) expectNum(ev[k], `${where}.events[${i}].${k}`);
-  }
-  if (typeof o.sync !== 'boolean') corrupt(`${where}.sync must be a boolean`);
   return {
-    length: expectNum(o.length, `${where}.length`),
-    events: events as Clip['events'],
-    volume: expectNum(o.volume, `${where}.volume`),
-    sync: o.sync,
-    quantize: expectOneOf(o.quantize, QUANTIZE_VALUES, `${where}.quantize`) as Clip['quantize'],
-    lengthScale: expectOneOf(o.lengthScale, LENGTH_SCALES, `${where}.lengthScale`) as Clip['lengthScale'],
-    transpose: expectNum(o.transpose, `${where}.transpose`),
+    step: expectNum(o.step, `${where}.step`),
+    note: expectNum(o.note, `${where}.note`),
+    vel: expectNum(o.vel, `${where}.vel`),
+    len: expectNum(o.len, `${where}.len`),
   };
 }
 
-function checkTrack(v: unknown, index: number): Project['tracks'][number] {
+function checkTrack(v: unknown, index: number): Track {
   const where = `track ${index}`;
   const o = expectRecord(v, where);
   const effects = expectArray(o.effects, EFFECT_SLOTS, `${where}.effects`).map((e, i) =>
     e === null ? null : checkPlugin(e, `${where}.effects[${i}]`),
   );
-  const clips = expectArray(o.clips, NUM_SCENES, `${where}.clips`).map((c, i) =>
-    c === null ? null : checkClip(c, `${where}.clips[${i}]`),
-  );
   return {
     instrument: checkPlugin(o.instrument, `${where}.instrument`),
     effects,
     volume: expectNum(o.volume, `${where}.volume`),
-    clips,
+    mute: expectBool(o.mute, `${where}.mute`),
+    solo: expectBool(o.solo, `${where}.solo`),
   };
+}
+
+function checkPattern(v: unknown, index: number): Project['patterns'][number] {
+  const where = `pattern ${index}`;
+  const o = expectRecord(v, where);
+  const lanes = expectArray(o.lanes, NUM_TRACKS, `${where}.lanes`).map((lane, t) => {
+    if (!Array.isArray(lane)) corrupt(`${where}.lanes[${t}] must be an array`);
+    return (lane as unknown[]).map((s, i) => checkStep(s, `${where}.lanes[${t}][${i}]`));
+  });
+  return { bars: expectNum(o.bars, `${where}.bars`), lanes };
 }
 
 /**
  * Parse an .acai.json document. Throws ProjectFormatError with a user-facing message when the
- * text is corrupt or was written by a newer version of the format.
+ * text is corrupt, is an older (v1) format, or was written by a newer version of the format.
  */
 export function parseProject(text: string): Project {
   let raw: unknown;
@@ -119,19 +115,30 @@ export function parseProject(text: string): Project {
   }
   const o = expectRecord(raw, 'top level');
   if (!Number.isInteger(o.version) || (o.version as number) < 1) corrupt('missing or invalid version');
-  if ((o.version as number) > PROJECT_FILE_VERSION) {
+  const version = o.version as number;
+  if (version === 1) {
     throw new ProjectFormatError(
-      `This project was saved by a newer version (${o.version}) of Açaí. This app reads version ${PROJECT_FILE_VERSION}; the current project was kept.`,
+      `This project was saved in an older format (version 1). This app reads version ${PROJECT_FILE_VERSION}, so the project was not loaded.`,
+    );
+  }
+  if (version > PROJECT_FILE_VERSION) {
+    throw new ProjectFormatError(
+      `This project was saved by a newer version (${version}) of Açaí. This app reads version ${PROJECT_FILE_VERSION}; the current project was kept.`,
     );
   }
   const tempo = expectNum(o.tempo, 'tempo');
   const tracks = expectArray(o.tracks, NUM_TRACKS, 'tracks').map((t, i) => checkTrack(t, i));
-  return { version: PROJECT_FILE_VERSION, tempo, tracks };
+  const patterns = expectArray(o.patterns, NUM_PATTERNS, 'patterns').map((p, i) => checkPattern(p, i));
+  const current = expectNum(o.current, 'current');
+  if (!Number.isInteger(current) || current < 0 || current >= NUM_PATTERNS) {
+    corrupt(`current must be a pattern index from 0 to ${NUM_PATTERNS - 1}`);
+  }
+  return { version: PROJECT_FILE_VERSION, tempo, tracks, patterns, current };
 }
 
 /**
  * Load the autosaved project. Returns null when nothing is saved; throws ProjectFormatError
- * when the stored data is corrupt or newer than this app, so the caller can keep its project.
+ * when the stored data is corrupt, older or newer than this app, so the caller can keep its project.
  */
 export function restoreProject(store: KeyValueStorage, key: string = AUTOSAVE_KEY): Project | null {
   const raw = store.getItem(key);
