@@ -44,15 +44,16 @@ export function createRecorder(startTime: number): Recorder {
 /** Each entry is the events added by one overdub pass (same object refs as in the clip). */
 export type OverdubStack = NoteEvent[][];
 
-/** Adds a pass of events (t = loop position; wrapped into [0, length)). Length is unchanged. */
+/** Adds a pass of events (t = loop position; wrapped into [0, length * lengthScale)). Length is unchanged. */
 export function overdub(
   clip: Clip,
   stack: OverdubStack,
   pass: NoteEvent[],
 ): { clip: Clip; stack: OverdubStack } {
+  const loop = clip.length * clip.lengthScale; // x2 clips have a silent second half to write into
   const added = pass.map((e) => ({
     ...e,
-    t: clip.length > 0 ? ((e.t % clip.length) + clip.length) % clip.length : 0,
+    t: loop > 0 ? ((e.t % loop) + loop) % loop : 0,
   }));
   const events = [...clip.events, ...added].sort((a, b) => a.t - b.t);
   return { clip: { ...clip, events }, stack: [...stack, added] };
