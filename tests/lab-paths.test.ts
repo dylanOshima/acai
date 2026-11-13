@@ -43,3 +43,38 @@ describe('lab paths', () => {
     expect(resolve('track.A.param.freq', next, live)).toBe(440);
   });
 });
+
+describe('sounding paths', () => {
+  const withParams = (follow?: number) => {
+    let st = s;
+    st = reduce(st, { type: 'setTarget', path: 'track.A.param.freq', value: 330 }, catalog);
+    return st;
+  };
+  const base: LiveState = { activeNotes: [], bar: 0, step: 0, answers: {} };
+
+  it('fixed mode (no follow param) returns the freq param', () => {
+    const st = withParams();
+    expect(resolve('track.A.sounding.hz', st, base)).toBe(330);
+    expect(resolve('selected.sounding.hz', st, base)).toBe(330);
+    expect(resolve('track.A.sounding.note', st, base)).toBe(Math.round(12 * Math.log2(330 / 440) + 69));
+  });
+  it('malformed sounding paths are undefined', () => {
+    expect(resolve('track.A.sounding', s, base)).toBeUndefined();
+    expect(resolve('track.A.sounding.x', s, base)).toBeUndefined();
+    expect(resolve('track.A.sounding.hz.y', s, base)).toBeUndefined();
+  });
+  it('notes.recent is capped at 16 and metronome.on is 0/1', () => {
+    const recent = Array.from({ length: 20 }, (_, i) => i);
+    expect(resolve('notes.recent', s, { ...base, recent })).toEqual(recent.slice(-16));
+    expect(resolve('notes.recent', s, base)).toEqual([]);
+    expect(resolve('metronome.on', s, base)).toBe(0);
+    expect(resolve('metronome.on', s, { ...base, metronome: true })).toBe(1);
+  });
+  it('sounding and notes.recent are read-only', () => {
+    expect(toAction('track.A.sounding.hz', 1)).toBeUndefined();
+    expect(toAction('selected.sounding.note', 1)).toBeUndefined();
+    expect(toAction('notes.recent', 1)).toBeUndefined();
+    expect(toAction('metronome.on', 1)).toBeUndefined();
+  });
+});
+

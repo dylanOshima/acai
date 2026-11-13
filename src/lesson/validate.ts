@@ -38,7 +38,10 @@ const WRITABLE_TARGETS = [
 ];
 const READONLY_TARGETS = [
   new RegExp(`^pattern\\.lane\\.${T}$`),
-  /^notes\.active$/,
+  new RegExp(`^track\\.${T}\\.sounding\\.(hz|note)$`),
+  /^selected\.sounding\.(hz|note)$/,
+  /^notes\.(active|recent)$/,
+  /^metronome\.on$/,
   new RegExp(`^lesson\\.answer\\.${ID}$`),
 ];
 

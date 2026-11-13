@@ -103,8 +103,11 @@ function mount(el: HTMLElement, ctx: WidgetContext): WidgetInstance {
     wave: num(p.wave, 0), harmonics: num(p.harmonics, 1), rolloff: num(p.rolloff, 1),
   });
 
+  const silent = () => props.frequencyHz === null && props.mode !== 'measured';
+
   function currentPoints(): ScopePoint[] {
     const windowMs = num(props.windowMs, 10);
+    if (silent()) return [{ t: 0, v: 0 }, { t: windowMs, v: 0 }];
     if (props.mode === 'measured') {
       const track = typeof props.track === 'string' && props.track ? props.track : undefined;
       return measuredPoints(ctx.lab.analysis.timeDomain(track), ctx.lab.analysis.sampleRate, windowMs);
@@ -123,7 +126,7 @@ function mount(el: HTMLElement, ctx: WidgetContext): WidgetInstance {
   }
 
   function draw(): void {
-    tag.textContent = tagText(props.mode);
+    tag.textContent = silent() ? 'play a key' : tagText(props.mode);
     const g = canvas.getContext('2d') as CanvasRenderingContext2D | null;
     if (!g) return;
     const windowMs = num(props.windowMs, 10);
@@ -148,7 +151,7 @@ function mount(el: HTMLElement, ctx: WidgetContext): WidgetInstance {
     g.fillText('-1', 6, padT + h);
     g.fillText('amp', 4, padT + h / 2 - 12);
 
-    if (props.showPeriod) {
+    if (props.showPeriod && !silent()) {
       const m = periodMarker(num(props.frequencyHz, 220));
       const x0 = X(m.startMs), x1 = X(Math.min(m.startMs + m.widthMs, windowMs));
       g.fillStyle = theme.chip;
@@ -157,7 +160,7 @@ function mount(el: HTMLElement, ctx: WidgetContext): WidgetInstance {
       g.fillText(`T = ${m.widthMs.toFixed(2)} ms`, x0 + 4, padT + 12);
     }
 
-    const ghost = ghostPoints();
+    const ghost = silent() ? null : ghostPoints();
     if (ghost) {
       g.save();
       g.globalAlpha = 0.35;

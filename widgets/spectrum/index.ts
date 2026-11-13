@@ -81,7 +81,10 @@ function mount(el: HTMLElement, ctx: WidgetContext): WidgetInstance {
   const scale = (): Scale => (props.scale === 'log' ? 'log' : 'linear');
   const maxHz = () => Math.max(num(props.maxHz, 4000), MIN_HZ * 2);
 
+  const silent = () => props.frequencyHz === null && props.mode !== 'measured';
+
   function bars(): Bar[] {
+    if (silent()) return [];
     if (props.mode === 'measured') {
       const track = typeof props.track === 'string' && props.track ? props.track : undefined;
       return measuredBars(ctx.lab.analysis.spectrum(track), ctx.lab.analysis.sampleRate);
@@ -93,7 +96,7 @@ function mount(el: HTMLElement, ctx: WidgetContext): WidgetInstance {
   }
 
   function draw(): void {
-    tag.textContent = tagText(props.mode);
+    tag.textContent = silent() ? 'play a key' : tagText(props.mode);
     const g = canvas.getContext('2d') as CanvasRenderingContext2D | null;
     if (!g) return;
     const padL = 36, padB = 18, padT = 8, padR = 8;

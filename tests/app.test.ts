@@ -237,6 +237,37 @@ describe('app wiring (v2)', () => {
     expect(freqA(r.app)).toBe(400);
   });
 
+  it('live key presses drive a widget bound to selected.sounding.hz (follow mode)', async () => {
+    const base = loadLibrary();
+    const lesson: Lesson = {
+      protocol: 1, id: 'snd', unit: 'u01', title: 'Snd', objective: 'o', concepts: [], prerequisites: [],
+      competence: 'explore', unlocks: [],
+      steps: [{
+        id: 'play', kind: 'hear', title: 'play', body: 'play',
+        modifiers: [{ type: 'set', target: 'track.A.param.follow', value: 1 }],
+        widgets: [{ id: 'ro', type: 'readout', bind: { frequencyHz: 'selected.sounding.hz' } }],
+      }],
+    };
+    const library = loadLibrary({
+      courseJson: { ...base.course, stages: [{ id: 'I', title: 'x', units: [{ id: 'u01', title: 'y', lessons: ['snd'] }] }] },
+      lessonJson: { snd: lesson },
+    });
+    expect(library.lessons.snd.errors).toEqual([]);
+    const r = await rig({ library });
+    r.app.dispatch({ type: 'lessonStart', lessonId: 'snd' });
+    const text = () => r.root.querySelector('[data-widget="ro"]')?.textContent ?? '';
+    expect(text()).toContain('play a key');
+    r.noteOn(60);
+    expect(text()).toContain('261.63 Hz');
+    r.noteOn(69);
+    expect(text()).toContain('440 Hz');
+    expect(text()).toContain('A4');
+    r.noteOff(69);
+    expect(text()).toContain('261.63 Hz');
+    r.noteOff(60);
+    expect(text()).toContain('play a key');
+  });
+
   it('applies step modifiers: knobAssign with limits, ghost props, and drops them on the next step', async () => {
     const r = await rig();
     r.app.dispatch({ type: 'lessonStart', lessonId: U01 });

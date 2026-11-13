@@ -61,4 +61,13 @@ describe('readout widget', () => {
     inst.destroy();
     expect(el.childElementCount).toBe(0);
   });
+
+  it('shows "play a key" for a null (nothing sounding) frequency', () => {
+    const { el, inst } = mountReadout({ frequencyHz: null });
+    expect(el.textContent).toContain('play a key');
+    expect(valueOf(el, 'hz')).toBe('play a key');
+    expect(valueOf(el, 'note')).toBe('—');
+    inst.update({ frequencyHz: 440, fields: ['hz', 'note'] });
+    expect(valueOf(el, 'note')).toBe('A4');
+  });
 });

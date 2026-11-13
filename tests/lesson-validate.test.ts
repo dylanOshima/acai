@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Course, Lesson } from '../src/lesson/types';
-import { isValidTarget, validateCourse, validateLesson, type WidgetSchemas } from '../src/lesson/validate';
+import { isValidTarget, isWritableTarget, validateCourse, validateLesson, type WidgetSchemas } from '../src/lesson/validate';
 
 const featureIds = new Set([
   'view.track', 'view.sound', 'view.learn', 'view.map', 'track.select', 'instrument.lab',
@@ -88,11 +88,17 @@ describe('isValidTarget', () => {
     'track.A.param.freq', 'track.H.volume', 'track.C.mute', 'track.B.instrument', 'selected.param.cutoff',
     'selected.track', 'transport.tempo', 'transport.playing', 'transport.bar', 'transport.step',
     'pattern.bars', 'pattern.lane.D', 'notes.active', 'lesson.answer.freq',
+    'track.A.sounding.hz', 'track.H.sounding.note', 'selected.sounding.hz', 'selected.sounding.note', 'notes.recent', 'metronome.on',
   ])('accepts %s', (p) => expect(isValidTarget(p)).toBe(true));
   it.each([
     'track.I.volume', 'track.A.solo2', 'track.A.param.', 'selected.foo', 'transport.speed',
-    'pattern.lane.Z', 'notes', 'lesson.answer.', 'bogus', '',
+    'pattern.lane.Z', 'notes', 'lesson.answer.', 'bogus', '', 'track.A.sounding', 'track.A.sounding.x', 'selected.sounding', 'metronome', 'metronome.bpm',
   ])('rejects %s', (p) => expect(isValidTarget(p)).toBe(false));
+});
+
+describe('isWritableTarget', () => {
+  it.each(['track.A.sounding.hz', 'selected.sounding.note', 'notes.recent', 'metronome.on'])('rejects writes to %s', (p) =>
+    expect(isWritableTarget(p)).toBe(false));
 });
 
 describe('validateLesson', () => {
