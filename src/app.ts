@@ -27,6 +27,7 @@ import { buildRegistry, capabilities, type Capabilities } from './features/featu
 import { createInputRouter, type InputRouter, type InputSource } from './input/input-router';
 import { createScreenInput, type ScreenInput } from './input/screen-input';
 import { createLabState, type LabState, type Scheduler as LabScheduler } from './lab-state/lab-state';
+import { introducedBy } from './lesson/concepts';
 import { loadLibrary, type Library } from './lesson/library';
 import {
   canAdvance,
@@ -818,6 +819,35 @@ export function createApp(options: AppOptions): App {
     },
   };
 
+  /** Concept ids known from the course baseline plus every step of each completed lesson. */
+  function knownConcepts(): Set<string> {
+    const known = new Set<string>(library.course.baselineConcepts ?? []);
+    for (const id of progress.completed) {
+      const entry = library.lessons[id];
+      if (entry) for (const c of introducedBy(entry.lesson)) known.add(c);
+    }
+    return known;
+  }
+
+  /**
+   * Outside lessons the readout shows only fields whose concept is known. With none known (the
+   * readout was unlocked some other way) it falls back to Hz alone, the one number a beginner
+   * can read without any new vocabulary.
+   */
+  function defaultReadoutFields(): string[] | null {
+    const mod = widgetRegistry.readout;
+    const all = mod?.props.fields?.values;
+    if (!mod?.concepts || !all) return null;
+    const known = knownConcepts();
+    const fields = all.filter((f) => mod.concepts?.({ fields: [f] }).every((c) => known.has(c)));
+    return fields.length ? fields : all.slice(0, 1);
+  }
+
+  function readoutProps(): Record<string, Record<string, unknown>> {
+    const fields = defaultReadoutFields();
+    return fields ? { readout: { fields } } : {};
+  }
+
   function lessonWidgets(lesson: Lesson): WidgetSpec[] {
     for (let i = lessonState.stepIndex; i >= 0; i--) {
       const ws = lesson.steps[i]?.widgets;
@@ -873,7 +903,7 @@ export function createApp(options: AppOptions): App {
       lesson: lesson ? { lesson, state: lessonState, canAdvance: advance } : null,
       learn: learnList(library.course, lessonIndex, progress.completed, resumeSteps()),
       learnSelection,
-      widgets: lesson ? lessonWidgets(lesson) : defaultWidgets(c),
+      widgets: lesson ? lessonWidgets(lesson) : defaultWidgets(c, readoutProps()),
       mpk: { visible: mpkMapVisible, activity: activity.snapshot(), transport: transportLabels(c), now: nowMs() },
     };
   }

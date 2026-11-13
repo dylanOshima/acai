@@ -22,8 +22,12 @@ export { barSteps } from './track-list';
 /** Widgets shown outside a lesson, in this order, when their `widget.<type>` feature is in caps. */
 export const DEFAULT_WIDGET_TYPES = ['oscilloscope', 'spectrum', 'envelope', 'readout'] as const;
 
-export function defaultWidgets(caps: Caps): WidgetSpec[] {
-  return DEFAULT_WIDGET_TYPES.filter((t) => caps.has(`widget.${t}`)).map((t) => ({ id: `default-${t}`, type: t }));
+export function defaultWidgets(caps: Caps, props: Partial<Record<string, Record<string, unknown>>> = {}): WidgetSpec[] {
+  return DEFAULT_WIDGET_TYPES.filter((t) => caps.has(`widget.${t}`)).map((t) => ({
+    id: `default-${t}`,
+    type: t,
+    ...(props[t] ? { props: props[t] } : {}),
+  }));
 }
 
 /**

@@ -10,7 +10,7 @@ import { PROFILE_KEY } from '../src/midi-input/device';
 import type { MidiAccessLike, MidiInputLike } from '../src/midi-input/device';
 import type { DeviceProfile } from '../src/midi-input/profile';
 import { ALL_CONTROLS, type Action, type ControlName, type InstrumentPlugin, type RawMidiBinding } from '../src/model';
-import { PROGRESS_KEY, parseProgress } from '../src/progress/progress';
+import { PROGRESS_KEY, complete, createProgress, parseProgress, serializeProgress, unlock } from '../src/progress/progress';
 import { AUTOSAVE_KEY, parseProject } from '../src/session/storage';
 
 const U01 = 'u01-sound-as-a-wave';
@@ -662,6 +662,25 @@ describe('view tabs with MPK as the source', () => {
     expect(r.root.querySelector('.view-tab.active')?.getAttribute('data-view')).toBe('learn');
     (r.root.querySelector('.view-tab[data-view="step"]') as HTMLButtonElement).click();
     expect(r.app.getState().view).toBe('learn');
+  });
+});
+
+describe('default readout fields follow what is known', () => {
+  const readoutOf = (root: HTMLElement) => root.querySelector('[data-widget="default-readout"]');
+  const fieldsOf = (root: HTMLElement) =>
+    [...(readoutOf(root)?.querySelectorAll('[data-field]') ?? [])].map((n) => n.getAttribute('data-field'));
+  const unlocks = ['widget.readout', 'widget.oscilloscope', 'view.sound'];
+
+  it('after u01 the default readout shows only Hz and Period', async () => {
+    const done = complete(createProgress(), U01, unlocks);
+    const r = await rig({ stored: { [PROGRESS_KEY]: serializeProgress(done) } });
+    expect(fieldsOf(r.root)).toEqual(['hz', 'period']);
+    expect(readoutOf(r.root)?.textContent).not.toMatch(/Cents|MIDI|Note/);
+  });
+
+  it('with the readout unlocked but nothing learned it shows Hz only', async () => {
+    const r = await rig({ stored: { [PROGRESS_KEY]: serializeProgress(unlock(createProgress(), unlocks)) } });
+    expect(fieldsOf(r.root)).toEqual(['hz']);
   });
 });
 
