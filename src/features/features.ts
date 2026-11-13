@@ -59,6 +59,8 @@ export interface CapabilityInput {
   unlocked: Iterable<string>;
   exploreAll?: boolean;
   lessonScope?: Iterable<string> | null;
+  /** Features granted by lesson steps so far; usable (has) while the lesson runs, but not learned. */
+  grants?: Iterable<string>;
   all: Iterable<string>;
 }
 
@@ -70,11 +72,12 @@ export interface Capabilities {
 export function capabilities(input: CapabilityInput): Capabilities {
   const learnedSet = new Set<string>([...input.baseline, ...input.unlocked]);
   const all = new Set<string>(input.all);
+  const grants = new Set<string>(input.grants ?? []);
   const scope = input.lessonScope ? new Set<string>(input.lessonScope) : null;
   return {
     has(id) {
       if (input.exploreAll) return all.has(id);
-      if (!learnedSet.has(id)) return false;
+      if (!learnedSet.has(id) && !grants.has(id)) return false;
       return scope ? scope.has(id) : true;
     },
     learned: (id) => learnedSet.has(id),
