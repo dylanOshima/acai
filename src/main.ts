@@ -1,10 +1,8 @@
-// Browser entry. The only mouse interaction is the click that unlocks audio: Chrome will not
-// start an AudioContext without a user gesture, so the context is created inside that click.
+// Browser entry. Chrome will not start an AudioContext without a user gesture, so the context
+// is created inside the "click to start" gesture; after that the app runs the v2 screen.
 import './ui/style.css';
+import './ui/screen.css';
 import { createApp, type App } from './app';
-import { BINDABLE_ACTIONS, knobLabels } from './control-map/control-map';
-import { createSession } from './session/session';
-import { render } from './ui/render';
 import { createFileActions } from './app-export';
 import { createPluginRegistry } from './engine/plugins';
 import { browserDownload, browserPickFile, mountFileControls, type FileControls } from './ui/file-controls';
@@ -13,23 +11,10 @@ const root = document.getElementById('app');
 if (root) {
   let app: App | null = null;
 
-  // Empty grid behind the "click to start" overlay.
-  const idle = createSession();
-  render(
-    root,
-    idle,
-    knobLabels(idle.mode, { selectedTrack: 0, currentScene: 0, instrumentParams: [], effectParams: [] }),
-    {
-      deviceConnected: true,
-      failedPlugins: [],
-      warnings: [],
-      started: false,
-      recording: null,
-      overdubbing: null,
-      mapActions: BINDABLE_ACTIONS.map((b) => b.label),
-      mapIndex: 0,
-    },
-  );
+  const overlay = document.createElement('div');
+  overlay.className = 'start-overlay';
+  overlay.textContent = 'Click to start Açaí';
+  root.replaceChildren(overlay);
 
   const fail = (e: unknown) => {
     const el = document.createElement('div');
@@ -51,7 +36,15 @@ if (root) {
       const registry = createPluginRegistry();
       let controls: FileControls | null = null;
       const files = createFileActions({ download: browserDownload, pickFile: browserPickFile, registry, onStatus: (s) => controls?.update(s) });
-      app = createApp({ root, ctx, storage, registry, sinks: [files.sink], scheduleRender: (draw) => requestAnimationFrame(draw) });
+      app = createApp({
+        root,
+        ctx,
+        storage,
+        registry,
+        sinks: [files.sink],
+        scheduleRender: (draw) => requestAnimationFrame(() => draw()),
+        requestFrame: (cb) => requestAnimationFrame(cb),
+      });
       const bar = document.createElement('div');
       root.before(bar);
       controls = mountFileControls(bar, app, files, browserPickFile);

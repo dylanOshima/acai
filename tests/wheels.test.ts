@@ -6,8 +6,7 @@ import { createPluginRegistry } from '../src/engine/plugins';
 import { PROFILE_KEY } from '../src/midi-input/device';
 import type { MidiAccessLike, MidiInputLike } from '../src/midi-input/device';
 import type { DeviceProfile } from '../src/midi-input/profile';
-import { AUTOSAVE_KEY, parseProject } from '../src/session/storage';
-import { ALL_CONTROLS, type ControlName, type InstrumentPlugin, type RawMidiBinding } from '../src/types';
+import { ALL_CONTROLS, type ControlName, type InstrumentPlugin, type RawMidiBinding } from '../src/model';
 
 // ---- fakes ----
 type FakeInput = MidiInputLike & { emit(b: number[]): void; state: 'connected' | 'disconnected' };
@@ -38,7 +37,6 @@ ALL_CONTROLS.forEach((c, i) => {
 });
 const profile: DeviceProfile = { version: 1, bindings };
 
-
 function wheelInstrument(log: string[]): InstrumentPlugin {
   return {
     kind: 'instrument', id: 'fm4', name: 'Spy', params: [{ id: 'level', label: 'Level', min: 0, max: 1, default: 0.5 }],
@@ -66,6 +64,7 @@ describe('wheels', () => {
       clock: () => 7,
       registry: createPluginRegistry([wheelInstrument(log)]),
       tickMs: 0,
+      keyTarget: new EventTarget(),
     });
     await app.start();
     input.emit([0xe0, 0x7f, 0x7f]); // full bend up

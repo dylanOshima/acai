@@ -1,37 +1,62 @@
-// App wiring. One-directional flow:
-//   device -> control-map -> actions -> session reducer -> engine + scheduler + render.
-// Live key notes skip the reducer: they go straight to the engine, and to the recorder while
-// recording or overdubbing. Everything with side effects (audio context, MIDI access, storage,
-// clock) is injected so the whole flow runs in tests.
+// App wiring (spec §4). One direction:
+//   midi-input + screen-input -> input-router -> control-map (gated by capabilities from
+//   features + progress + lesson) -> actions -> session -> scheduler / engine -> lab-state -> ui + widgets.
+// Live key notes skip the reducer: they go straight to the engine (and to the live recorder,
+// the lab-state note log and the lesson log). The lesson runtime ticks each animation frame and
+// its effects (apply / restore / complete) are carried out here. Everything with side effects
+// (audio context, MIDI access, storage, clocks, frame loop) is injected so the flow runs in tests.
 import {
-  BINDABLE_ACTIONS,
   createControlMap,
   deserializeBindings,
   handleControl,
+  handleNote,
   knobLabels,
+  padLabels,
   serializeBindings,
   type ControlMapContext,
   type ControlMapState,
+  type KnobAssign,
 } from './control-map/control-map';
 import { createEngine, type Engine } from './engine/engine';
 import { createPluginRegistry, type PluginRegistry } from './engine/plugins';
-import { createScheduler, type Scheduler } from './engine/scheduler';
-import { createMidiDevice, type DeviceStatus, type MidiAccessLike, type MidiDevice } from './midi-input/device';
-import type { DecodeResult } from './midi-input/profile';
+import { createScheduler, type PatternSwitchInfo, type Scheduler, type WrapInfo } from './engine/scheduler';
+import { buildRegistry, capabilities, type Capabilities } from './features/features';
+import { createInputRouter, type InputRouter, type InputSource } from './input/input-router';
+import { createScreenInput, type ScreenInput } from './input/screen-input';
+import { createLabState, type LabState, type Scheduler as LabScheduler } from './lab-state/lab-state';
+import { loadLibrary, type Library } from './lesson/library';
 import {
-  createRecorder,
-  overdub,
-  undoLastOverdub,
-  type OverdubStack,
-  type Recorder,
-} from './recorder/recorder';
-import { clipView } from './recorder/view';
-import { createSession, reduce, type Catalog, type SessionState } from './session/session';
-import { createAutosaver, restoreProject, type Autosaver, type KeyValueStorage } from './session/storage';
-import { render, type CellRef, type RenderStatus } from './ui/render';
-import { mountSetup, type SetupScreen } from './ui/setup';
+  canAdvance,
+  initialLessonState,
+  lessonGrants,
+  lessonScope,
+  reduceLesson,
+  type LessonEffect,
+  type LessonEvent,
+  type LessonState,
+} from './lesson/runtime';
+import type { Lesson } from './lesson/types';
+import { createMidiDevice, type DeviceStatus, type MidiAccessLike, type MidiDevice } from './midi-input/device';
 import { factoryProfileFor } from './midi-input/factory';
-import type { Action, Clip, NoteEvent, Param } from './types';
+import type { DecodeResult } from './midi-input/profile';
+import { STEPS_PER_BAR, VIEWS, type Action, type Param, type StepEvent, type View } from './model';
+import { complete, createProgress, loadProgress, recordAnswer, saveProgress, type Progress } from './progress/progress';
+import {
+  commitQueuedPattern,
+  createSession,
+  MAX_TEMPO,
+  MIN_TEMPO,
+  recordInto,
+  reduce,
+  TRACK_LETTERS,
+  type Catalog,
+  type SessionState,
+} from './session/session';
+import { createAutosaver, restoreProject, type Autosaver, type KeyValueStorage } from './session/storage';
+import { createScreen, defaultWidgets, learnList, notLearnedMask, type LessonIndex, type Screen, type ScreenHandlers, type ScreenModel } from './ui/render';
+import { mountSetup, type SetupScreen } from './ui/setup';
+import { themeTokens } from './ui/theme';
+import { discoverWidgets, type WidgetRegistry, type WidgetSpec } from './widgets/registry';
 
 export const BINDINGS_KEY = 'acai.bindings';
 export const DEFAULT_TICK_MS = 25;
@@ -49,80 +74,160 @@ export type AppOptions = {
   ctx: BaseAudioContext;
   /** Web MIDI access. Omit to use the browser's; pass undefined to mean "not supported". */
   requestAccess?: () => Promise<MidiAccessLike>;
-  /** Profile, bindings and autosave. Omit to run without persistence. */
+  /** Profile, bindings, progress and autosave. Omit to run without persistence. */
   storage?: KeyValueStorage;
-  /** Timeline for recording and scheduling, in seconds (default: ctx.currentTime). */
+  /** Audio timeline for recording and scheduling, in seconds (default: ctx.currentTime). */
   clock?: () => number;
+  /** Wall clock in ms for the lesson runtime (default: performance.now). */
+  now?: () => number;
   registry?: PluginRegistry;
+  /** Lessons and course (default: the bundled, validated library). */
+  library?: Library;
+  widgets?: WidgetRegistry;
   /** Scheduler tick interval in ms (default 25). 0 = no timer; the caller drives tick(). */
   tickMs?: number;
   /** How to run a redraw (default: at once). The browser entry passes requestAnimationFrame. */
   scheduleRender?: (draw: () => void) => void;
+  /** Animation-frame loop driver (lesson tick, widget frames). Omit: the caller drives frame(). */
+  requestFrame?: (cb: (now: number) => void) => void;
+  /** Batches lab-state notifications (default: next animation frame). */
+  labScheduler?: LabScheduler;
+  /** Where the computer keyboard is read (default: the root's window). */
+  keyTarget?: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>;
   sinks?: ActionSink[];
 };
 
+export type AppStatus = {
+  source: InputSource;
+  device: DeviceStatus['state'];
+  failedPlugins: string[];
+  warnings: string[];
+  recording: boolean;
+  lesson: { id: string; step: number } | null;
+};
+
 export type App = {
-  /** Loads plugins, restores the autosave, connects MIDI and draws. Runs setup if no profile exists. */
+  /** Loads plugins, restores the autosave, connects MIDI and draws. Runs setup for a new controller. */
   start(): Promise<void>;
   dispatch(action: Action): void;
   getState(): SessionState;
-  status(): RenderStatus;
+  status(): AppStatus;
+  capabilities(): Capabilities;
+  progress(): Progress;
+  lesson(): LessonState;
   /** One scheduler lookahead window (called by the timer unless tickMs is 0). */
   tick(): void;
+  /** One animation frame: transport position, lesson tick, widget frames. */
+  frame(now?: number): void;
   /** Write any pending autosave now. */
   flush(): void;
   dispose(): void;
 };
 
-type OverdubPass = {
-  track: number;
-  scene: number;
-  events: NoteEvent[];
-  /** notes still held: the pass event and the clock time it started */
-  held: Map<number, { ev: NoteEvent; on: number }>;
+/** Modifiers of the current lesson step (they do not carry between steps). */
+type Mods = {
+  limits: Record<string, [number, number]>;
+  knobAssign: Record<number, string>;
+  ghosts: Record<string, Record<string, unknown>>;
+  /** tracks holding a lesson drone */
+  drones: Set<number>;
 };
 
-const cellKey = (track: number, scene: number) => `${track}:${scene}`;
+/** A live-record pass: notes held now, keyed by note. */
+type RecPass = {
+  track: number;
+  wasEmpty: boolean;
+  held: Map<number, { step: number; vel: number; on: number; stepDur: number }>;
+};
 
 const DEVICE_MESSAGES: Partial<Record<DeviceStatus['state'], string>> = {
-  unsupported: 'This browser has no Web MIDI support. Open Açaí in a browser that has it, such as Chrome or Edge.',
-  denied: 'MIDI permission was denied. Allow MIDI access for this page, then reload.',
+  unsupported: 'This browser has no Web MIDI support: using the on-screen controls. For the MPK, open Açaí in Chrome or Edge.',
+  denied: 'MIDI permission was denied: using the on-screen controls. Allow MIDI access for this page, then reload.',
 };
+
+const noMods = (): Mods => ({ limits: {}, knobAssign: {}, ghosts: {}, drones: new Set() });
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+/** MIDI decode gives 0..1, screen input 1..127: both become 1..127. */
+const toVel = (v: number) => clamp(Math.round(v <= 1 ? v * 127 : v), 1, 127);
 
 export function createApp(options: AppOptions): App {
   const { root, ctx } = options;
   const clock = options.clock ?? (() => ctx.currentTime);
+  const nowMs = options.now ?? (() => (typeof performance !== 'undefined' ? performance.now() : Date.now()));
   const storage = options.storage;
   const registry = options.registry ?? createPluginRegistry();
+  const widgetRegistry = options.widgets ?? discoverWidgets();
+  const library = options.library ?? loadLibrary();
   const scheduleRender = options.scheduleRender ?? ((draw: () => void) => draw());
   const sinks = options.sinks ?? [];
+
+  const doc = root.ownerDocument;
+  const bannerHost = doc.createElement('div');
+  bannerHost.className = 'banners';
+  const screenHost = doc.createElement('div');
+  screenHost.className = 'screen-host';
+  const setupHost = doc.createElement('div');
+  setupHost.className = 'setup-host';
+  setupHost.hidden = true;
+  root.replaceChildren(bannerHost, screenHost, setupHost);
 
   let state: SessionState = createSession();
   let controlMap: ControlMapState = createControlMap(loadBindings());
   let catalog: Catalog = { instruments: [], effects: [] };
+  let featureIds: string[] = [];
+  let progress: Progress = storage ? loadProgress(storage) : createProgress();
+  let lessonState: LessonState = initialLessonState();
+  let mods: Mods = noMods();
+  /** view at lesson start, restored on exit */
+  let lessonView: View | null = null;
+
   let engine: Engine | null = null;
   let scheduler: Scheduler | null = null;
   let device: MidiDevice | null = null;
+  let screenInput: ScreenInput | null = null;
+  let screen: Screen | null = null;
   let autosaver: Autosaver | null = null;
   let timer: ReturnType<typeof setInterval> | null = null;
   let deviceStatus: DeviceStatus = { state: 'disconnected' };
+  let everConnected = false;
   let setup: SetupScreen | null = null;
+  let disposed = false;
   const appWarnings: string[] = [];
 
-  // What the engine, scheduler and autosave last saw.
+  /** What the engine, scheduler, lab and autosave last saw. */
   let synced: SessionState | null = null;
   let stopAllPending = false;
   let drawQueued = false;
+  let lastTransport = '';
 
-  // Recording state. All times are clock() seconds.
-  let recording: { track: number; scene: number; recorder: Recorder } | null = null;
-  let pass: OverdubPass | null = null;
-  /** What the rec press that is still held down started (hold rec + pad must cancel it). */
-  let pressStarted: 'record' | 'overdub' | null = null;
-  const stacks = new Map<string, OverdubStack>();
-  /** Cell whose overdub pass the next undo removes, if overdub was the last undoable thing. */
-  let overdubUndo: CellRef | null = null;
+  let rec: RecPass | null = null;
+  /** True while the rec press that armed the current pass is still held (hold rec + pad cancels it). */
+  let recPressArmed = false;
   const liveHeld = new Set<number>();
+
+  const lab: LabState = createLabState({ session: state, ...(options.labScheduler ? { scheduler: options.labScheduler } : {}) });
+  const labReader = { get: (path: string) => lab.get(path) };
+
+  const router: InputRouter = createInputRouter({ onEvent: onInput });
+  router.onChange(() => {
+    releaseLiveNotes();
+    requestDraw();
+  });
+
+  // ---- lessons: library index ----
+
+  const courseLessonIds = (library.course.stages ?? []).flatMap((s) => (s.units ?? []).flatMap((u) => u.lessons ?? []));
+  const startable = (id: string) => {
+    const e = library.lessons[id];
+    return !!e && e.errors.length === 0;
+  };
+  const lessonIndex: LessonIndex = Object.fromEntries(
+    Object.values(library.lessons).map((e) => [e.id, e.errors.length ? { error: e.errors.join('; ') } : e.lesson]),
+  );
+  let learnSelection: string | null = courseLessonIds.find(startable) ?? null;
+
+  const activeLesson = (): Lesson | null =>
+    lessonState.lessonId ? (library.lessons[lessonState.lessonId]?.lesson ?? null) : null;
 
   function loadBindings() {
     try {
@@ -133,142 +238,308 @@ export function createApp(options: AppOptions): App {
     }
   }
 
+  function persistProgress(): void {
+    if (!storage) return;
+    try {
+      saveProgress(storage, progress);
+    } catch {
+      // progress stays in memory
+    }
+  }
+
+  // ---- capabilities and control context ----
+
+  function caps(learnedOnly = false): Capabilities {
+    const lesson = activeLesson();
+    return capabilities({
+      baseline: library.course.baseline ?? [],
+      unlocked: progress.unlocked,
+      exploreAll: learnedOnly ? false : state.exploreAll,
+      lessonScope: lesson?.scope ? lessonScope(lesson, lessonState.stepIndex, []) : null,
+      grants: lesson ? lessonGrants(lesson, lessonState.stepIndex) : [],
+      all: featureIds,
+    });
+  }
+
   const paramsOf = (entries: Catalog['instruments'], id: string | undefined): Param[] =>
     entries.find((e) => e.id === id)?.params ?? [];
 
-  function controlContext(): ControlMapContext {
+  /** Declared range of a writable numeric target, used to scale an assigned knob. */
+  function paramRange(path: string): [number, number] | null {
+    if (path === 'transport.tempo') return [MIN_TEMPO, MAX_TEMPO];
+    const m = /^track\.([A-H])\.param\.([A-Za-z0-9_-]+)$/.exec(path) ?? /^selected\.param\.([A-Za-z0-9_-]+)$/.exec(path);
+    if (!m) return null;
+    const track = m.length === 3 ? TRACK_LETTERS.indexOf(m[1]) : state.selectedTrack;
+    const id = m.length === 3 ? m[2] : m[1];
+    const p = paramsOf(catalog.instruments, state.project.tracks[track]?.instrument.id).find((q) => q.id === id);
+    return p ? [p.min, p.max] : null;
+  }
+
+  const rangeOf = (path: string): [number, number] => mods.limits[path] ?? paramRange(path) ?? [0, 1];
+
+  function knobAssigns(): KnobAssign[] {
+    return Object.entries(mods.knobAssign).map(([k, target]) => {
+      const [min, max] = rangeOf(target);
+      return { knob: Number(k), target, min, max };
+    });
+  }
+
+  function controlContext(c: Capabilities = caps()): ControlMapContext {
     const track = state.project.tracks[state.selectedTrack];
+    const effect = track?.effects[state.selectedEffectSlot] ?? null;
     return {
+      caps: c,
       selectedTrack: state.selectedTrack,
-      currentScene: state.currentScene,
+      stepPage: state.stepPage,
+      patternBars: state.project.patterns[state.project.current]?.bars ?? 1,
+      instrumentId: track?.instrument.id ?? '',
       instrumentParams: paramsOf(catalog.instruments, track?.instrument.id),
-      effectParams: paramsOf(catalog.effects, track?.effects[state.selectedEffectSlot]?.id),
+      effectId: effect?.id ?? null,
+      effectParams: effect ? paramsOf(catalog.effects, effect.id) : [],
+      instruments: catalog.instruments.map((e) => e.id),
+      effects: catalog.effects.map((e) => e.id),
+      learnSelection,
+      lesson: activeLesson() ? { knobAssign: knobAssigns() } : null,
     };
   }
 
-  const clipAt = (track: number, scene: number): Clip | null =>
-    state.project.tracks[track]?.clips[scene] ?? null;
+  // ---- target writes (lesson sets, restores, limits) ----
 
-  // ---- recording ----
-
-  /** Make the cell's clip the one playing on its track, starting the transport if needed. */
-  function playCell(track: number, scene: number): void {
-    if (state.playing && state.clipPlay[track] === scene) return;
-    state = { ...state, playing: true, clipPlay: state.clipPlay.map((p, i) => (i === track ? scene : p)) };
+  function withInstrument(s: SessionState, track: number, id: string): SessionState {
+    const t = s.project.tracks[track];
+    if (!t || t.instrument.id === id) return s;
+    const params = Object.fromEntries(paramsOf(catalog.instruments, id).map((p) => [p.id, p.default]));
+    const tracks = s.project.tracks.map((x, i) => (i === track ? { ...x, instrument: { id, params } } : x));
+    return { ...s, project: { ...s.project, tracks } };
   }
 
-  /** Put a clip in a cell without touching the session's clear/record undo slot. */
-  function replaceClip(track: number, scene: number, clip: Clip): void {
-    const { undo } = state;
-    state = { ...reduce(state, { type: 'setClip', track, scene, clip }, catalog), undo };
+  function writeTarget(path: string, value: number): void {
+    const lim = mods.limits[path];
+    const v = lim ? clamp(value, lim[0], lim[1]) : value;
+    state = reduce(state, { type: 'setTarget', path, value: v }, catalog);
   }
 
-  function finishRecording(now: number): void {
-    if (!recording) return;
-    const { track, scene, recorder } = recording;
-    recording = null;
-    stacks.delete(cellKey(track, scene));
-    overdubUndo = null;
-    state = reduce(state, { type: 'setClip', track, scene, clip: recorder.stop(now) }, catalog);
-    playCell(track, scene); // the loop closes and starts playing at this press
-  }
-
-  function finishOverdub(now: number): void {
-    if (!pass) return;
-    const { track, scene, events, held } = pass;
-    pass = null;
-    for (const h of held.values()) h.ev.dur = Math.max(0, now - h.on);
-    const clip = clipAt(track, scene);
-    if (!clip || events.length === 0) return;
-    const key = cellKey(track, scene);
-    const result = overdub(clip, stacks.get(key) ?? [], events, clipView(clip, state.project.tempo).loopLength);
-    stacks.set(key, result.stack);
-    overdubUndo = { track, scene };
-    replaceClip(track, scene, result.clip);
-  }
-
-  function onRecPress(now: number): void {
-    pressStarted = null;
-    if (recording) return finishRecording(now);
-    if (pass) return finishOverdub(now);
-    const track = state.selectedTrack;
-    const scene = state.currentScene;
-    if (clipAt(track, scene)) {
-      playCell(track, scene);
-      pass = { track, scene, events: [], held: new Map() };
-      pressStarted = 'overdub';
-    } else {
-      recording = { track, scene, recorder: createRecorder(now) };
-      pressStarted = 'record';
+  /** Apply a lesson set / restore value (numbers, booleans, track letters, instrument ids). */
+  function applySet(path: string, value: unknown): void {
+    if (value === undefined || value === null) return;
+    const inst = /^track\.([A-H])\.instrument$/.exec(path);
+    if (inst) {
+      if (typeof value === 'string') state = withInstrument(state, TRACK_LETTERS.indexOf(inst[1]), value);
+      return;
     }
+    let v: number;
+    if (typeof value === 'number') v = value;
+    else if (typeof value === 'boolean') v = value ? 1 : 0;
+    else if (typeof value === 'string') v = path === 'selected.track' ? TRACK_LETTERS.indexOf(value) : Number(value);
+    else return;
+    if (!Number.isFinite(v) || (path === 'selected.track' && v < 0)) return;
+    writeTarget(path, v);
   }
 
-  /** Position inside the playing loop of the cell being overdubbed, as the scheduler plays it. */
-  function loopPosition(p: OverdubPass): number {
-    return scheduler?.loopPosition(p.track) ?? 0;
+  // ---- lesson runtime ----
+
+  function setDrone(track: number, on: boolean): void {
+    if (on) mods.drones.add(track);
+    else mods.drones.delete(track);
+    engine?.hold(track, on, clock());
   }
 
-  function undo(): void {
-    if (overdubUndo) {
-      const { track, scene } = overdubUndo;
-      const key = cellKey(track, scene);
-      const stack = stacks.get(key);
-      const clip = clipAt(track, scene);
-      if (clip && stack && stack.length > 0) {
-        const result = undoLastOverdub(clip, stack);
-        if (result.stack.length > 0) stacks.set(key, result.stack);
-        else {
-          stacks.delete(key);
-          overdubUndo = null;
+  function releaseDrones(): void {
+    for (const t of [...mods.drones]) setDrone(t, false);
+  }
+
+  function applyEffect(e: LessonEffect): void {
+    switch (e.type) {
+      case 'apply': {
+        const { plan } = e;
+        const drones = new Map<number, boolean>();
+        for (const [letter, on] of Object.entries(plan.drones)) {
+          const t = TRACK_LETTERS.indexOf(letter);
+          if (t >= 0 && on !== undefined) drones.set(t, on);
         }
-        replaceClip(track, scene, result.clip);
-        return;
+        for (const t of [...mods.drones]) if (!drones.get(t)) setDrone(t, false);
+        mods = { limits: { ...plan.limits }, knobAssign: { ...plan.knobAssign }, ghosts: { ...plan.ghosts }, drones: mods.drones };
+        for (const s of plan.sets) applySet(s.path, s.value);
+        for (const [t, on] of drones) setDrone(t, on);
+        if (plan.view && (VIEWS as string[]).includes(plan.view)) state = reduce(state, { type: 'setView', view: plan.view as View });
+        break;
       }
-      overdubUndo = null;
+      case 'restore':
+        releaseDrones();
+        mods = noMods();
+        for (const s of e.plan.sets) applySet(s.path, s.value);
+        if (lessonView) state = reduce(state, { type: 'setView', view: lessonView });
+        lessonView = null;
+        break;
+      case 'complete':
+        progress = complete(progress, e.complete, e.unlocks);
+        persistProgress();
+        break;
     }
-    state = reduce(state, { type: 'undo' }, catalog);
-    stacks.clear();
+  }
+
+  function runLesson(event: LessonEvent, lesson: Lesson | null = activeLesson()): void {
+    lab.setSession(state); // the runtime reads the live state
+    const before = lessonState;
+    const r = reduceLesson(lessonState, event, lesson ?? undefined);
+    lessonState = r.state;
+    for (const e of r.effects) applyEffect(e);
+    const id = lessonState.lessonId;
+    if (id && (before.lessonId !== id || before.stepIndex !== lessonState.stepIndex)) {
+      progress = { ...progress, started: { ...progress.started, [id]: lessonState.stepIndex } };
+      persistProgress();
+    }
+  }
+
+  function startLesson(id: string): void {
+    const entry = library.lessons[id];
+    if (!entry || entry.errors.length > 0) return;
+    const lesson = entry.lesson;
+    const done = new Set(progress.completed);
+    if (!state.exploreAll && !lesson.prerequisites.every((p) => done.has(p))) return;
+    if (lessonState.lessonId) runLesson({ type: 'exit' });
+    const view = state.view;
+    runLesson({ type: 'start', lesson, now: nowMs(), lab: labReader }, lesson);
+    if (lessonState.lessonId) lessonView = view;
+    learnSelection = id;
+  }
+
+  function abandonLesson(): void {
+    releaseDrones();
+    mods = noMods();
+    lessonState = initialLessonState();
+    lessonView = null;
+  }
+
+  // ---- live record ----
+
+  /** Absolute step (within the playing pattern) nearest to `time`, and the step length. */
+  function stepAt(time: number): { step: number; dur: number } | null {
+    const p = scheduler?.position(time);
+    if (!p) return null;
+    const total = Math.max(1, p.bars) * STEPS_PER_BAR;
+    return { step: (p.step + Math.round((time - p.time) / p.stepDur)) % total, dur: p.stepDur };
+  }
+
+  function commitRecorded(events: StepEvent[]): void {
+    if (!rec || events.length === 0) return;
+    const selected = state.selectedTrack;
+    state = { ...recordInto({ ...state, selectedTrack: rec.track }, events), selectedTrack: selected };
+  }
+
+  function finishRecording(): void {
+    if (!rec) return;
+    const now = clock();
+    const events = [...rec.held.entries()].map(([note, h]) => ({
+      step: h.step,
+      note,
+      vel: h.vel,
+      len: Math.max(1, Math.round((now - h.on) / h.stepDur)),
+    }));
+    commitRecorded(events);
+    rec = null;
+  }
+
+  function onWrap(info: WrapInfo): void {
+    if (!state.recording || !rec?.wasEmpty || info.pattern !== state.project.current) return;
+    state = recordInto(state, [], info.bars + 1);
+    afterSchedulerChange();
+  }
+
+  function onPatternSwitch(_info: PatternSwitchInfo): void {
+    state = commitQueuedPattern(state);
+    afterSchedulerChange();
+  }
+
+  /** Scheduler callbacks run inside a tick: hand the state back without re-entering it. */
+  function afterSchedulerChange(): void {
+    scheduler?.setState(state);
+    lab.setSession(state);
+    autosaver?.schedule(state.project);
+    requestDraw();
   }
 
   // ---- actions ----
 
   function apply(action: Action): void {
-    const now = clock();
     switch (action.type) {
       case 'recPress':
-        onRecPress(now);
+        if (state.recording) {
+          finishRecording();
+          state = reduce(state, action, catalog);
+          recPressArmed = false;
+        } else {
+          const wasEmpty = state.project.patterns[state.project.current].lanes.every((l) => l.length === 0);
+          state = reduce(state, action, catalog);
+          if (!state.playing) state = reduce(state, { type: 'play' }, catalog);
+          rec = { track: state.selectedTrack, wasEmpty, held: new Map() };
+          recPressArmed = true;
+        }
         break;
       case 'recHold':
-        if (!action.held) pressStarted = null;
+        if (!action.held) recPressArmed = false;
         state = reduce(state, action, catalog);
         break;
-      case 'clearClip':
-        // The rec press that began this hold already started a recording or an overdub: drop it.
-        if (pressStarted === 'record') recording = null;
-        if (pressStarted === 'overdub') pass = null;
-        pressStarted = null;
-        if (pass && pass.track === action.track && pass.scene === action.scene) pass = null;
-        stacks.delete(cellKey(action.track, action.scene));
-        overdubUndo = null;
+      case 'clearLane':
+        // The rec press that began this hold armed a pass: drop it and its undo entry.
+        if (recPressArmed && rec) {
+          rec = null;
+          state = { ...state, recording: false, undo: state.undo.slice(0, -1) };
+        }
+        recPressArmed = false;
         state = reduce(state, action, catalog);
-        break;
-      case 'undo':
-        undo();
         break;
       case 'stop':
-        finishOverdub(now); // a stopped clip has no loop position to overdub at
+        finishRecording();
         state = reduce(state, action, catalog);
         stopAllPending = true;
         break;
-      case 'loadProject': {
+      case 'setTarget':
+        writeTarget(action.path, action.value);
+        break;
+      case 'setInstrumentParam': {
+        // A limited param's knob range rescales to the limit.
+        const path = `track.${TRACK_LETTERS[state.selectedTrack]}.param.${action.param}`;
+        const lim = mods.limits[path];
+        if (lim) writeTarget(path, lim[0] + clamp(action.value, 0, 1) * (lim[1] - lim[0]));
+        else state = reduce(state, action, catalog);
+        break;
+      }
+      case 'loadProject':
         if (!action.project) break; // picker request, handled by the file sink
-        recording = null;
-        pass = null;
-        pressStarted = null;
-        stacks.clear();
-        overdubUndo = null;
+        rec = null;
+        recPressArmed = false;
+        abandonLesson();
         stopAllPending = true;
-        state = { ...reduce(state, action, catalog), mode: controlMap.mode };
+        state = { ...reduce(state, action, catalog), view: state.view, exploreAll: state.exploreAll };
+        break;
+      case 'lessonStart':
+        startLesson(action.lessonId);
+        break;
+      case 'lessonNext':
+        runLesson({ type: 'next', now: nowMs(), lab: labReader });
+        break;
+      case 'lessonBack':
+        runLesson({ type: 'back', now: nowMs(), lab: labReader });
+        break;
+      case 'lessonAnswer': {
+        const lesson = activeLesson();
+        const step = lesson?.steps[lessonState.stepIndex];
+        if (!lesson || !step?.quiz) break;
+        runLesson({ type: 'answer', choice: action.choice, now: nowMs(), lab: labReader });
+        if (action.choice >= 0 && action.choice < step.quiz.choices.length) {
+          progress = recordAnswer(progress, lesson.id, step.id, action.choice);
+          lab.setAnswer(step.id, action.choice);
+          persistProgress();
+        }
+        break;
+      }
+      case 'lessonExit':
+        runLesson({ type: 'exit' });
+        break;
+      case 'learnScroll': {
+        const ids = courseLessonIds.filter(startable);
+        if (ids.length) learnSelection = ids[Math.min(ids.length - 1, Math.floor(clamp(action.value, 0, 1) * ids.length))];
         break;
       }
       case 'mapBind':
@@ -285,21 +556,27 @@ export function createApp(options: AppOptions): App {
       default:
         state = reduce(state, action, catalog);
     }
-    // The control map owns the mode; follow the session if an action changed it from outside.
-    if (state.mode !== controlMap.mode) controlMap = { ...controlMap, mode: state.mode, learn: null };
+    // The control map follows the session's view when an action changed it from outside.
+    if (state.view !== controlMap.view) {
+      controlMap = { ...controlMap, view: state.view, learn: null, heldStep: null, heldNotes: [], heldEdited: false };
+    }
     for (const sink of sinks) sink(action, app);
   }
 
-  /** Push the current state to the engine, scheduler, autosave and screen. */
+  /** Push the current state to the engine, scheduler, lab-state, autosave and screen. */
   function commit(): void {
     if (state !== synced) {
-      const now = clock();
-      const projectChanged = synced !== null && synced.project !== state.project;
+      const prev = synced;
       synced = state;
-      engine?.setState(state, now);
+      engine?.setState(state, clock());
+      // A rebuilt instrument does not know about the drone it replaced.
+      for (const t of mods.drones) {
+        if (prev && prev.project.tracks[t]?.instrument.id !== state.project.tracks[t]?.instrument.id) engine?.hold(t, true, clock());
+      }
       scheduler?.setState(state);
+      lab.setSession(state);
+      if (prev && prev.project !== state.project) autosaver?.schedule(state.project);
       if (state.playing) scheduler?.tick();
-      if (projectChanged) autosaver?.schedule(state.project);
     }
     if (stopAllPending) {
       stopAllPending = false;
@@ -318,37 +595,51 @@ export function createApp(options: AppOptions): App {
 
   function liveNoteOn(note: number, velocity: number): void {
     const now = clock();
+    const vel = toVel(velocity);
     liveHeld.add(note);
-    engine?.liveNoteOn(note, velocity, now);
-    recording?.recorder.noteOn(note, velocity, now);
-    if (pass) {
-      const prev = pass.held.get(note);
-      if (prev) prev.ev.dur = Math.max(0, now - prev.on);
-      const ev: NoteEvent = { t: loopPosition(pass), dur: 0, note, vel: velocity };
-      pass.events.push(ev);
-      pass.held.set(note, { ev, on: now });
+    engine?.liveNoteOn(note, vel, now);
+    lab.noteOn(note);
+    if (state.recording && rec) {
+      const at = stepAt(now);
+      if (at) {
+        const prev = rec.held.get(note);
+        if (prev) commitRecorded([{ step: prev.step, note, vel: prev.vel, len: Math.max(1, Math.round((now - prev.on) / prev.stepDur)) }]);
+        rec.held.set(note, { step: at.step, vel, on: now, stepDur: at.dur });
+      }
     }
+    if (lessonState.lessonId) runLesson({ type: 'noteOn', note });
   }
 
   function liveNoteOff(note: number): void {
     const now = clock();
     liveHeld.delete(note);
     engine?.liveNoteOff(note, now);
-    recording?.recorder.noteOff(note, now);
-    const h = pass?.held.get(note);
-    if (pass && h) {
-      h.ev.dur = Math.max(0, now - h.on);
-      pass.held.delete(note);
+    lab.noteOff(note);
+    const h = rec?.held.get(note);
+    if (rec && h) {
+      rec.held.delete(note);
+      commitRecorded([{ step: h.step, note, vel: h.vel, len: Math.max(1, Math.round((now - h.on) / h.stepDur)) }]);
     }
   }
 
-  function onEvent(r: DecodeResult): void {
+  function releaseLiveNotes(): void {
+    for (const note of [...liveHeld]) liveNoteOff(note);
+  }
+
+  function onInput(r: DecodeResult): void {
+    if (setup) return;
     switch (r.kind) {
-      case 'noteOn':
+      case 'noteOn': {
         liveNoteOn(r.note, r.velocity);
+        const result = handleNote(controlMap, r.note, controlContext());
+        controlMap = result.state;
+        for (const action of result.actions) apply(action);
+        commit();
         break;
+      }
       case 'noteOff':
         liveNoteOff(r.note);
+        commit();
         break;
       case 'control': {
         const result = handleControl(controlMap, r.event, controlContext());
@@ -370,8 +661,11 @@ export function createApp(options: AppOptions): App {
 
   function onStatus(s: DeviceStatus): void {
     deviceStatus = s;
+    if (s.state === 'connected') everConnected = true;
     // Input pauses while unplugged: a key held at that moment would never send its note-off.
-    if (s.state !== 'connected') for (const note of [...liveHeld]) liveNoteOff(note);
+    if (s.state !== 'connected' && router.source === 'mpk') releaseLiveNotes();
+    router.setDeviceStatus(s);
+    if (s.state === 'connected' && device && !setup && !device.loadProfile()) runSetup(false);
     requestDraw();
   }
 
@@ -383,10 +677,12 @@ export function createApp(options: AppOptions): App {
     if (capture) dev.setCapture(true);
     // A recognised controller gets one-touch checks against its factory layout.
     const factory = deviceStatus.state === 'connected' ? factoryProfileFor(deviceStatus.name) : null;
-    const screen = mountSetup(root, factory ? { candidate: factory.profile, deviceLabel: factory.label } : {});
-    setup = screen;
-    void screen.done.then((profile) => {
-      if (setup !== screen) return;
+    setupHost.hidden = false;
+    screenHost.hidden = true;
+    const s = mountSetup(setupHost, factory ? { candidate: factory.profile, deviceLabel: factory.label } : {});
+    setup = s;
+    void s.done.then((profile) => {
+      if (setup !== s) return;
       try {
         dev.saveProfile(profile);
       } catch {
@@ -394,37 +690,117 @@ export function createApp(options: AppOptions): App {
       }
       if (capture) dev.setCapture(false);
       setup = null;
+      setupHost.hidden = true;
+      setupHost.replaceChildren();
+      screenHost.hidden = false;
       requestDraw();
     });
   }
 
   // ---- screen ----
 
-  function status(): RenderStatus {
+  const handlers: ScreenHandlers = {
+    knob: (n, value) => screenInput?.knob(n, value),
+    padDown: (pad) => screenInput?.padDown(pad),
+    padUp: (pad) => screenInput?.padUp(pad),
+    step: (i) => screenInput?.step(i),
+    view: (view) => {
+      if (caps().has(`view.${view}`)) dispatch({ type: 'setView', view });
+    },
+    exploreAll: () => dispatch({ type: 'toggleExploreAll' }),
+    learnSelect: (id) => {
+      learnSelection = id;
+      requestDraw();
+    },
+    lesson: {
+      answer: (choice) => dispatch({ type: 'lessonAnswer', choice }),
+      back: () => dispatch({ type: 'lessonBack' }),
+      next: () => dispatch({ type: 'lessonNext' }),
+      exit: () => dispatch({ type: 'lessonExit' }),
+    },
+  };
+
+  function lessonWidgets(lesson: Lesson): WidgetSpec[] {
+    for (let i = lessonState.stepIndex; i >= 0; i--) {
+      const ws = lesson.steps[i]?.widgets;
+      if (!ws) continue;
+      return ws.map((w) => ({
+        id: w.id,
+        type: w.type,
+        props: { ...(w.props ?? {}), ...(mods.ghosts[w.id] ?? {}) },
+        ...(w.bind ? { bind: w.bind } : {}),
+      }));
+    }
+    return [];
+  }
+
+  function model(): ScreenModel {
+    const c = caps();
+    const cmCtx = controlContext(c);
+    const view = state.view;
+    const knobs = knobLabels(view, cmCtx, controlMap.bindings);
+    const pads = padLabels(view, cmCtx, controlMap.bindings);
+    let knobsNL: boolean[] | undefined;
+    let padsNL: boolean[] | undefined;
+    if (state.exploreAll) {
+      const learned = { ...cmCtx, caps: caps(true) };
+      knobsNL = notLearnedMask(knobs, knobLabels(view, learned, controlMap.bindings));
+      padsNL = notLearnedMask(pads, padLabels(view, learned, controlMap.bindings));
+    }
+    const pos = scheduler?.position() ?? null;
+    const lesson = activeLesson();
     return {
-      deviceConnected: deviceStatus.state === 'connected',
+      session: state,
+      source: router.source,
+      caps: c,
+      playhead: pos ? { bar: pos.bar, step: pos.step } : null,
+      knobs: { labels: knobs, ...(knobsNL ? { notLearned: knobsNL } : {}) },
+      pads: { labels: pads, ...(padsNL ? { notLearned: padsNL } : {}) },
+      highlight: lesson ? (lesson.steps[lessonState.stepIndex]?.highlight ?? []) : [],
+      lesson: lesson ? { lesson, state: lessonState, canAdvance: canAdvance(lessonState, lesson) } : null,
+      learn: learnList(library.course, lessonIndex, progress.completed),
+      learnSelection,
+      widgets: lesson ? lessonWidgets(lesson) : defaultWidgets(c),
+    };
+  }
+
+  function status(): AppStatus {
+    return {
+      source: router.source,
+      device: deviceStatus.state,
       failedPlugins: registry.failures().map((f) => f.name),
       warnings: [...appWarnings, ...(engine?.warnings() ?? [])],
-      started: true,
-      recording: recording ? { track: recording.track, scene: recording.scene } : null,
-      overdubbing: pass ? { track: pass.track, scene: pass.scene } : null,
-      mapActions: BINDABLE_ACTIONS.map((b) => b.label),
-      mapIndex: controlMap.mapIndex,
+      recording: state.recording,
+      lesson: lessonState.lessonId ? { id: lessonState.lessonId, step: lessonState.stepIndex } : null,
     };
+  }
+
+  function renderBanners(): void {
+    const s = status();
+    const items: [string, string][] = [];
+    const message = DEVICE_MESSAGES[deviceStatus.state];
+    if (message) items.push(['banner midi', message]);
+    else if (everConnected && deviceStatus.state !== 'connected') {
+      items.push(['banner disconnected', 'MIDI controller disconnected: using the on-screen controls (SCREEN).']);
+    }
+    if (s.failedPlugins.length) items.push(['banner plugins', `Plugins that failed to load: ${s.failedPlugins.join(', ')}`]);
+    for (const w of s.warnings) items.push(['banner warning', w]);
+    bannerHost.replaceChildren(
+      ...items.map(([cls, text]) => {
+        const el = doc.createElement('div');
+        el.className = cls;
+        el.textContent = text;
+        return el;
+      }),
+    );
   }
 
   function draw(): void {
     drawQueued = false;
-    if (setup) return; // the setup screen owns the root until it finishes
-    const message = DEVICE_MESSAGES[deviceStatus.state];
-    if (message) {
-      const el = root.ownerDocument.createElement('div');
-      el.className = 'fatal';
-      el.textContent = message;
-      root.replaceChildren(el);
-      return;
-    }
-    render(root, state, knobLabels(controlMap.mode, controlContext(), controlMap.bindings), status());
+    if (disposed) return;
+    renderBanners();
+    if (setup || !screen) return; // the setup screen owns the display until it finishes
+    screen.update(model());
   }
 
   function requestDraw(): void {
@@ -433,15 +809,45 @@ export function createApp(options: AppOptions): App {
     scheduleRender(draw);
   }
 
+  // ---- frame loop ----
+
+  function frame(now: number = nowMs()): void {
+    if (disposed) return;
+    const pos = scheduler?.position() ?? null;
+    const key = pos ? `${pos.pattern}:${pos.step}` : '';
+    if (key !== lastTransport) {
+      lastTransport = key;
+      lab.setTransport(pos?.bar ?? 0, pos?.stepInBar ?? 0);
+      requestDraw();
+    }
+    if (lessonState.lessonId) {
+      const before = lessonState;
+      runLesson({ type: 'tick', now, lab: labReader });
+      const after = lessonState;
+      if (
+        before.lessonId !== after.lessonId ||
+        before.stepIndex !== after.stepIndex ||
+        before.passed !== after.passed ||
+        before.hintsShown !== after.hintsShown
+      ) {
+        commit();
+      } else if (state !== synced) commit();
+    }
+    screen?.frame(now);
+  }
+
   // ---- lifecycle ----
 
   async function start(): Promise<void> {
     await registry.load(ctx);
     const plugins = registry.list();
+    const instruments = plugins.filter((p) => p.kind === 'instrument');
+    const effects = plugins.filter((p) => p.kind === 'effect');
     catalog = {
-      instruments: plugins.filter((p) => p.kind === 'instrument').map((p) => ({ id: p.id, params: p.params })),
-      effects: plugins.filter((p) => p.kind === 'effect').map((p) => ({ id: p.id, params: p.params })),
+      instruments: instruments.map((p) => ({ id: p.id, params: p.params })),
+      effects: effects.map((p) => ({ id: p.id, params: p.params })),
     };
+    featureIds = buildRegistry({ instruments, effects, widgets: Object.keys(widgetRegistry) }).all;
 
     if (storage) {
       try {
@@ -454,21 +860,36 @@ export function createApp(options: AppOptions): App {
     }
 
     engine = createEngine(ctx, registry);
-    scheduler = createScheduler({ clock, sink: engine.sink });
+    lab.setAnalysis(engine.analysis);
+    scheduler = createScheduler({ clock, sink: engine.sink, onWrap, onPatternSwitch });
     const tickMs = options.tickMs ?? DEFAULT_TICK_MS;
     if (tickMs > 0) timer = setInterval(() => scheduler?.tick(), tickMs);
+
+    screen = createScreen(screenHost, handlers, { lab, dispatch, theme: themeTokens(root) }, widgetRegistry);
+    const keyTarget = options.keyTarget ?? doc.defaultView ?? undefined;
+    screenInput = createScreenInput({ onEvent: (r) => router.screen(r), ...(keyTarget ? { target: keyTarget } : {}) });
     commit();
 
     device = createMidiDevice({
       ...('requestAccess' in options ? { requestAccess: options.requestAccess } : {}),
       storage,
       onStatus,
-      onEvent,
+      onEvent: (r) => router.midi(r),
       onRaw: (bytes) => setup?.feed(bytes),
     });
-    const s = await device.start();
-    if (s.state !== 'unsupported' && s.state !== 'denied' && !device.loadProfile()) runSetup(false);
+    await device.start();
+    if (deviceStatus.state === 'connected' && !setup && !device.loadProfile()) runSetup(false);
     requestDraw();
+
+    const requestFrame = options.requestFrame;
+    if (requestFrame) {
+      const loop = (t: number) => {
+        if (disposed) return;
+        frame(t);
+        requestFrame(loop);
+      };
+      requestFrame(loop);
+    }
   }
 
   const app: App = {
@@ -476,15 +897,22 @@ export function createApp(options: AppOptions): App {
     dispatch,
     getState: () => state,
     status,
+    capabilities: () => caps(),
+    progress: () => progress,
+    lesson: () => lessonState,
     tick: () => scheduler?.tick(),
+    frame,
     flush: () => autosaver?.flush(),
     dispose() {
+      disposed = true;
       if (timer !== null) clearInterval(timer);
       timer = null;
       device?.stop();
+      screenInput?.stop();
       autosaver?.flush();
       scheduler?.stop();
       engine?.dispose();
+      screen?.destroy();
       setup = null;
     },
   };

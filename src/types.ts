@@ -1,35 +1,8 @@
-// Shared types for Açaí. See docs/mvp/specs/2026-11-13-acai-design.md.
+// Plugin API, controls and MIDI profile types shared by every unit. The v2 data model and the
+// action vocabulary live in ./model (docs/mvp/specs/2026-11-13-groovebox-lab-design.md).
 
-// ---- Data model ----
-export type NoteEvent = { t: number; dur: number; note: number; vel: number }; // seconds from clip start
-
-export type QuantizeValue = 0 | 8 | 16 | 32;
-export type LengthScale = 0.5 | 1 | 2;
-
-export type Clip = {
-  length: number; // seconds, as recorded
-  events: NoteEvent[]; // raw, never mutated by sync/quantize
-  volume: number;
-  sync: boolean;
-  quantize: QuantizeValue;
-  lengthScale: LengthScale;
-  transpose: number;
-};
-
+// ---- Plugin slot (shared by the v2 data model in ./model) ----
 export type PluginSlot = { id: string; params: Record<string, number> };
-
-export type Track = {
-  instrument: PluginSlot;
-  effects: (PluginSlot | null)[]; // 2 slots
-  volume: number;
-  clips: (Clip | null)[]; // index = scene, length 8
-};
-
-export type Project = { version: 1; tempo: number; tracks: Track[] }; // 8 tracks
-
-export const NUM_TRACKS = 8;
-export const NUM_SCENES = 8;
-export const EFFECT_SLOTS = 2;
 
 // ---- Plugin API ----
 export type Param = { id: string; label: string; min: number; max: number; default: number };
@@ -101,10 +74,6 @@ export type ControlEvent =
   | { control: ControlName; type: 'release' }
   | { control: ControlName; type: 'value'; value: number };
 
-// ---- Modes ----
-export type Mode = 'clip' | 'mixer' | 'instrument' | 'fx' | 'map';
-export const MODES: Mode[] = ['clip', 'mixer', 'instrument', 'fx', 'map'];
-
 // ---- Setup / MIDI profile ----
 export type RawMidiBinding = {
   type: 'note' | 'cc' | 'pitchbend' | 'program';
@@ -117,61 +86,3 @@ export type MidiProfile = {
   version: 1;
   bindings: Partial<Record<ControlName, RawMidiBinding>>;
 };
-
-// ---- Actions ----
-// Knob-driven "set" actions carry a normalised value 0..1; the reducer maps it to the
-// real range for the target.
-export type Action =
-  // selection and launching
-  | { type: 'selectTrack'; track: number }
-  | { type: 'toggleTrackClip'; track: number } // tap selected track again: stop/restart its clip in current scene
-  | { type: 'launchScene'; scene: number }
-  | { type: 'selectScene'; scene: number }
-  // recording
-  | { type: 'recPress' } // empty cell: start/stop recording; clip: toggle overdub
-  | { type: 'recHold'; held: boolean } // rec held modifier (hold rec + track pad clears)
-  | { type: 'clearClip'; track: number; scene: number }
-  | { type: 'undo' }
-  // transport
-  | { type: 'play' }
-  | { type: 'stop' }
-  // modes
-  | { type: 'setMode'; mode: Mode }
-  | { type: 'prevMode' }
-  | { type: 'nextMode' }
-  // clip-mode knobs
-  | { type: 'setClipVolume'; value: number }
-  | { type: 'setClipSync'; value: number }
-  | { type: 'setClipQuantize'; value: number }
-  | { type: 'setClipLength'; value: number }
-  | { type: 'setClipTranspose'; value: number }
-  // tempo
-  | { type: 'setTempo'; value: number }
-  | { type: 'tempoFromClip' }
-  // mixer / instrument / fx
-  | { type: 'setTrackVolume'; track: number; value: number }
-  | { type: 'chooseInstrument'; value: number }
-  | { type: 'setInstrumentParam'; index: number; value: number }
-  | { type: 'chooseEffectSlot'; value: number }
-  | { type: 'chooseEffect'; value: number }
-  | { type: 'setEffectParam'; index: number; value: number }
-  // map mode / learn
-  | { type: 'mapScroll'; value: number }
-  | { type: 'mapLearnStart'; actionId: string } // arm learn for a bindable action id
-  | { type: 'mapBind'; control: ControlName; action: Action }
-  | { type: 'mapResetDefaults' }
-  | { type: 'rerunSetup' }
-  // setup
-  | { type: 'setupStart' }
-  | { type: 'setupCapture'; control: ControlName; raw: RawMidiBinding }
-  | { type: 'setupFinish' }
-  // save / export
-  | { type: 'saveProject' }
-  // no `project`: ask the file sink to open its picker; the sink dispatches again with the parsed project
-  | { type: 'loadProject'; project?: Project }
-  | { type: 'exportMidi' }
-  | { type: 'exportWav'; seconds?: number }
-  // recorder hands a finished clip to the session (appended by T002)
-  | { type: 'setClip'; track: number; scene: number; clip: Clip };
-
-export type ActionType = Action['type'];
