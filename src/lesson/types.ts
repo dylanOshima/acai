@@ -103,6 +103,10 @@ export type Condition =
   | { op: 'quiz'; result: 'answered' | 'correct' }
   | { op: 'stepsOn'; track: TrackId; steps: number[]; exact?: boolean }
   | { op: 'elapsed'; s: number }
+  | { op: 'notesPlayed'; notes?: number[]; pitchClasses?: number[]; ordered?: boolean; count?: number }
+  | { op: 'interval'; semitones: number; simultaneous?: boolean }
+  | { op: 'pitchClasses'; set: number[]; exact?: boolean }
+  | { op: 'rhythm'; track: TrackId; steps: number[]; toleranceSteps?: number }
   | { op: 'holdFor'; s: number; cond: Condition }
   | { op: 'all'; conds: Condition[] }
   | { op: 'any'; conds: Condition[] }
@@ -115,5 +119,5 @@ export const TRACK_IDS: readonly TrackId[] = ['A', 'B', 'C', 'D', 'E', 'F', 'G',
 export const STEP_KINDS: readonly StepKind[] = ['hear', 'predict', 'modify', 'observe', 'apply', 'explain', 'play'];
 export const MODIFIER_TYPES: readonly ModifierType[] = ['set', 'limit', 'knobAssign', 'drone', 'preset', 'snapshot', 'ghost', 'view'];
 export const CONDITION_OPS: readonly ConditionOp[] = [
-  'between', 'equals', 'changed', 'changedBy', 'noteOn', 'quiz', 'stepsOn', 'elapsed', 'holdFor', 'all', 'any', 'not',
+  'between', 'equals', 'changed', 'changedBy', 'noteOn', 'quiz', 'stepsOn', 'elapsed', 'notesPlayed', 'interval', 'pitchClasses', 'rhythm', 'holdFor', 'all', 'any', 'not',
 ];

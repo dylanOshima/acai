@@ -116,4 +116,48 @@ describe('conditions', () => {
     r = evaluate(c, mk({ values: { a: 1, b: 1 }, now: 2000, holdState: r.holdState }));
     expect(r.pass).toBe(true);
   });
+  const on = (...ns: number[]) => ns.map((note) => ({ type: 'noteOn' as const, note }));
+  it('notesPlayed ordered vs unordered by note', () => {
+    const o: Condition = { op: 'notesPlayed', notes: [60, 64], ordered: true };
+    const u: Condition = { op: 'notesPlayed', notes: [60, 64] };
+    expect(pass(o, mk({ log: on(60, 62, 64) }))).toBe(true);
+    expect(pass(o, mk({ log: on(64, 60) }))).toBe(false);
+    expect(pass(u, mk({ log: on(64, 60) }))).toBe(true);
+    expect(pass(u, mk({ log: on(60, 72) }))).toBe(false);
+  });
+  it('notesPlayed by pitch class and count', () => {
+    const o: Condition = { op: 'notesPlayed', pitchClasses: [0, 4], ordered: true };
+    const u: Condition = { op: 'notesPlayed', pitchClasses: [0, 4] };
+    expect(pass(o, mk({ log: on(72, 40) }))).toBe(true);
+    expect(pass(o, mk({ log: on(40, 72) }))).toBe(false);
+    expect(pass(u, mk({ log: on(40, 72) }))).toBe(true);
+    expect(pass(u, mk({ log: on(40, 41) }))).toBe(false);
+    expect(pass({ op: 'notesPlayed', count: 2 }, mk({ log: on(60, 60) }))).toBe(false);
+    expect(pass({ op: 'notesPlayed', count: 2 }, mk({ log: on(60, 61) }))).toBe(true);
+  });
+  it('interval simultaneous vs consecutive', () => {
+    const sim: Condition = { op: 'interval', semitones: 7, simultaneous: true };
+    const seq: Condition = { op: 'interval', semitones: 7 };
+    expect(pass(sim, mk({ values: { 'notes.active': [60, 67] } }))).toBe(true);
+    expect(pass(sim, mk({ values: { 'notes.active': [60, 66] } }))).toBe(false);
+    expect(pass(sim, mk({ log: on(60, 67) }))).toBe(false);
+    expect(pass(seq, mk({ log: on(67, 60) }))).toBe(true);
+    expect(pass(seq, mk({ log: on(60, 62, 67) }))).toBe(false);
+  });
+  it('pitchClasses exact vs superset', () => {
+    const sup: Condition = { op: 'pitchClasses', set: [0, 4, 7] };
+    const ex: Condition = { op: 'pitchClasses', set: [0, 4, 7], exact: true };
+    expect(pass(sup, mk({ log: on(60, 64, 67, 71) }))).toBe(true);
+    expect(pass(ex, mk({ log: on(60, 64, 67, 71) }))).toBe(false);
+    expect(pass(ex, mk({ log: on(48, 64, 79) }))).toBe(true);
+    expect(pass(sup, mk({ log: on(60, 64) }))).toBe(false);
+  });
+  it('rhythm within toleranceSteps', () => {
+    const lane = (steps: number[]) => mk({ values: { 'pattern.lane.A': steps } });
+    expect(pass({ op: 'rhythm', track: 'A', steps: [0, 4] }, lane([0, 4, 8]))).toBe(true);
+    expect(pass({ op: 'rhythm', track: 'A', steps: [0, 4] }, lane([0, 5]))).toBe(false);
+    expect(pass({ op: 'rhythm', track: 'A', steps: [0, 4], toleranceSteps: 1 }, lane([1, 5]))).toBe(true);
+    expect(pass({ op: 'rhythm', track: 'A', steps: [0, 4], toleranceSteps: 1 }, lane([2, 6]))).toBe(false);
+    expect(pass({ op: 'rhythm', track: 'A', steps: [0] }, mk())).toBe(false);
+  });
 });

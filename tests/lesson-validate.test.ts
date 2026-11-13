@@ -68,6 +68,10 @@ const validLesson = (): Lesson => ({
         { op: 'any', conds: [{ op: 'noteOn', count: 2 }, { op: 'quiz', result: 'correct' }, { op: 'elapsed', s: 5 }] },
         { op: 'stepsOn', track: 'A', steps: [0, 4] },
         { op: 'changed', target: 'notes.active' },
+        { op: 'notesPlayed', notes: [60, 64], ordered: true },
+        { op: 'interval', semitones: 7, simultaneous: true },
+        { op: 'pitchClasses', set: [0, 4, 7], exact: true },
+        { op: 'rhythm', track: 'A', steps: [0, 4], toleranceSteps: 1 },
       ] },
       hints: [{ afterS: 20, text: 'K2.' }],
       reveal: 'Hz.',
@@ -134,6 +138,20 @@ describe('validateLesson', () => {
     const l = validLesson();
     (l.steps[1].check as { conds: unknown[] }).conds[0] = { op: 'wiggled', target: 'track.A.param.freq' };
     expectErrorAt(validateLesson(l, opts), '$.steps[1].check.conds[0].op');
+  });
+
+  it('rejects malformed new condition ops', () => {
+    const bad = (check: unknown) => {
+      const l = validLesson();
+      (l.steps[0] as { check?: unknown }).check = check;
+      return validateLesson(l, opts);
+    };
+    expectErrorAt(bad({ op: 'notesPlayed' }), '$.steps[0].check');
+    expectErrorAt(bad({ op: 'notesPlayed', notes: ['a'] }), '$.steps[0].check.notes');
+    expectErrorAt(bad({ op: 'interval' }), '$.steps[0].check.semitones');
+    expectErrorAt(bad({ op: 'pitchClasses', set: 'x' }), '$.steps[0].check.set');
+    expectErrorAt(bad({ op: 'rhythm', track: 'Z', steps: [0] }), '$.steps[0].check.track');
+    expectErrorAt(bad({ op: 'rhythm', track: 'A', steps: [-1] }), '$.steps[0].check.steps');
   });
 
   it('rejects duplicate step id', () => {

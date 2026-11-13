@@ -312,6 +312,32 @@ function condition(c: Ctx, v: unknown, p: string): void {
       if (v.exact !== undefined && typeof v.exact !== 'boolean') c.e.push(`${p}.exact: expected a boolean`);
       break;
     case 'elapsed': num(c.e, v, p, 's'); break;
+    case 'notesPlayed': {
+      const ints = (k: string) => {
+        if (v[k] === undefined) return;
+        if (!Array.isArray(v[k]) || !(v[k] as unknown[]).every((n) => Number.isInteger(n)))
+          c.e.push(`${p}.${k}: expected an array of integers`);
+      };
+      ints('notes'); ints('pitchClasses'); optNum('count');
+      if (v.ordered !== undefined && typeof v.ordered !== 'boolean') c.e.push(`${p}.ordered: expected a boolean`);
+      if (v.notes === undefined && v.pitchClasses === undefined && v.count === undefined)
+        c.e.push(`${p}: notesPlayed needs notes, pitchClasses or count`);
+      break;
+    }
+    case 'interval':
+      num(c.e, v, p, 'semitones');
+      if (v.simultaneous !== undefined && typeof v.simultaneous !== 'boolean') c.e.push(`${p}.simultaneous: expected a boolean`);
+      break;
+    case 'pitchClasses':
+      if (!Array.isArray(v.set) || !v.set.every((n) => Number.isInteger(n))) c.e.push(`${p}.set: expected an array of integers`);
+      if (v.exact !== undefined && typeof v.exact !== 'boolean') c.e.push(`${p}.exact: expected a boolean`);
+      break;
+    case 'rhythm':
+      track(c.e, v, p, 'track');
+      if (!Array.isArray(v.steps) || !v.steps.every((s) => Number.isInteger(s) && s >= 0))
+        c.e.push(`${p}.steps: expected an array of step indices`);
+      optNum('toleranceSteps');
+      break;
     case 'holdFor': num(c.e, v, p, 's'); condition(c, v.cond, `${p}.cond`); break;
     case 'all': case 'any': list('conds'); break;
     case 'not': condition(c, v.cond, `${p}.cond`); break;

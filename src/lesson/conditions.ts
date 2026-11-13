@@ -1,5 +1,6 @@
 // Pure lesson condition evaluator (spec §6 Conditions). No side effects.
 import type { Condition } from './types';
+import { pc } from '../theory/theory';
 
 export interface NoteOnEvent {
   type: 'noteOn';
@@ -33,6 +34,13 @@ function stepsOf(lane: unknown): Set<number> | null {
   return Array.isArray(lane) ? new Set(lane.filter(isNum)) : null;
 }
 
+/** Does `seq` occur as an ordered subsequence of `log`? */
+function hasSubsequence(log: readonly number[], seq: readonly number[]): boolean {
+  let i = 0;
+  for (const n of log) if (i < seq.length && n === seq[i]) i++;
+  return i === seq.length;
+}
+
 function run(c: Condition, ctx: ConditionContext, key: string, next: HoldState): boolean {
   switch (c.op) {
     case 'between': {
@@ -63,6 +71,37 @@ function run(c: Condition, ctx: ConditionContext, key: string, next: HoldState):
     case 'noteOn': {
       const n = ctx.log.filter((e) => e.type === 'noteOn' && (c.note === undefined || e.note === c.note)).length;
       return n >= (c.count ?? 1);
+    }
+    case 'notesPlayed': {
+      const played = ctx.log.filter((e) => e.type === 'noteOn').map((e) => e.note);
+      const byPc = c.notes === undefined;
+      const want = c.notes ?? c.pitchClasses ?? [];
+      const have = byPc ? played.map(pc) : played;
+      const target = byPc ? want.map((n) => pc(n)) : want;
+      if (c.count !== undefined && new Set(have).size < c.count) return false;
+      if (target.length === 0) return c.count !== undefined;
+      return c.ordered ? hasSubsequence(have, target) : target.every((n) => have.includes(n));
+    }
+    case 'interval': {
+      if (c.simultaneous) {
+        const held = ctx.get('notes.active');
+        const h = Array.isArray(held) ? held.filter(isNum) : [];
+        return h.some((a, i) => h.slice(i + 1).some((b) => Math.abs(a - b) === c.semitones));
+      }
+      const played = ctx.log.filter((e) => e.type === 'noteOn').map((e) => e.note);
+      return played.some((n, i) => i > 0 && Math.abs(n - played[i - 1]) === c.semitones);
+    }
+    case 'pitchClasses': {
+      const have = new Set(ctx.log.filter((e) => e.type === 'noteOn').map((e) => pc(e.note)));
+      const want = new Set(c.set.map((n) => pc(n)));
+      if (![...want].every((n) => have.has(n))) return false;
+      return c.exact ? have.size === want.size : true;
+    }
+    case 'rhythm': {
+      const on = stepsOf(ctx.get(`pattern.lane.${c.track}`));
+      if (!on) return false;
+      const tol = c.toleranceSteps ?? 0;
+      return c.steps.every((s) => [...on].some((o) => Math.abs(o - s) <= tol));
     }
     case 'quiz':
       return c.result === 'answered' ? ctx.quiz.answered : ctx.quiz.correct;
