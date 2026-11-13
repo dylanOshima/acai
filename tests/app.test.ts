@@ -40,6 +40,15 @@ describe('app wiring (v2)', () => {
     expect(vels(midi)).toEqual(vels(screen));
   });
 
+  it('read() returns live lab-state paths (diagnostics for the browser e2e)', async () => {
+    const r = await rig();
+    expect(r.app.read('transport.tempo')).toBe(r.app.getState().project.tempo);
+    r.noteOn(64);
+    expect(r.app.read('notes.active')).toEqual([64]);
+    r.noteOff(64);
+    expect(r.app.read('notes.active')).toEqual([]);
+  });
+
   it('ff changes view, skipping locked views; the screen follows', async () => {
     const r = await rig();
     expect(r.app.getState().view).toBe('track');

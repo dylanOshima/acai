@@ -1,7 +1,18 @@
 /* App shell: banners, start overlay, fatal message and first-run setup. The v2 screen is screen.css. */
 :root { color-scheme: dark; --bg:#14121a; --fg:#eee; --dim:#8a8598; --accent:#9b5de5; }
 body { margin:0; background:var(--bg); color:var(--fg); font-family:system-ui,sans-serif; }
-.banner { padding:.5rem 1rem; font-size:.9rem; }
+/* The app fills the window without page scroll: file bar and banners take their height, the
+   screen takes the rest (lessons spec §4.3). Below the min-heights the page scrolls instead of
+   squashing the screen. */
+html, body { height:100%; }
+body { display:flex; flex-direction:column; }
+body > * { flex:0 0 auto; }
+#app { flex:1 1 auto; min-height:0; display:flex; flex-direction:column; }
+#app > .banners { flex:0 0 auto; }
+#app > .screen-host { flex:1 1 auto; min-height:0; display:flex; flex-direction:column; }
+#app > .screen-host[hidden], #app > .setup-host[hidden] { display:none; }
+#app > .setup-host { flex:0 1 auto; overflow:auto; }
+.banner { padding:3px 14px; font-size:12px; line-height:1.35; }
 .banner.disconnected { background:#7a1f2b; }
 .banner.plugins { background:#8a5a12; }
 .banner.warning { background:#4a4a1f; }

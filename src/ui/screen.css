@@ -1,7 +1,7 @@
 /* v2 screen layout (spec §3). Colours/fonts come from theme.css tokens. */
 @import "./theme.css";
 
-.screen { padding: 14px; min-height: 100vh; box-sizing: border-box; font-size: 12px; display: flex; flex-direction: column; gap: 10px; }
+.screen { padding: 14px; flex: 1 1 auto; min-height: 520px; box-sizing: border-box; font-size: 12px; display: flex; flex-direction: column; gap: 10px; }
 .screen .bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .screen .logo { letter-spacing: .18em; margin-right: 8px; color: var(--teal); }
 .screen .chip { padding: 3px 7px; font-size: 11px; border-color: var(--line); }
@@ -14,7 +14,7 @@
 .screen .tb-source.is-screen { color: var(--teal); }
 .screen .explore-all { padding: 2px 8px; cursor: pointer; }
 
-.screen .main { display: grid; grid-template-columns: 170px 1fr 240px; gap: 10px; flex: 1; min-height: 0; }
+.screen .main { display: grid; grid-template-columns: 170px 1fr 240px; grid-template-rows: minmax(0, 1fr); gap: 10px; flex: 1 1 0; min-height: 0; }
 .screen:not(.side-open) .main { grid-template-columns: 170px 1fr; }
 .screen:not(.side-open) .side, .screen .side[hidden] { display: none; }
 
@@ -32,10 +32,11 @@
 
 /* Centre: prompt, then the lesson card (its own row, right-aligned, spec §3.3), then widgets.
    The card reserves its own space so it never covers a widget. */
-.screen .centre { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; align-content: start; gap: 8px; min-width: 0; position: relative; }
+/* The widget row takes the height the card leaves; widget canvases fit it (src/ui/fit-canvas.ts). */
+.screen .centre { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); gap: 8px; min-width: 0; min-height: 0; position: relative; }
 .screen .start-prompt-slot { grid-column: 1; grid-row: 1; }
-.screen .widget-host { grid-column: 1; grid-row: 3; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; min-width: 0; }
-.screen .widget { background: var(--panel); border: 1px solid var(--line); padding: 8px; position: relative; min-height: 120px; min-width: 0; }
+.screen .widget-host { grid-column: 1; grid-row: 3; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); grid-auto-rows: minmax(136px, 1fr); gap: 8px; min-width: 0; min-height: 0; }
+.screen .widget { background: var(--panel); border: 1px solid var(--line); padding: 8px; position: relative; min-height: 120px; min-width: 0; overflow: hidden; box-sizing: border-box; }
 .screen .widget canvas { display: block; width: 100%; min-width: 240px; min-height: 120px; }
 .screen .widget-error { color: var(--teal); padding: 8px; }
 .screen .start-prompt { border: 1px dashed var(--teal2); padding: 32px; text-align: center; color: var(--teal); letter-spacing: .1em; }
@@ -58,6 +59,15 @@
 .screen .ls-pill-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: uppercase; letter-spacing: .04em; }
 .screen .ls-pill-n { color: var(--dim); }
 .screen .lesson-card.collapsed { border-radius: 999px; }
+/* Short windows (a 1280x800 laptop): a card row above the widgets would leave them no height,
+   so in a lesson the card takes a column beside them instead. It still never covers them. */
+@media (max-height: 879px) and (min-width: 1000px) {
+  .screen.in-lesson .centre { grid-template-columns: minmax(0, 1fr) minmax(0, 420px); grid-template-rows: auto minmax(0, 1fr); }
+  .screen.in-lesson .start-prompt-slot { grid-column: 1 / -1; grid-row: 1; }
+  .screen.in-lesson .widget-host { grid-column: 1; grid-row: 2; }
+  .screen.in-lesson .lesson-card { grid-column: 2; grid-row: 2; width: 100%; max-height: 100%; }
+  .screen.in-lesson .lesson-card.collapsed { width: auto; }
+}
 .screen .lesson { background: var(--panel); border: 1px solid var(--line); padding: 10px; display: flex; flex-direction: column; gap: 6px; overflow: auto; }
 .screen .lesson[hidden] { display: none; }
 .screen .ls-k { font-size: 9px; letter-spacing: .12em; color: var(--dim); text-transform: uppercase; }
