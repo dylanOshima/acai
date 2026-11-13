@@ -3,6 +3,7 @@
 //
 //   corepack pnpm e2e                          every lesson
 //   corepack pnpm e2e -- --lesson <lessonId>   one lesson
+//   corepack pnpm e2e -- --viewport 1280x800   another window size (PNGs in <lessonId>@WxH/)
 //
 // Builds the app, serves it with `vite preview` on a free port and drives the cached headless
 // Chromium through a cached playwright-core (no install). For each lesson and step at 1440x900:
@@ -19,7 +20,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const OUT = join(ROOT, 'docs/mvp/e2e');
-const VIEWPORT = { width: 1440, height: 900 };
+let VIEWPORT = { width: 1440, height: 900 }; // --viewport WxH to look at another size
 const MAX_CARD_COVER = 0.45;
 const MIN_LEVEL = 0.001;
 const SETTLE_MS = 300;
@@ -29,18 +30,25 @@ const KEY = 'z'; // note 60 at the default octave (src/input/screen-input.ts)
 // ---- args ----
 
 function parseArgs(argv) {
-  const out = { lesson: null };
+  const out = { lesson: null, viewport: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--') continue;
     if (a === '--lesson') out.lesson = argv[++i] ?? null;
     else if (a.startsWith('--lesson=')) out.lesson = a.slice('--lesson='.length);
+    else if (a === '--viewport') out.viewport = argv[++i] ?? '';
+    else if (a.startsWith('--viewport=')) out.viewport = a.slice('--viewport='.length);
     else if (a === '--help' || a === '-h') {
-      console.log('usage: corepack pnpm e2e [-- --lesson <lessonId>]');
+      console.log('usage: corepack pnpm e2e [-- --lesson <lessonId>] [--viewport WxH]');
       process.exit(0);
     } else fatal(`unknown argument "${a}" (usage: corepack pnpm e2e [-- --lesson <lessonId>])`);
   }
   if (out.lesson === '') fatal('--lesson needs a lesson id');
+  if (out.viewport !== null) {
+    const m = /^(\d+)x(\d+)$/.exec(out.viewport);
+    if (!m) fatal(`--viewport needs WxH, e.g. 1280x800 (got "${out.viewport}")`);
+    VIEWPORT = { width: Number(m[1]), height: Number(m[2]) };
+  }
   return out;
 }
 
@@ -190,7 +198,7 @@ async function runLesson(browser, url, bundle, id) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript({ content: `${bundle}\n;window.acaiE2E.seed(${JSON.stringify(id)});` });
-  const dir = join(OUT, id);
+  const dir = join(OUT, VIEWPORT.width === 1440 && VIEWPORT.height === 900 ? id : `${id}@${VIEWPORT.width}x${VIEWPORT.height}`);
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
 
