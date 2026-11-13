@@ -217,4 +217,32 @@ describe('engine', () => {
     expect(engine.output.context).toBe(ctx);
     expect(() => engine.dispose()).not.toThrow();
   });
+
+  it('forwards pitch bend and mod to the selected track instrument only, when it supports them', async () => {
+    const logs: string[][] = [[], []];
+    const wheel = (id: string, log: string[]): InstrumentPlugin => {
+      const base = spyPlugin(id, log);
+      return {
+        ...base,
+        create(ctx) {
+          const inst = base.create(ctx);
+          inst.pitchBend = (v, t) => log.push(`bend ${v} ${t}`);
+          inst.mod = (v, t) => log.push(`mod ${v} ${t}`);
+          return inst;
+        },
+      };
+    };
+    const { engine } = await rig(0.1, [wheel('w0', logs[0]), wheel('w1', logs[1]), spyPlugin('plain', [])]);
+    let s = createSession();
+    s = withTrack(s, 0, { instrument: { id: 'w0', params: {} } });
+    s = withTrack(s, 1, { instrument: { id: 'w1', params: {} } });
+    s = withTrack(s, 2, { instrument: { id: 'plain', params: {} } });
+    engine.setState({ ...s, selectedTrack: 1 });
+    engine.livePitchBend(0.5, 1);
+    engine.liveMod(0.25, 2);
+    expect(logs[1].filter((l) => /^(bend|mod)/.test(l))).toEqual(['bend 0.5 1', 'mod 0.25 2']);
+    expect(logs[0].filter((l) => /^(bend|mod)/.test(l))).toEqual([]);
+    engine.setState({ ...s, selectedTrack: 2 });
+    expect(() => { engine.livePitchBend(1); engine.liveMod(1); }).not.toThrow();
+  });
 });

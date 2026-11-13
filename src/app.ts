@@ -392,8 +392,14 @@ export function createApp(options: AppOptions): App {
         commit();
         break;
       }
+      case 'pitchBend':
+        engine?.livePitchBend(r.value, clock());
+        break;
+      case 'mod':
+        engine?.liveMod(r.value, clock());
+        break;
       default:
-        break; // wheels: the engine has no pitch-bend / mod input yet
+        break;
     }
   }
 

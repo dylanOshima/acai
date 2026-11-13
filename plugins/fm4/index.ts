@@ -49,10 +49,12 @@ const fm4: InstrumentPlugin = {
     const master = ctx.createGain();
     master.gain.value = p.level;
     let voices: Voice[] = [];
+    let bendCents = 0; // pitch wheel, +-200 cents
+    let modAmt = 0; // mod wheel scales the FM index by up to 3x
 
     const algo = () => ALGOS[clamp(Math.round(p.algorithm), 0, ALGOS.length - 1)];
     // Peak frequency deviation (Hz) of operator i's output for a voice at frequency f.
-    const depth = (i: number, f: number) => p.index * f * p[`ratio${i + 1}`];
+    const depth = (i: number, f: number) => p.index * (1 + 2 * modAmt) * f * p[`ratio${i + 1}`];
 
     function applyOpParams(v: Voice, time: number) {
       const f = freqOf(v.note);
@@ -101,7 +103,10 @@ const fm4: InstrumentPlugin = {
       nodes.push(fb, dly);
       const v: Voice = { note, oscs, modGains, env, fb, nodes, released: false };
       applyOpParams(v, time);
-      for (const o of oscs) o.start(time);
+      for (const o of oscs) {
+        o.detune.setValueAtTime(bendCents, time);
+        o.start(time);
+      }
       return v;
     }
 
@@ -155,6 +160,14 @@ const fm4: InstrumentPlugin = {
       },
       allNotesOff() {
         for (const v of [...voices]) kill(v);
+      },
+      pitchBend(value, time) {
+        bendCents = clamp(value, -1, 1) * 200;
+        for (const v of voices) for (const o of v.oscs) o.detune.setValueAtTime(bendCents, time);
+      },
+      mod(value, time) {
+        modAmt = clamp(value, 0, 1);
+        for (const v of voices) applyOpParams(v, time);
       },
       dispose() {
         for (const v of [...voices]) kill(v);

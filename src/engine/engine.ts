@@ -28,6 +28,10 @@ export type Engine = {
   liveNoteOn(note: number, vel: number, time?: number): void;
   /** Releases the note on the track it was started on, even if the selection has moved. */
   liveNoteOff(note: number, time?: number): void;
+  /** Forward the pitch wheel (-1..1) to the selected track's instrument, if it supports it. */
+  livePitchBend(value: number, time?: number): void;
+  /** Forward the mod wheel (0..1) to the selected track's instrument, if it supports it. */
+  liveMod(value: number, time?: number): void;
   /** allNotesOff on every instrument. */
   stopAll(): void;
   /** Current fallback / missing-plugin warnings, one per affected slot. */
@@ -188,6 +192,12 @@ export function createEngine(ctx: BaseAudioContext, registry: PluginRegistry): E
       const track = live.get(note) ?? selected;
       live.delete(note);
       instrumentOf(track)?.noteOff(note, time);
+    },
+    livePitchBend(value, time = ctx.currentTime) {
+      instrumentOf(selected)?.pitchBend?.(value, time);
+    },
+    liveMod(value, time = ctx.currentTime) {
+      instrumentOf(selected)?.mod?.(value, time);
     },
     stopAll() {
       live.clear();
