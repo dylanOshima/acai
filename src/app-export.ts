@@ -1,4 +1,4 @@
-// Export and file handling behind an ActionSink. Browser effects (download, file picker) are
+// Export (current pattern) and file handling behind an ActionSink. Browser effects (download, file picker) are
 // injected so tests can observe the bytes; nothing here touches the reducer except loadProject.
 import { exportMidi } from './export/midi';
 import { exportWav, type OfflineCtor } from './export/wav';
@@ -57,7 +57,7 @@ export function createFileActions(opts: FileActionsOptions): FileActions {
           break;
         case 'exportMidi': {
           const s = app.getState();
-          opts.download('scene.mid', exportMidi(s.project, s.currentScene), 'audio/midi');
+          opts.download('pattern.mid', exportMidi(s.project, s.project.current), 'audio/midi');
           set('ok', 'MIDI exported');
           break;
         }
@@ -68,7 +68,7 @@ export function createFileActions(opts: FileActionsOptions): FileActions {
             ...(opts.OfflineAudioContext ? { OfflineAudioContext: opts.OfflineAudioContext } : {}),
           }).then(
             (bytes) => {
-              opts.download('scene.wav', bytes, 'audio/wav');
+              opts.download('pattern.wav', bytes, 'audio/wav');
               set('ok', 'WAV exported');
             },
             (e) => fail('WAV export', e),

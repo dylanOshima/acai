@@ -1,8 +1,9 @@
-import { clipView } from '../recorder/view';
+import { STEPS_PER_BAR } from '../model';
+import { stepSeconds } from '../sequencer/sequencer';
 import { createEngine } from '../engine/engine';
 import type { PluginRegistry } from '../engine/plugins';
 import { createScheduler } from '../engine/scheduler';
-import { reduce, type SessionState } from '../session/session';
+import type { SessionState } from '../session/session';
 
 export const SAMPLE_RATE = 44100;
 export const LOOPS = 4;
@@ -10,20 +11,18 @@ export const LOOPS = 4;
 export type OfflineCtor = new (channels: number, length: number, sampleRate: number) => OfflineAudioContext;
 
 export type WavOptions = {
-  /** render length in seconds; default four loops of the longest clip in the scene */
+  /** render length in seconds; default `loops` loops of the current pattern */
   seconds?: number;
+  /** number of pattern loops when `seconds` is not given (default 4) */
+  loops?: number;
   /** injectable for tests; default: the global OfflineAudioContext */
   OfflineAudioContext?: OfflineCtor;
 };
 
-/** Default duration: four loops of the longest clip in the scene (fallback 4 s for an empty scene). */
-export function defaultSeconds(state: SessionState, scene = state.currentScene): number {
-  let longest = 0;
-  for (const track of state.project.tracks) {
-    const clip = track.clips[scene];
-    if (clip) longest = Math.max(longest, clipView(clip, state.project.tempo).loopLength);
-  }
-  return longest > 0 ? longest * LOOPS : LOOPS;
+/** Default duration: `loops` (4) loops of the current pattern. */
+export function defaultSeconds(state: SessionState, loops = LOOPS): number {
+  const bars = state.project.patterns[state.project.current]?.bars ?? 1;
+  return bars * STEPS_PER_BAR * stepSeconds(state.project.tempo) * loops;
 }
 
 /** Encode planar float channels as a 16-bit PCM RIFF/WAVE file. */
@@ -50,20 +49,19 @@ export function encodeWav(channels: Float32Array[], sampleRate: number): Uint8Ar
   return out;
 }
 
-// Offline render of the current scene through the same engine and plugins as live playback.
+// Offline render of the current pattern through the same engine, scheduler and plugins as live playback.
 export async function exportWav(state: SessionState, registry: PluginRegistry, opts: WavOptions = {}): Promise<Uint8Array> {
-  const scene = state.currentScene;
-  const seconds = opts.seconds && opts.seconds > 0 ? opts.seconds : defaultSeconds(state, scene);
+  const seconds = opts.seconds && opts.seconds > 0 ? opts.seconds : defaultSeconds(state, opts.loops ?? LOOPS);
   const length = Math.round(seconds * SAMPLE_RATE);
   const Ctor = opts.OfflineAudioContext ?? OfflineAudioContext;
   const ctx = new Ctor(2, length, SAMPLE_RATE);
 
   await registry.load(ctx);
   const engine = createEngine(ctx, registry);
-  const launched = reduce({ ...state, playing: false, clipPlay: state.clipPlay.map(() => null) }, { type: 'launchScene', scene });
-  engine.setState(launched);
+  const playing: SessionState = { ...state, playing: true, recording: false, queuedPattern: null };
+  engine.setState(playing, 0);
   const sched = createScheduler({ clock: () => 0, sink: engine.sink });
-  sched.setState(launched);
+  sched.setState(playing);
   sched.process(seconds);
   sched.stop(seconds);
 
