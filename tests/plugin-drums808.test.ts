@@ -26,6 +26,26 @@ describe('drums808 plugin', () => {
     }
   });
 
+  it('notes outside the kit repeat it every octave by pitch class (C kick, D snare, F♯ hat)', async () => {
+    const same = async (a: number, b: number) => {
+      const x = await render(a), y = await render(b);
+      let diff = 0;
+      for (let i = 0; i < x.length; i++) diff += Math.abs(x[i] - y[i]);
+      return diff;
+    };
+    expect(await same(60, 36)).toBe(0);
+    expect(await same(62, 38)).toBe(0);
+    expect(await same(66, 42)).toBe(0);
+    expect(await same(72, 36)).toBe(0);
+    expect(await same(24, 36)).toBe(0);
+    for (let n = 51; n < 63; n++) {
+      const d = await render(n);
+      let peak = 0;
+      for (const s of d) peak = Math.max(peak, Math.abs(s));
+      expect(peak, `note ${n}`).toBeGreaterThan(1e-3);
+    }
+  });
+
   it('kick and hat notes produce different output', async () => {
     const a = await render(36);
     const b = await render(42);

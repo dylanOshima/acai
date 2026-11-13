@@ -17,6 +17,12 @@ const HAT_RATIOS = [2, 3, 4.16, 5.43, 6.79, 8.21];
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
+// Outside 36–50 the kit repeats every octave by pitch class (GM layout of the 36–47 octave), so
+// any key plays a drum: C kick, C♯/D♯ clap, D/E snare, F♯/G♯ closed hat, A♯ open hat, F/G/A/B toms.
+const FOLD = [KICK, CLAP, SNARE, CLAP, SNARE, 41, HAT_CLOSED, 43, HAT_CLOSED, 45, HAT_OPEN, 47];
+const kitNote = (n: number): number =>
+  n >= KICK && n <= 50 ? n : FOLD[((Math.round(n) % 12) + 12) % 12];
+
 const drums808: InstrumentPlugin = {
   kind: 'instrument',
   id: 'drums808',
@@ -145,7 +151,8 @@ const drums808: InstrumentPlugin = {
 
     return {
       output: master,
-      noteOn(note, vel, time) {
+      noteOn(raw, vel, time) {
+        const note = kitNote(raw);
         const v = clamp(vel, 0, 127) / 127;
         if (note === KICK) kick(v, time);
         else if (note === SNARE) snare(v, time);

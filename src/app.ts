@@ -276,6 +276,18 @@ export function createApp(options: AppOptions): App {
   const activeLesson = (): Lesson | null =>
     lessonState.lessonId ? (library.lessons[lessonState.lessonId]?.lesson ?? null) : null;
 
+  /** What control-map needs of the running lesson (null when none runs). */
+  function lessonControl() {
+    const lesson = activeLesson();
+    if (!lesson) return null;
+    const step = lesson.steps[lessonState.stepIndex];
+    return {
+      knobAssign: knobAssigns(),
+      quizOpen: !!step?.quiz && lessonState.quizAnswer === null,
+      canAdvance: canAdvance(lessonState, lesson),
+    };
+  }
+
   function loadBindings() {
     try {
       const raw = storage?.getItem(BINDINGS_KEY);
@@ -351,7 +363,7 @@ export function createApp(options: AppOptions): App {
       instruments: catalog.instruments.map((e) => e.id),
       effects: catalog.effects.map((e) => e.id),
       learnSelection,
-      lesson: activeLesson() ? { knobAssign: knobAssigns() } : null,
+      lesson: lessonControl(),
     };
   }
 
@@ -368,6 +380,11 @@ export function createApp(options: AppOptions): App {
   function writeTarget(path: string, value: number): void {
     const lim = mods.limits[path];
     const v = lim ? clamp(value, lim[0], lim[1]) : value;
+    if (path === 'transport.playing' && v < 0.5 && state.recording) {
+      // Stopping the transport ends a record pass, as the stop button does.
+      finishRecording();
+      state = { ...state, recording: false };
+    }
     state = reduce(state, { type: 'setTarget', path, value: v }, catalog);
   }
 
