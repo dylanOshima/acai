@@ -1,0 +1,272 @@
+{
+  "protocol": 1,
+  "id": "u01-sound-as-a-wave",
+  "unit": "u01",
+  "title": "Sound as a Wave",
+  "objective": "Generate a sine wave and explain what frequency, amplitude and phase change.",
+  "concepts": ["air-pressure vibration", "oscillation", "sine wave", "period", "phase", "time-domain graph"],
+  "prerequisites": [],
+  "competence": "explore",
+  "setup": {
+    "selectTrack": "A",
+    "instrument": { "track": "A", "id": "lab", "params": { "wave": 0, "follow": 0, "freq": 220, "amp": 0.5, "phase": 0 } },
+    "transport": "stopped"
+  },
+  "scope": ["view.track", "view.learn", "view.map", "view.sound", "track.select", "instrument.lab", "widget.oscilloscope", "widget.readout"],
+  "unlocks": [
+    "view.sound",
+    "param.lab.freq",
+    "param.lab.amp",
+    "param.lab.phase",
+    "param.lab.follow",
+    "widget.oscilloscope",
+    "widget.readout"
+  ],
+  "steps": [
+    {
+      "id": "hear",
+      "kind": "hear",
+      "title": "Hear a sine wave",
+      "body": "This is a **sine wave** at 220 Hz. The speaker cone pushes the air back and forth, and the scope draws that push over time: up is more pressure, down is less.\nListen, and watch the line move up and down.",
+      "widgets": [
+        {
+          "id": "scope",
+          "type": "oscilloscope",
+          "props": { "mode": "computed", "windowMs": 10, "showPeriod": false },
+          "bind": { "frequencyHz": "track.A.param.freq", "amplitude": "track.A.param.amp", "phaseRad": "track.A.param.phase" }
+        }
+      ],
+      "grant": ["widget.oscilloscope"],
+      "highlight": ["widget:scope"],
+      "modifiers": [
+        { "type": "set", "target": "track.A.param.freq", "value": 220 },
+        { "type": "set", "target": "track.A.param.amp", "value": 0.5 },
+        { "type": "set", "target": "track.A.param.phase", "value": 0 },
+        { "type": "drone", "track": "A", "on": true }
+      ]
+    },
+    {
+      "id": "cycle",
+      "kind": "observe",
+      "title": "One cycle, one period",
+      "body": "Find one full **cycle**: up, back through the middle, down, and back to where it started.\nThe marker shows how long one cycle takes. That time is the **period**.",
+      "widgets": [
+        {
+          "id": "scope",
+          "type": "oscilloscope",
+          "props": { "mode": "computed", "windowMs": 10, "showPeriod": true },
+          "bind": { "frequencyHz": "track.A.param.freq", "amplitude": "track.A.param.amp", "phaseRad": "track.A.param.phase" }
+        }
+      ],
+      "highlight": ["widget:scope"],
+      "modifiers": [
+        { "type": "set", "target": "track.A.param.freq", "value": 220 },
+        { "type": "drone", "track": "A", "on": true }
+      ],
+      "reveal": "At 220 Hz one cycle lasts about 4.5 ms, so a 10 ms window shows a little over two cycles."
+    },
+    {
+      "id": "predict-freq",
+      "kind": "predict",
+      "title": "Predict: frequency",
+      "body": "Next you will turn up **FREQ**. Make a guess before you try it.",
+      "highlight": ["widget:scope"],
+      "modifiers": [
+        { "type": "set", "target": "track.A.param.freq", "value": 220 },
+        { "type": "drone", "track": "A", "on": true }
+      ],
+      "quiz": {
+        "question": "If you raise FREQ, what happens to the wave?",
+        "choices": ["It gets taller", "More cycles fit in the window", "It slides sideways"]
+      }
+    },
+    {
+      "id": "freq",
+      "kind": "modify",
+      "title": "Turn the frequency",
+      "body": "Turn **K2 FREQ**. Watch how many cycles fit in the window.",
+      "grant": ["param.lab.freq"],
+      "highlight": ["knob.2", "param.lab.freq", "widget:scope"],
+      "modifiers": [
+        { "type": "knobAssign", "knob": 2, "target": "track.A.param.freq" },
+        { "type": "limit", "target": "track.A.param.freq", "min": 110, "max": 880 },
+        { "type": "set", "target": "track.A.param.freq", "value": 220 },
+        { "type": "drone", "track": "A", "on": true }
+      ],
+      "check": { "op": "changedBy", "target": "track.A.param.freq", "ratio": 1.5 },
+      "hints": [
+        { "afterS": 20, "text": "K2 is the second knob from the left." },
+        { "afterS": 45, "text": "Turn it further: go past 330 Hz, or below 147 Hz." }
+      ],
+      "reveal": "Higher frequency packs more cycles into the same time, and the pitch goes up."
+    },
+    {
+      "id": "hz-period",
+      "kind": "explain",
+      "title": "Hertz and period",
+      "body": "**Frequency** is cycles per second, measured in **hertz (Hz)**. The **period** is the time of one cycle.\nThey are two views of the same thing: period = 1 / frequency. 220 Hz lasts 4.5 ms per cycle; 440 Hz lasts 2.3 ms.\nThe readout shows both. Keep turning **K2** and watch them move in opposite directions.",
+      "widgets": [
+        {
+          "id": "scope",
+          "type": "oscilloscope",
+          "props": { "mode": "computed", "windowMs": 10, "showPeriod": true },
+          "bind": { "frequencyHz": "track.A.param.freq", "amplitude": "track.A.param.amp", "phaseRad": "track.A.param.phase" }
+        },
+        { "id": "numbers", "type": "readout", "bind": { "frequencyHz": "track.A.param.freq" } }
+      ],
+      "grant": ["widget.readout"],
+      "highlight": ["widget:numbers", "knob.2"],
+      "modifiers": [
+        { "type": "knobAssign", "knob": 2, "target": "track.A.param.freq" },
+        { "type": "limit", "target": "track.A.param.freq", "min": 110, "max": 880 },
+        { "type": "drone", "track": "A", "on": true }
+      ]
+    },
+    {
+      "id": "predict-amp",
+      "kind": "predict",
+      "title": "Predict: amplitude",
+      "body": "Next is **AMP**, the amplitude. Guess first.",
+      "highlight": ["widget:scope"],
+      "modifiers": [
+        { "type": "set", "target": "track.A.param.freq", "value": 220 },
+        { "type": "drone", "track": "A", "on": true }
+      ],
+      "quiz": {
+        "question": "If you raise AMP, what happens to the wave?",
+        "choices": ["It gets taller", "More cycles fit in the window", "It slides sideways"]
+      }
+    },
+    {
+      "id": "amp",
+      "kind": "modify",
+      "title": "Turn the amplitude",
+      "body": "Turn **K3 AMP**. Watch the height of the wave and listen to the loudness.",
+      "grant": ["param.lab.amp"],
+      "highlight": ["knob.3", "param.lab.amp", "widget:scope"],
+      "modifiers": [
+        { "type": "knobAssign", "knob": 3, "target": "track.A.param.amp" },
+        { "type": "limit", "target": "track.A.param.amp", "min": 0, "max": 1 },
+        { "type": "set", "target": "track.A.param.freq", "value": 220 },
+        { "type": "set", "target": "track.A.param.amp", "value": 0.5 },
+        { "type": "drone", "track": "A", "on": true }
+      ],
+      "check": { "op": "changedBy", "target": "track.A.param.amp", "delta": 0.25 },
+      "hints": [
+        { "afterS": 20, "text": "K3 is the third knob from the left." },
+        { "afterS": 45, "text": "Turn it further: above 0.75 or below 0.25." }
+      ],
+      "reveal": "Amplitude is the height of the wave: how far the air pressure swings. Bigger swings sound louder. The number of cycles does not change."
+    },
+    {
+      "id": "phase",
+      "kind": "modify",
+      "title": "Turn the phase",
+      "body": "Turn **K4 PHASE**. The dim ghost wave stays put as a reference. Compare your wave with it, and listen closely.",
+      "grant": ["param.lab.phase"],
+      "highlight": ["knob.4", "param.lab.phase", "widget:scope"],
+      "modifiers": [
+        { "type": "knobAssign", "knob": 4, "target": "track.A.param.phase" },
+        { "type": "limit", "target": "track.A.param.phase", "min": 0, "max": 6.283185 },
+        { "type": "set", "target": "track.A.param.freq", "value": 220 },
+        { "type": "set", "target": "track.A.param.amp", "value": 0.5 },
+        { "type": "set", "target": "track.A.param.phase", "value": 0 },
+        { "type": "ghost", "widget": "scope", "props": { "ghostFrequencyHz": 220, "ghostAmplitude": 0.5, "ghostPhaseRad": 0 } },
+        { "type": "drone", "track": "A", "on": true }
+      ],
+      "check": { "op": "changedBy", "target": "track.A.param.phase", "delta": 0.8 },
+      "hints": [
+        { "afterS": 20, "text": "K4 is the fourth knob from the left." },
+        { "afterS": 45, "text": "Turn it about a quarter of the way or more." }
+      ],
+      "reveal": "Phase is where in its cycle the wave starts: it slides the wave sideways against the reference without changing its height or cycle count. On its own a steady sine sounds the same at any phase; phase only becomes audible next to another signal or at a sudden start."
+    },
+    {
+      "id": "which-knob",
+      "kind": "predict",
+      "title": "Check yourself",
+      "body": "Answer from what you saw on the scope.",
+      "highlight": ["widget:scope"],
+      "modifiers": [
+        { "type": "drone", "track": "A", "on": true }
+      ],
+      "quiz": {
+        "question": "Which knob changes the wave's height, and which changes how many cycles fit in the window?",
+        "choices": [
+          "K2 FREQ changes height; K3 AMP changes cycle count",
+          "K3 AMP changes height; K2 FREQ changes cycle count",
+          "K4 PHASE changes both",
+          "K2 FREQ changes both"
+        ],
+        "answer": 1,
+        "feedback": {
+          "correct": "Right: amplitude is height, frequency is cycles per second.",
+          "incorrect": "Not quite. Think back: which knob made the wave taller, and which squeezed more cycles in?"
+        }
+      },
+      "check": { "op": "quiz", "result": "correct" }
+    },
+    {
+      "id": "match",
+      "kind": "apply",
+      "title": "Match the target wave",
+      "body": "Make your wave sit exactly on the ghost: **440 Hz**, amplitude **0.5**, phase a quarter cycle (**π/2**).\nUse **K2 FREQ**, **K3 AMP** and **K4 PHASE**, then hold it there for a second.",
+      "widgets": [
+        {
+          "id": "scope",
+          "type": "oscilloscope",
+          "props": { "mode": "computed", "windowMs": 10, "showPeriod": true },
+          "bind": { "frequencyHz": "track.A.param.freq", "amplitude": "track.A.param.amp", "phaseRad": "track.A.param.phase" }
+        },
+        { "id": "numbers", "type": "readout", "bind": { "frequencyHz": "track.A.param.freq" } }
+      ],
+      "highlight": ["knob.2", "knob.3", "knob.4", "widget:scope"],
+      "modifiers": [
+        { "type": "knobAssign", "knob": 2, "target": "track.A.param.freq" },
+        { "type": "knobAssign", "knob": 3, "target": "track.A.param.amp" },
+        { "type": "knobAssign", "knob": 4, "target": "track.A.param.phase" },
+        { "type": "limit", "target": "track.A.param.freq", "min": 110, "max": 880 },
+        { "type": "limit", "target": "track.A.param.amp", "min": 0, "max": 1 },
+        { "type": "limit", "target": "track.A.param.phase", "min": 0, "max": 6.283185 },
+        { "type": "set", "target": "track.A.param.freq", "value": 220 },
+        { "type": "set", "target": "track.A.param.amp", "value": 0.8 },
+        { "type": "set", "target": "track.A.param.phase", "value": 0 },
+        { "type": "ghost", "widget": "scope", "props": { "ghostFrequencyHz": 440, "ghostAmplitude": 0.5, "ghostPhaseRad": 1.570796 } },
+        { "type": "drone", "track": "A", "on": true }
+      ],
+      "check": {
+        "op": "holdFor",
+        "s": 1,
+        "cond": {
+          "op": "all",
+          "conds": [
+            { "op": "equals", "target": "track.A.param.freq", "value": 440, "tolerance": 8 },
+            { "op": "equals", "target": "track.A.param.amp", "value": 0.5, "tolerance": 0.05 },
+            { "op": "equals", "target": "track.A.param.phase", "value": 1.570796, "tolerance": 0.2 }
+          ]
+        }
+      },
+      "hints": [
+        { "afterS": 30, "text": "Match the number of cycles first (K2), then the height (K3), then slide it into place (K4)." },
+        { "afterS": 60, "text": "The readout should say 440 Hz. A quarter turn of K4 is about π/2." }
+      ],
+      "reveal": "Matched. You set frequency, amplitude and phase independently: three different properties of one wave."
+    },
+    {
+      "id": "play",
+      "kind": "play",
+      "title": "Free play",
+      "body": "**FOLLOW** is now on: the oscillator follows the keys instead of a fixed frequency. Play some keys (or the Z-row on your computer keyboard) and watch the wave change with each note.\nPress **Next** when you are done.",
+      "grant": ["param.lab.follow"],
+      "highlight": ["param.lab.follow", "widget:scope"],
+      "modifiers": [
+        { "type": "set", "target": "track.A.param.follow", "value": 1 },
+        { "type": "drone", "track": "A", "on": false }
+      ],
+      "check": { "op": "noteOn", "count": 1 },
+      "hints": [{ "afterS": 20, "text": "No keyboard connected? The Z, X, C, V keys on your computer play notes." }],
+      "advance": "manual",
+      "timerS": 120
+    }
+  ]
+}
