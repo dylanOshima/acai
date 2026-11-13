@@ -41,6 +41,9 @@ export type InstrumentInstance = {
   setParam(id: string, value: number, time: number): void;
   allNotesOff(): void;
   dispose(): void;
+  /** Optional wheel inputs. pitchBend is -1..1, mod is 0..1. */
+  pitchBend?(value: number, time: number): void;
+  mod?(value: number, time: number): void;
 };
 
 export type EffectInstance = {
