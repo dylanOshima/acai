@@ -15,8 +15,8 @@ Record each step as **Pass**, **Fail** (write what happened), or **Blocked** (wr
   are not known in advance. Do not write them into this document. The setup screen captures
   them, and they are stored in the browser's `localStorage`.
 - The screen has four buttons: Export MIDI, Export WAV, Save project and Load project. Save,
-  Export MIDI and Export WAV can also be bound to a pad or button in Map mode. Load project is
-  not in the Map action list, so use the button. Files go to the browser's download folder.
+  Export MIDI, Export WAV and Load project can also be bound to a pad or button in Map mode.
+  Files go to the browser's download folder.
 
 ## 1. Setup
 
@@ -123,6 +123,8 @@ Note that each mode's knob labels match what is on screen.
    mode. Confirm each time that `project.acai.json` is downloaded.
 3. Reload the page. Confirm autosave restores the project.
 4. Click "Load project" and choose the saved `.acai.json` file. Confirm the project matches.
+   Then repeat with the control you bound to "Load project" in Map mode. Confirm the picker
+   opens and choosing the file loads the project. If the picker does not open, record that.
 5. Open a file that is not a valid project, or a project with a newer version number.
    Confirm the app refuses it, shows an error banner starting "Load failed", and keeps the
    current project.

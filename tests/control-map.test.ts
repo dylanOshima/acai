@@ -229,7 +229,7 @@ describe('Map-mode learn', () => {
     for (const id of [
       'selectTrack.1', 'selectTrack.8', 'launchScene.1', 'launchScene.8', 'recPress', 'play', 'stop',
       'prevMode', 'nextMode', 'undo', 'tempoFromClip', 'exportMidi', 'exportWav', 'saveProject',
-      'setTempo', 'rerunSetup', 'mapResetDefaults',
+      'loadProject', 'setTempo', 'rerunSetup', 'mapResetDefaults',
     ]) {
       expect(ids).toContain(id);
     }
@@ -252,6 +252,14 @@ describe('Map-mode learn', () => {
     expect(run(bound.state, [press('ff'), press('pad.b8')]).actions).toEqual([{ type: 'undo' }]);
     // other controls are untouched
     expect(run(bound.state, [press('pad.b7')]).actions).toEqual([{ type: 'launchScene', scene: 6 }]);
+  });
+
+  it('learning loadProject onto a pad makes that pad emit a bare loadProject action', () => {
+    const armed = scrollTo(inMode('map'), 'loadProject').state;
+    const bound = run(armed, [press('pad.b8')]);
+    expect(bound.actions).toEqual([{ type: 'mapBind', control: 'pad.b8', action: { type: 'loadProject' } }]);
+    expect(bound.state.bindings['pad.b8']).toEqual({ type: 'loadProject' });
+    expect(run(bound.state, [release('pad.b8'), press('pad.b8')]).actions).toEqual([{ type: 'loadProject' }]);
   });
 
   it('binding rec while armed does not start recording or a hold', () => {

@@ -78,6 +78,7 @@ export const BINDABLE_ACTIONS: readonly BindableAction[] = [
   { id: 'saveProject', label: 'Save project', kind: 'trigger', action: { type: 'saveProject' } },
   { id: 'exportMidi', label: 'Export MIDI', kind: 'trigger', action: { type: 'exportMidi' } },
   { id: 'exportWav', label: 'Export WAV', kind: 'trigger', action: { type: 'exportWav' } },
+  { id: 'loadProject', label: 'Load project', kind: 'trigger', action: { type: 'loadProject' } },
   { id: 'setTempo', label: 'Tempo', kind: 'value', action: { type: 'setTempo', value: 0 } },
   { id: 'setClipVolume', label: 'Clip volume', kind: 'value', action: { type: 'setClipVolume', value: 0 } },
   { id: 'setClipSync', label: 'Clip sync', kind: 'value', action: { type: 'setClipSync', value: 0 } },
