@@ -347,8 +347,16 @@ function createLab(ctx: BaseAudioContext): LabInstance {
       p = normalise({ ...p, [id]: value });
       if (id === 'wave' || id === 'phase' || id === 'harmonics' || id === 'rolloff') {
         buildWave();
-        if (wave) {
-          for (const v of voices) v.osc?.setPeriodicWave(wave);
+        for (const v of [...voices]) {
+          if (wave && v.osc) v.osc.setPeriodicWave(wave);
+          else if (!v.released && (wave !== null) !== (v.osc !== null)) {
+            // Tone <-> noise: a source node cannot change kind, so restart the held voice.
+            const { key } = v;
+            const vel = v.peak * 127;
+            release(v, time);
+            const next = startVoice(key, key === 'fixed' ? p.freq : freqOf(key), vel, time);
+            if (key === 'fixed') fixedVoice = next;
+          }
         }
       } else if (id === 'freq') {
         fixedVoice?.osc?.frequency.setValueAtTime(p.freq, time);

@@ -23,6 +23,7 @@
     { "id": "release", "term": "release", "definition": "The envelope stage after note-off in which the level falls from wherever it is to silence." },
     { "id": "harmonic", "term": "harmonic", "aliases": ["harmonic series"], "definition": "A sine component whose frequency is a whole-number multiple (1×, 2×, 3×, …) of the fundamental frequency." },
     { "id": "overtone", "term": "overtone", "definition": "Any component of a sound above the fundamental; in a harmonic sound the first overtone is the 2nd harmonic." },
+    { "id": "rolloff", "term": "rolloff", "aliases": ["roll-off"], "definition": "How quickly a sound's harmonics get weaker as they go up; in the lab synth harmonic n has strength 1/n^rolloff." },
     { "id": "spectrum", "term": "spectrum", "aliases": ["spectra"], "definition": "A picture of which frequencies a sound contains and how strong each one is." },
     { "id": "timbre", "term": "timbre", "aliases": ["tone color", "tone colour"], "definition": "The character that makes two sounds with the same pitch and loudness sound different, shaped by spectrum and envelope." },
     { "id": "waveform", "term": "waveform", "aliases": ["wave shape"], "definition": "The shape of one cycle of a wave as drawn on a time-domain graph." },
