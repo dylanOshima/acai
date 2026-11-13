@@ -54,6 +54,8 @@ export type LabState = {
   setTransport(bar: number, step: number): void;
   setMetronome(on: boolean): void;
   setAnswer(id: string, value: number): void;
+  /** Lesson-local value readable at `lesson.var.<name>`. */
+  setVar(name: string, value: number | string): void;
 };
 
 export function createLabState(opts: LabStateOptions = {}): LabState {
@@ -67,6 +69,7 @@ export function createLabState(opts: LabStateOptions = {}): LabState {
   let bar = 0;
   let step = 0;
   let answers: Record<string, number> = {};
+  let vars: Record<string, number | string> = {};
   let log: NoteEvent[] = [];
   const subs = new Set<() => void>();
   let pending = false;
@@ -89,7 +92,7 @@ export function createLabState(opts: LabStateOptions = {}): LabState {
     get sampleRate() { return reader.sampleRate; },
   };
 
-  const live = (): LiveState => ({ activeNotes: [...active].sort((a, b) => a - b), bar, step, answers, held, recent: log.slice(-16).map((e) => e.note), metronome });
+  const live = (): LiveState => ({ activeNotes: [...active].sort((a, b) => a - b), bar, step, answers, vars, held, recent: log.slice(-16).map((e) => e.note), metronome });
 
   return {
     get: (path) => resolve(path, session, live()),
@@ -112,5 +115,6 @@ export function createLabState(opts: LabStateOptions = {}): LabState {
     setMetronome(on) { metronome = on; dirty(); },
     setTransport(b, s) { bar = b; step = s; dirty(); },
     setAnswer(id, value) { answers = { ...answers, [id]: value }; dirty(); },
+    setVar(name, value) { vars = { ...vars, [name]: value }; dirty(); },
   };
 }
