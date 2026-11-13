@@ -3,6 +3,7 @@
 import { CONDITION_OPS, MODIFIER_TYPES, PROTOCOL, STEP_KINDS, TRACK_IDS } from './types';
 import type { Course, Lesson } from './types';
 import { MAX_TEMPO, MIN_TEMPO } from '../session/session';
+import { validateLessonConcepts, type LessonConceptOptions } from './concepts';
 
 export interface PropSchema {
   kind: 'number' | 'string' | 'boolean' | 'enum';
@@ -15,6 +16,8 @@ export type WidgetSchemas = Record<string, Record<string, PropSchema>>;
 
 export interface CourseValidateOptions {
   featureIds: Iterable<string>;
+  /** When given, baselineConcepts must be ids in the concept registry. */
+  conceptIds?: Iterable<string>;
 }
 
 export interface LessonValidateOptions {
@@ -23,6 +26,8 @@ export interface LessonValidateOptions {
   isValidTarget?: (path: string) => boolean;
   /** When given, prerequisites must be lessons listed in this course. */
   course?: Course;
+  /** When given, the concept rules of lessons spec §4.1 are checked too. */
+  concepts?: LessonConceptOptions;
 }
 
 // ---- Target paths (spec §4) ----
@@ -106,6 +111,13 @@ export function validateCourse(course: Course, opts: CourseValidateOptions): str
   const known = new Set(opts.featureIds);
   protocol(e, c.protocol);
   features(e, c.baseline, '$.baseline', known, true);
+  if (c.baselineConcepts !== undefined) {
+    const ids = strArray(e, c.baselineConcepts, '$.baselineConcepts', false);
+    if (opts.conceptIds) {
+      const reg = new Set(opts.conceptIds);
+      ids.forEach((id, i) => { if (!reg.has(id)) e.push(`$.baselineConcepts[${i}]: unknown concept id ${q(id)}`); });
+    }
+  }
   if (!Array.isArray(c.stages)) { e.push('$.stages: required array is missing'); return e; }
   const stageIds = new Set<string>();
   const unitIds = new Set<string>();
@@ -160,6 +172,14 @@ function propValue(c: Ctx, schema: PropSchema, v: unknown, p: string): void {
     case 'string': if (!isStr(v)) c.e.push(`${p}: expected a string, got ${q(v)}`); break;
     case 'boolean': if (typeof v !== 'boolean') c.e.push(`${p}: expected a boolean, got ${q(v)}`); break;
     case 'enum':
+      // An enum whose default is an array is a list of values (e.g. readout `fields`).
+      if (Array.isArray(schema.default) && Array.isArray(v)) {
+        v.forEach((x, i) => {
+          if (!isStr(x) || !(schema.values ?? []).includes(x))
+            c.e.push(`${p}[${i}]: expected one of ${(schema.values ?? []).map(q).join(', ')}, got ${q(x)}`);
+        });
+        break;
+      }
       if (!isStr(v) || !(schema.values ?? []).includes(v))
         c.e.push(`${p}: expected one of ${(schema.values ?? []).map(q).join(', ')}, got ${q(v)}`);
       break;
@@ -478,5 +498,6 @@ export function validateLesson(lesson: Lesson, opts: LessonValidateOptions): str
       e.push(`${p}.advance: expected "manual" or "auto", got ${q(s.advance)}`);
     num(e, s, p, 'timerS', false);
   });
+  if (opts.concepts) e.push(...validateLessonConcepts(lesson, opts.concepts, opts.widgetSchemas));
   return e;
 }

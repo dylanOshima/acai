@@ -201,6 +201,8 @@ const oscilloscope: WidgetModule = {
     ghostAmplitude: { kind: 'number' },
     ghostPhaseRad: { kind: 'number' },
   },
+  // The period marker ("T = … ms") names the period.
+  concepts: (props) => (props.showPeriod ? ['period'] : []),
   mount,
 };
 

@@ -13,7 +13,21 @@ const LABELS: Record<Field, string> = {
   period: 'Period',
 };
 
+/** Concept (lessons/concepts.json) each field's label names. */
+const CONCEPTS: Record<Field, string> = {
+  hz: 'hertz',
+  note: 'note-name',
+  cents: 'cent',
+  midi: 'midi-number',
+  period: 'period',
+};
+
 const PLACEHOLDER = '—';
+
+const visibleFields = (props: Record<string, unknown>): Field[] => {
+  const requested = Array.isArray(props.fields) ? (props.fields as unknown[]) : [...FIELDS];
+  return requested.filter((f): f is Field => (FIELDS as readonly string[]).includes(f as string));
+};
 
 /** Formats one field for a positive, finite frequency; placeholder otherwise. */
 function formatField(field: Field, hz: number): string {
@@ -41,6 +55,7 @@ const readout: WidgetModule = {
     // Which fields to show, in display order. Declared as an enum list: PropSchema has no array kind.
     fields: { kind: 'enum', values: [...FIELDS], default: [...FIELDS] },
   },
+  concepts: (props) => [...new Set(visibleFields(props).map((f) => CONCEPTS[f]))],
   mount(el, ctx) {
     const doc = el.ownerDocument;
     el.style.fontFamily = ctx.theme.fontMono;
@@ -49,8 +64,7 @@ const readout: WidgetModule = {
     const render = (props: Record<string, unknown>): void => {
       const idle = props.frequencyHz === null;
       const hz = idle ? NaN : Number(props.frequencyHz);
-      const requested = Array.isArray(props.fields) ? (props.fields as unknown[]) : [...FIELDS];
-      const fields = requested.filter((f): f is Field => (FIELDS as readonly string[]).includes(f as string));
+      const fields = visibleFields(props);
       el.replaceChildren();
       for (const field of fields) {
         const row = doc.createElement('div');

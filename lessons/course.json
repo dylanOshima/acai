@@ -1,6 +1,7 @@
 {
   "protocol": 1,
   "baseline": ["view.track", "view.learn", "view.map", "track.select", "instrument.lab"],
+  "baselineConcepts": [],
   "stages": [
     {
       "id": "I",
