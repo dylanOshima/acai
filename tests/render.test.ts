@@ -112,6 +112,15 @@ describe('top bar', () => {
     expect(q('.tb-source').textContent).toBe('MPK');
   });
 
+  it('only the root element carries the .screen layout class', () => {
+    // Regression: the SCREEN source chip had class "screen", inherited the root rule
+    // `.screen { min-height: 100vh; display: flex }` and stretched the top bar to full height.
+    screen = make();
+    screen.update(model({ source: 'screen' }));
+    const host = q('.screen').parentElement!;
+    expect(host.querySelectorAll('.screen').length).toBe(1);
+  });
+
   it('Explore-all is always clickable', () => {
     const exploreAll = vi.fn();
     screen = make({ exploreAll });

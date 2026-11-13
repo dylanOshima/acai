@@ -2,6 +2,13 @@
 // Always clickable regardless of input source.
 import { button, el } from './dom';
 import type { ScreenHandlers, LessonView } from './screen-types';
+import { richText } from './rich-text';
+
+function rich(cls: string, text: string): HTMLElement {
+  const d = el('div', cls);
+  d.append(richText(text));
+  return d;
+}
 
 export function renderLessonPanel(panel: HTMLElement, v: LessonView | null | undefined, h: ScreenHandlers): void {
   const step = v?.lesson.steps[v.state.stepIndex];
@@ -15,7 +22,7 @@ export function renderLessonPanel(panel: HTMLElement, v: LessonView | null | und
   const kids: HTMLElement[] = [
     el('div', 'ls-k', `${lesson.title} ·${state.stepIndex + 1}/${lesson.steps.length}`),
     el('div', 'ls-t', step.title),
-    el('div', 'ls-b', step.body),
+    rich('ls-b', step.body),
   ];
 
   if (step.quiz) {
@@ -39,10 +46,10 @@ export function renderLessonPanel(panel: HTMLElement, v: LessonView | null | und
   const hints = (step.hints ?? []).slice(0, state.hintsShown);
   if (hints.length) {
     const box = el('div', 'hints');
-    for (const x of hints) box.append(el('div', 'hint', x.text));
+    for (const x of hints) box.append(rich('hint', x.text));
     kids.push(box);
   }
-  if (state.passed && step.reveal) kids.push(el('div', 'reveal', step.reveal));
+  if (state.passed && step.reveal) kids.push(rich('reveal', step.reveal));
   if (state.passed && (step.check || step.quiz)) kids.push(el('div', 'ls-goal tick', '✓ done'));
 
   const nav = el('div', 'ls-nav');

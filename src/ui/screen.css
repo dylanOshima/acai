@@ -11,7 +11,7 @@
 .screen .view-tab.active { background: var(--teal2); }
 .screen .view-tab.locked { opacity: .3; }
 .screen .view-tab:disabled { cursor: default; }
-.screen .tb-source.screen { color: var(--teal); }
+.screen .tb-source.is-screen { color: var(--teal); }
 .screen .explore-all { padding: 2px 8px; cursor: pointer; }
 
 .screen .main { display: grid; grid-template-columns: 170px 1fr 240px; gap: 10px; flex: 1; min-height: 0; }

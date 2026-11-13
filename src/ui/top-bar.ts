@@ -34,7 +34,7 @@ export function renderTopBar(m: ScreenModel, h: ScreenHandlers, hl: Set<string>)
   }
   top.append(tabs, el('span', 'sp'));
 
-  top.append(el('span', `chip tb-source${screen ? ' screen' : ''}`, screen ? 'SCREEN' : 'MPK'));
+  top.append(el('span', `chip tb-source${screen ? ' is-screen' : ''}`, screen ? 'SCREEN' : 'MPK'));
   const ex = button(`explore-all${hl.has('ui.explore-all') ? ' hl' : ''}`, 'Explore all', () => h.exploreAll?.(!s.exploreAll), {
     'aria-pressed': String(s.exploreAll),
   });
