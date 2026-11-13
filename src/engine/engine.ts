@@ -1,6 +1,6 @@
 import type { SessionState } from '../session/session';
 import type { EffectInstance, EffectPlugin, InstrumentInstance, InstrumentPlugin, PluginSlot } from '../types';
-import { EFFECT_SLOTS } from '../types';
+import { EFFECT_SLOTS } from '../model';
 import { TRACK_LETTERS } from '../session/session';
 import type { PluginRegistry } from './plugins';
 import type { SchedulerSink } from './scheduler';

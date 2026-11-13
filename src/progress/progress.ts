@@ -4,6 +4,8 @@
 
 import type { KeyValueStorage } from '../session/storage';
 
+export type { KeyValueStorage };
+
 export const PROGRESS_KEY = 'acai.progress';
 export const PROGRESS_VERSION = 1;
 

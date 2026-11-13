@@ -1,14 +1,20 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { OfflineAudioContext } from 'node-web-audio-api';
+import lab from '../plugins/lab';
 import { BINDINGS_KEY, createApp, type App } from '../src/app';
-import { factoryProfileFor } from '../src/midi-input/factory';
 import { createPluginRegistry } from '../src/engine/plugins';
 import { PROFILE_KEY } from '../src/midi-input/device';
 import type { MidiAccessLike, MidiInputLike } from '../src/midi-input/device';
 import type { DeviceProfile } from '../src/midi-input/profile';
+import { ALL_CONTROLS, type Action, type ControlName, type InstrumentPlugin, type RawMidiBinding } from '../src/model';
+import { PROGRESS_KEY, parseProgress } from '../src/progress/progress';
 import { AUTOSAVE_KEY, parseProject } from '../src/session/storage';
-import { ALL_CONTROLS, type Action, type ControlName, type InstrumentPlugin, type RawMidiBinding } from '../src/types';
+
+const U01 = 'u01-sound-as-a-wave';
+
+// jsdom has no canvas: widgets draw nothing (and do not log a warning per mount).
+HTMLCanvasElement.prototype.getContext = (() => null) as unknown as HTMLCanvasElement['getContext'];
 
 // ---- fakes ----
 type FakeInput = MidiInputLike & { emit(b: number[]): void; state: 'connected' | 'disconnected' };
@@ -39,33 +45,42 @@ ALL_CONTROLS.forEach((c, i) => {
 });
 const profile: DeviceProfile = { version: 1, bindings };
 
-type NoteLog = { on: boolean; note: number; time: number };
-function spyInstrument(log: NoteLog[], counters: { allNotesOff: number }): InstrumentPlugin {
-  return {
-    kind: 'instrument', id: 'fm4', name: 'Spy', params: [{ id: 'level', label: 'Level', min: 0, max: 1, default: 0.5 }],
+type Log = { track: number; what: string; note?: number; time: number }[];
+
+/**
+ * Spy instruments. The registry trial-creates one instance per plugin on load, then the engine
+ * creates one per track in track order, so instance n - 2 is track n. `lab` keeps the real param
+ * list (knob ranges).
+ */
+function spies(log: Log, counters: { allNotesOff: number }): InstrumentPlugin[] {
+  let next = -2;
+  const spy = (id: string, params: InstrumentPlugin['params']): InstrumentPlugin => ({
+    kind: 'instrument', id, name: `Spy ${id}`, params,
     create(c) {
+      const track = next++;
       const g = c.createGain();
       return {
         output: g,
-        noteOn: (note, _v, time) => log.push({ on: true, note, time }),
-        noteOff: (note, time) => log.push({ on: false, note, time }),
+        noteOn: (note, _v, time) => log.push({ track, what: 'on', note, time }),
+        noteOff: (note, time) => log.push({ track, what: 'off', note, time }),
         setParam: () => {},
         allNotesOff: () => { counters.allNotesOff++; },
+        hold: (on, time) => log.push({ track, what: on ? 'hold' : 'release', time: time ?? 0 }),
         dispose: () => g.disconnect(),
       };
     },
-  };
+  });
+  return [spy('lab', lab.params), spy('fm4', [{ id: 'level', label: 'Level', min: 0, max: 1, default: 0.5 }])];
 }
 
 type Rig = {
   app: App; root: HTMLElement; input: FakeInput; access: ReturnType<typeof fakeAccess>;
-  storage: ReturnType<typeof memStorage>; log: NoteLog[]; counters: { allNotesOff: number };
-  seen: Action[];
+  storage: ReturnType<typeof memStorage>; log: Log; counters: { allNotesOff: number }; seen: Action[];
   at(t: number): void;
+  ms(t: number): void;
   press(c: ControlName): void; release(c: ControlName): void; tap(c: ControlName): void;
   knob(c: ControlName, v: number): void;
   noteOn(n: number): void; noteOff(n: number): void;
-  cell(t: number, s: number): Element;
 };
 
 async function rig(opts: { stored?: Record<string, string>; noProfile?: boolean; requestAccess?: (() => Promise<MidiAccessLike>) | null } = {}): Promise<Rig> {
@@ -73,234 +88,249 @@ async function rig(opts: { stored?: Record<string, string>; noProfile?: boolean;
   const input = fakeInput();
   const access = fakeAccess(input);
   const storage = memStorage({ ...(opts.noProfile ? {} : { [PROFILE_KEY]: JSON.stringify(profile) }), ...opts.stored });
-  const log: NoteLog[] = [];
+  const log: Log = [];
   const counters = { allNotesOff: 0 };
   const seen: Action[] = [];
   let now = 0;
+  let wall = 0;
   const app = createApp({
     root,
     ctx: new OfflineAudioContext(2, 4410, 44100) as unknown as BaseAudioContext,
     requestAccess: opts.requestAccess === null ? undefined : (opts.requestAccess ?? (async () => access)),
     storage,
     clock: () => now,
-    registry: createPluginRegistry([spyInstrument(log, counters)]),
+    now: () => wall,
+    registry: createPluginRegistry(spies(log, counters)),
     tickMs: 0,
+    labScheduler: (cb) => { cb(); return () => {}; },
+    keyTarget: new EventTarget(),
     sinks: [(a) => { seen.push(a); }],
   });
   await app.start();
-  const b = (c: ControlName) => bindings[c]!;
   const send = (c: ControlName, v: number) => {
-    const { type, channel, number } = b(c);
+    const { type, channel, number } = bindings[c]!;
     input.emit([(type === 'note' ? (v ? 0x90 : 0x80) : 0xb0) | channel, number, v]);
   };
   return {
     app, root, input, access, storage, log, counters, seen,
     at: (t) => { now = t; },
+    ms: (t) => { wall = t; app.frame(t); },
     press: (c) => send(c, 127),
     release: (c) => send(c, 0),
     tap(c) { send(c, 127); send(c, 0); },
     knob: (c, v) => send(c, Math.round(v * 127)),
     noteOn: (n) => input.emit([0x90, n, 100]),
     noteOff: (n) => input.emit([0x80, n, 0]),
-    cell: (t, s) => root.querySelector(`.cell[data-track="${t}"][data-scene="${s}"]`)!,
   };
 }
 
-/** select track 2, rec at 1s, notes at 2s and 3s, rec again at 5s */
-function recordLoop(r: Rig) {
-  r.tap('pad.a2');
-  r.at(1); r.tap('rec');
-  r.at(2); r.noteOn(60);
-  r.at(2.5); r.noteOff(60);
-  r.at(3); r.noteOn(64);
-  r.at(3.25); r.noteOff(64);
-  r.at(5); r.tap('rec');
-}
+const ons = (log: Log) => log.filter((e) => e.what === 'on').map((e) => [e.track, e.note]);
+const drone = (log: Log, track: number) => log.filter((e) => e.track === track && (e.what === 'hold' || e.what === 'release')).at(-1)?.what;
+const freqA = (app: App) => app.getState().project.tracks[0].instrument.params.freq;
 
-describe('app wiring', () => {
-  it('records from the rec press to the second press, keeps the pause, and plays the loop', async () => {
+describe('app wiring (v2)', () => {
+  it('keys play the selected track', async () => {
     const r = await rig();
-    r.tap('pad.a2');
-    expect(r.app.getState().selectedTrack).toBe(1);
-
-    r.at(1); r.tap('rec');
-    expect(r.app.status().recording).toEqual({ track: 1, scene: 0 });
-    expect(r.cell(1, 0).classList.contains('recording')).toBe(true);
-
-    r.at(2); r.noteOn(60);
-    r.at(2.5); r.noteOff(60);
-    r.at(3); r.noteOn(64);
-    r.at(3.25); r.noteOff(64);
-    r.at(5); r.tap('rec');
-
-    const s = r.app.getState();
-    const clip = s.project.tracks[1].clips[0]!;
-    expect(clip.length).toBeCloseTo(4); // 1s lead-in and 1.75s tail are part of the loop
-    expect(clip.events.map((e) => [e.note, e.t, e.dur])).toEqual([[60, 1, 0.5], [64, 2, 0.25]]);
-    expect(s.playing).toBe(true);
-    expect(s.clipPlay[1]).toBe(0);
-    expect(r.app.status().recording).toBeNull();
-    expect(r.cell(1, 0).classList.contains('playing')).toBe(true);
-
-    // live notes went straight to the engine at the time they were played
-    expect(r.log.filter((e) => e.on).map((e) => [e.note, e.time])).toEqual([[60, 2], [64, 3]]);
-
-    // the loop restarts at the second press: first note sounds 1s later
-    r.log.length = 0;
-    r.at(6.05); r.app.tick();
-    expect(r.log.filter((e) => e.on)).toEqual([{ on: true, note: 60, time: 6 }]);
-    r.at(10.05); r.app.tick();
-    expect(r.log.filter((e) => e.on).map((e) => e.time)).toEqual([6, 7, 10]);
+    r.noteOn(60);
+    r.noteOff(60);
+    r.tap('pad.a3'); // TRACK view: select track C
+    expect(r.app.getState().selectedTrack).toBe(2);
+    r.noteOn(64);
+    r.noteOff(64);
+    expect(ons(r.log)).toEqual([[0, 60], [2, 64]]);
+    // velocity 100/127 from MIDI reaches the instrument on the 1..127 scale, at the clock time
+    r.at(3);
+    r.noteOn(67);
+    expect(r.log.at(-1)).toMatchObject({ track: 2, what: 'on', note: 67, time: 3 });
   });
 
-  it('hold rec + track pad clears the clip and cancels the overdub that press started; undo restores', async () => {
+  it('ff changes view, skipping locked views; the screen follows', async () => {
     const r = await rig();
-    recordLoop(r);
-    r.at(7); r.press('rec');
-    expect(r.app.status().overdubbing).toEqual({ track: 1, scene: 0 });
-    r.press('pad.a2'); r.release('pad.a2');
-    r.release('rec');
-
-    const s = r.app.getState();
-    expect(s.project.tracks[1].clips[0]).toBeNull();
-    expect(s.clipPlay[1]).toBeNull();
-    expect(r.app.status().overdubbing).toBeNull();
-    expect(r.app.status().recording).toBeNull();
-    expect(r.cell(1, 0).classList.contains('empty')).toBe(true);
-
-    r.app.dispatch({ type: 'undo' });
-    expect(r.app.getState().project.tracks[1].clips[0]?.length).toBeCloseTo(4);
+    expect(r.app.getState().view).toBe('track');
+    r.tap('ff'); // step / sound / fx are locked at baseline
+    expect(r.app.getState().view).toBe('learn');
+    expect(r.root.querySelector('.view-tab.active')?.getAttribute('data-view')).toBe('learn');
+    expect(r.root.querySelector('.learn-panel [data-lesson="u01-sound-as-a-wave"]')).not.toBeNull();
+    r.tap('ff');
+    expect(r.app.getState().view).toBe('map');
+    r.tap('rew');
+    expect(r.app.getState().view).toBe('learn');
   });
 
-  it('hold rec + pad on an empty cell discards the recording that press started', async () => {
+  it('a lesson start applies its setup and a drone; exiting restores the snapshot', async () => {
     const r = await rig();
-    r.at(1); r.press('rec');
-    expect(r.app.status().recording).toEqual({ track: 0, scene: 0 });
+    r.app.dispatch({ type: 'setTarget', path: 'track.A.param.freq', value: 330 });
     r.tap('pad.a3');
-    r.release('rec');
-    expect(r.app.status().recording).toBeNull();
-    r.at(2); r.noteOn(60); r.noteOff(60);
-    expect(r.app.getState().project.tracks.every((t) => t.clips.every((c) => c === null))).toBe(true);
-    expect(r.app.getState().selectedTrack).toBe(0);
+    expect(r.app.getState().selectedTrack).toBe(2);
+
+    r.tap('ff'); // LEARN
+    r.tap('pad.b8'); // start the selected lesson (u01)
+    expect(r.app.status().lesson).toEqual({ id: U01, step: 0 });
+    const s = r.app.getState();
+    expect(s.selectedTrack).toBe(0);
+    expect(s.project.tracks[0].instrument.id).toBe('lab');
+    expect(s.project.tracks[0].instrument.params).toMatchObject({ wave: 0, follow: 0, freq: 220, amp: 0.5, phase: 0 });
+    expect(s.playing).toBe(false);
+    expect(drone(r.log, 0)).toBe('hold');
+    expect(r.root.querySelector('.lesson-panel')?.textContent).toContain('Sound as a Wave');
+    expect(r.root.querySelector('[data-widget="scope"]')).not.toBeNull();
+    // step grants are usable while the lesson runs, without being learned
+    expect(r.app.capabilities().has('widget.oscilloscope')).toBe(true);
+    expect(r.app.capabilities().learned('widget.oscilloscope')).toBe(false);
+
+    r.app.dispatch({ type: 'lessonExit' });
+    expect(r.app.status().lesson).toBeNull();
+    expect(freqA(r.app)).toBe(330);
+    expect(r.app.getState().selectedTrack).toBe(2);
+    expect(r.app.getState().view).toBe('learn');
+    expect(drone(r.log, 0)).toBe('release');
+    expect(r.app.capabilities().has('widget.oscilloscope')).toBe(false);
+    expect(r.root.querySelector('.lesson-panel')?.hasAttribute('hidden')).toBe(true);
   });
 
-  it('overdub adds notes at the loop position without changing length; undo removes the pass', async () => {
+  it('applies step modifiers: knobAssign with limits, ghost props, and drops them on the next step', async () => {
     const r = await rig();
-    recordLoop(r); // loop of 4s playing since t=5
-    r.at(9.5); r.tap('rec'); // position 0.5
-    expect(r.app.status().overdubbing).toEqual({ track: 1, scene: 0 });
-    r.at(12.5); r.noteOn(67); // position 3.5
-    r.at(13.25); r.noteOff(67);
-    r.at(14); r.tap('rec');
-    expect(r.app.status().overdubbing).toBeNull();
-
-    let clip = r.app.getState().project.tracks[1].clips[0]!;
-    expect(clip.length).toBeCloseTo(4);
-    expect(clip.events.map((e) => e.note)).toEqual([60, 64, 67]);
-    expect(clip.events[2].t).toBeCloseTo(3.5);
-    expect(clip.events[2].dur).toBeCloseTo(0.75);
-    expect(r.app.getState().clipPlay[1]).toBe(0);
-
-    r.app.dispatch({ type: 'undo' });
-    clip = r.app.getState().project.tracks[1].clips[0]!;
-    expect(clip.events.map((e) => e.note)).toEqual([60, 64]);
-    // a second undo has nothing left to remove from this clip and must not bring the pass back
-    r.app.dispatch({ type: 'undo' });
-    expect(r.app.getState().project.tracks[1].clips[0]?.events.map((e) => e.note) ?? []).not.toContain(67);
+    r.app.dispatch({ type: 'lessonStart', lessonId: U01 });
+    r.app.dispatch({ type: 'lessonNext' }); // cycle
+    r.app.dispatch({ type: 'lessonNext' }); // predict-freq
+    r.app.dispatch({ type: 'lessonAnswer', choice: 1 });
+    r.app.dispatch({ type: 'lessonNext' }); // freq: K2 -> track.A.param.freq over the 110..880 limit
+    expect(r.root.querySelector('[data-knob="2"] .kl')?.textContent).toBe('FREQ');
+    r.knob('knob.2', 1);
+    expect(freqA(r.app)).toBe(880);
+    r.knob('knob.2', 0);
+    expect(freqA(r.app)).toBe(110);
+    // a direct write is clamped to the limit too
+    r.app.dispatch({ type: 'setTarget', path: 'track.A.param.freq', value: 5000 });
+    expect(freqA(r.app)).toBe(880);
+    expect(JSON.parse(r.storage.data[PROGRESS_KEY]).answers[U01]['predict-freq']).toBe(1);
   });
 
-  it('overdubs onto a synced clip at the scheduler loop position, past the raw length', async () => {
+  it('completing u01 persists its unlocks to progress', async () => {
     const r = await rig();
-    recordLoop(r); // raw length 4s, free loop playing since t=5
-    r.at(5);
-    r.app.dispatch({ type: 'setTempo', value: 0.25 }); // 90 BPM: bar 8/3 s
-    r.app.dispatch({ type: 'setClipSync', value: 1 }); // 4s rounds to 2 bars = 16/3 s, starts at the bar line t=5
-    r.at(5.5); r.tap('rec');
-    r.at(9.5); r.noteOn(67); // position 4.5: inside the 16/3 s loop, beyond the raw 4 s
-    r.at(9.75); r.noteOff(67);
-    r.at(10); r.tap('rec');
-    const clip = r.app.getState().project.tracks[1].clips[0]!;
-    expect(clip.length).toBeCloseTo(4);
-    const added = clip.events.find((e) => e.note === 67)!;
-    expect(added.t).toBeCloseTo(4.5);
+    const a = r.app;
+    let t = 0;
+    const tick = (dt = 16) => r.ms((t += dt));
+    a.dispatch({ type: 'lessonStart', lessonId: U01 });
+    a.dispatch({ type: 'lessonNext' }); // hear -> cycle
+    a.dispatch({ type: 'lessonNext' }); // -> predict-freq
+    r.tap('pad.b1'); // B1 answers while a lesson runs
+    r.tap('pad.b8'); // B8 = next -> freq
+    r.knob('knob.2', 1); // 880 Hz: ratio 4
+    tick();
+    r.tap('pad.b8'); // -> hz-period
+    r.tap('pad.b8'); // -> predict-amp
+    r.tap('pad.b1');
+    r.tap('pad.b8'); // -> amp
+    r.knob('knob.3', 1);
+    tick();
+    r.tap('pad.b8'); // -> phase
+    r.knob('knob.4', 0.5);
+    tick();
+    r.tap('pad.b8'); // -> which-knob
+    r.tap('pad.b2'); // correct answer
+    r.tap('pad.b8'); // -> match: 440 Hz / 0.5 / pi/2 held for 1 s
+    expect(r.app.lesson().stepIndex).toBe(9);
+    r.knob('knob.2', (440 - 110) / 770);
+    r.knob('knob.3', 0.5);
+    r.knob('knob.4', 0.25);
+    tick();
+    tick(1100);
+    r.tap('pad.b8'); // -> play
+    expect(a.getState().project.tracks[0].instrument.params.follow).toBe(1);
+    expect(drone(r.log, 0)).toBe('release');
+    r.noteOn(60);
+    tick();
+    r.tap('pad.b8'); // finish
+
+    expect(a.status().lesson).toBeNull();
+    const stored = parseProgress(r.storage.data[PROGRESS_KEY]);
+    expect(stored.completed).toContain(U01);
+    expect(stored.unlocked).toEqual(expect.arrayContaining(['view.sound', 'param.lab.freq', 'param.lab.amp', 'param.lab.phase', 'param.lab.follow', 'widget.oscilloscope', 'widget.readout']));
+    expect(a.capabilities().has('view.sound')).toBe(true);
+    expect(a.lesson().lessonId).toBeNull();
+
+    // the unlocks survive a restart, and the scope is offered outside lessons
+    const again = await rig({ stored: { [PROGRESS_KEY]: r.storage.data[PROGRESS_KEY] } });
+    expect(again.app.capabilities().has('param.lab.freq')).toBe(true);
+    expect(again.root.querySelector('[data-widget="default-oscilloscope"]')).not.toBeNull();
   });
 
-  it('stop silences every instrument and stops clips', async () => {
+  it('MPK disconnect switches the source to SCREEN and back on reconnect', async () => {
     const r = await rig();
-    recordLoop(r);
-    r.counters.allNotesOff = 0;
-    r.tap('stop');
-    expect(r.app.getState().playing).toBe(false);
-    expect(r.counters.allNotesOff).toBeGreaterThan(0);
-    r.log.length = 0;
-    r.at(20); r.app.tick();
-    expect(r.log.filter((e) => e.on)).toEqual([]);
-  });
-
-  it('shows the unplug banner while playback continues, and reconnects', async () => {
-    const r = await rig();
-    recordLoop(r);
+    expect(r.app.status().source).toBe('mpk');
+    expect(r.root.querySelector('.tb-source')?.textContent).toBe('MPK');
     r.input.state = 'disconnected';
     r.access.change();
+    expect(r.app.status().source).toBe('screen');
+    expect(r.root.querySelector('.tb-source')?.textContent).toBe('SCREEN');
     expect(r.root.querySelector('.banner.disconnected')).not.toBeNull();
-    expect(r.app.getState().playing).toBe(true);
-    r.log.length = 0;
-    r.at(6.05); r.app.tick();
-    expect(r.log.filter((e) => e.on).length).toBe(1);
-
     r.input.state = 'connected';
     r.access.change();
+    expect(r.app.status().source).toBe('mpk');
     expect(r.root.querySelector('.banner.disconnected')).toBeNull();
     r.tap('pad.a4');
     expect(r.app.getState().selectedTrack).toBe(3);
   });
 
+  it('without Web MIDI it runs on the on-screen controls with a banner', async () => {
+    const none = await rig({ requestAccess: null });
+    expect(none.app.status().source).toBe('screen');
+    expect(none.root.querySelector('.banner.midi')?.textContent).toMatch(/Web MIDI/);
+    expect(none.root.querySelector('.screen')).not.toBeNull();
+    // on-screen pad strip drives the same control map
+    const pad = none.root.querySelector<HTMLElement>('[data-pad="pad.a2"]');
+    expect(pad).not.toBeNull();
+    const denied = await rig({ requestAccess: () => Promise.reject(new Error('no')) });
+    expect(denied.root.querySelector('.banner.midi')?.textContent).toMatch(/permission/i);
+  });
+
+  it('live record snaps notes to steps in the selected lane; stop silences everything', async () => {
+    const r = await rig({ stored: { [PROGRESS_KEY]: JSON.stringify({ version: 1, unlocked: ['rec.live'] }) } });
+    r.at(0);
+    r.tap('rec'); // arms and starts the transport at t=0 (120 BPM: 0.125 s per step)
+    expect(r.app.getState().recording).toBe(true);
+    expect(r.app.getState().playing).toBe(true);
+    r.at(0.26); r.app.tick(); r.noteOn(62); // nearest step 2
+    r.at(0.52); r.app.tick(); r.noteOff(62); // 2 steps long
+    r.tap('rec');
+    expect(r.app.getState().recording).toBe(false);
+    expect(r.app.getState().project.patterns[0].lanes[0]).toEqual([{ step: 2, note: 62, vel: 100, len: 2 }]);
+
+    r.counters.allNotesOff = 0;
+    r.tap('stop');
+    expect(r.app.getState().playing).toBe(false);
+    expect(r.counters.allNotesOff).toBeGreaterThan(0);
+  });
+
   it('runs first-run setup when no profile is stored, then uses the captured profile', async () => {
     const r = await rig({ noProfile: true });
-    // The fake input is named like an MPK Mini Plus, so setup opens with the factory check.
     expect(r.root.querySelector('[data-role="control"]')?.textContent).toBe('Quick check: pads');
-    expect(r.root.querySelector('.grid')).toBeNull();
+    expect(r.root.querySelector<HTMLElement>('.screen-host')?.hidden).toBe(true);
     for (const c of ALL_CONTROLS) {
       const b = bindings[c]!;
       const n = c.startsWith('knob.') ? 4 : 1;
-      for (let i = 0; i < n; i++) {
-        r.input.emit([(b.type === 'note' ? 0x90 : 0xb0) | b.channel, b.number, 20 + i * 20]);
-      }
+      for (let i = 0; i < n; i++) r.input.emit([(b.type === 'note' ? 0x90 : 0xb0) | b.channel, b.number, 20 + i * 20]);
     }
     await Promise.resolve();
     await Promise.resolve();
     expect(JSON.parse(r.storage.data[PROFILE_KEY]).bindings['pad.a1']).toEqual(bindings['pad.a1']);
-    expect(r.root.querySelector('.grid')).not.toBeNull();
+    expect(r.root.querySelector<HTMLElement>('.screen-host')?.hidden).toBe(false);
     r.tap('pad.a5');
     expect(r.app.getState().selectedTrack).toBe(4);
   });
 
-  it('first-run setup on an MPK Mini Plus with the factory layout needs one pad, one knob and the transport', async () => {
-    const r = await rig({ noProfile: true });
-    const factory = factoryProfileFor('MPK Mini Plus')!.profile.bindings;
-    const pad = factory['pad.a1']!;
-    const knob = factory['knob.1']!;
-    r.input.emit([0x90 | pad.channel, pad.number, 100]);
-    r.input.emit([0xb0 | knob.channel, knob.number, 64]);
-    for (const c of ['rew', 'ff', 'stop', 'play', 'rec'] as const) r.input.emit([0xb0, bindings[c]!.number, 127]);
-    await Promise.resolve();
-    await Promise.resolve();
-    const saved = JSON.parse(r.storage.data[PROFILE_KEY]).bindings;
-    expect(saved['pad.b8']).toEqual(factory['pad.b8']);
-    expect(saved['knob.8']).toEqual(factory['knob.8']);
-    expect(saved.rec).toEqual(bindings.rec);
-    expect(r.root.querySelector('.grid')).not.toBeNull();
-  });
-
-  it('autosaves the project and restores it on the next start', async () => {
+  it('autosaves the v2 project and restores it on the next start', async () => {
     const r = await rig();
-    recordLoop(r);
+    r.app.dispatch({ type: 'setTarget', path: 'transport.tempo', value: 97 });
+    r.app.dispatch({ type: 'setTarget', path: 'track.B.param.level', value: 0.25 });
     r.app.flush();
     const saved = parseProject(r.storage.data[AUTOSAVE_KEY]);
-    expect(saved.tracks[1].clips[0]?.length).toBeCloseTo(4);
+    expect(saved.version).toBe(2);
+    expect(saved.tempo).toBe(97);
 
     const again = await rig({ stored: { [AUTOSAVE_KEY]: r.storage.data[AUTOSAVE_KEY] } });
-    expect(again.app.getState().project.tracks[1].clips[0]?.events.length).toBe(2);
+    expect(again.app.getState().project.tempo).toBe(97);
     expect(again.app.getState().playing).toBe(false);
   });
 
@@ -310,19 +340,11 @@ describe('app wiring', () => {
     expect(r.root.querySelector('.banner.warning')).not.toBeNull();
   });
 
-  it('follows modes, knob labels and learned bindings from the control map', async () => {
+  it('learned bindings in MAP view persist', async () => {
     const r = await rig();
-    r.tap('ff');
-    expect(r.app.getState().mode).toBe('mixer');
-    expect(r.root.querySelector('.mode')?.textContent).toContain('mixer');
-    r.knob('knob.3', 0.5);
-    expect(r.app.getState().project.tracks[2].volume).toBeCloseTo(0.5, 1);
-    r.tap('ff');
-    expect(r.root.querySelector('[data-knob="2"]')?.textContent).toBe('Level');
     r.tap('ff'); r.tap('ff');
-    expect(r.app.getState().mode).toBe('map');
-    expect(r.root.querySelectorAll('.map-action').length).toBeGreaterThan(0);
-    r.knob('knob.1', 0); // arms "Track 1"
+    expect(r.app.getState().view).toBe('map');
+    r.knob('knob.1', 0); // arms "Track A"
     r.tap('pad.b8');
     expect(JSON.parse(r.storage.data[BINDINGS_KEY])['pad.b8']).toEqual({ type: 'selectTrack', track: 0 });
   });
@@ -331,27 +353,5 @@ describe('app wiring', () => {
     const r = await rig();
     r.app.dispatch({ type: 'exportMidi' });
     expect(r.seen.at(-1)).toEqual({ type: 'exportMidi' });
-  });
-
-  it('explains when Web MIDI is missing or refused', async () => {
-    const none = await rig({ requestAccess: null });
-    expect(none.root.textContent).toMatch(/Web MIDI/);
-    expect(none.root.querySelector('.grid')).toBeNull();
-    const denied = await rig({ requestAccess: () => Promise.reject(new Error('no')) });
-    expect(denied.root.textContent).toMatch(/permission/i);
-  });
-
-  it('starts with the discovered plugin set', async () => {
-    const root = document.createElement('div');
-    const app = createApp({
-      root,
-      ctx: new OfflineAudioContext(2, 4410, 44100) as unknown as BaseAudioContext,
-      requestAccess: async () => fakeAccess(fakeInput()),
-      storage: memStorage({ [PROFILE_KEY]: JSON.stringify(profile) }),
-      tickMs: 0,
-    });
-    await app.start();
-    expect(root.querySelectorAll('.cell').length).toBe(64);
-    app.dispose();
   });
 });
