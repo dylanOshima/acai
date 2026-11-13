@@ -180,6 +180,8 @@ export function createApp(options: AppOptions): App {
   let mods: Mods = noMods();
   /** view at lesson start, restored on exit */
   let lessonView: View | null = null;
+  /** Lesson A/B snapshots of the selected track's params (cleared when the lesson ends). */
+  let snapshots: Partial<Record<'A' | 'B', { track: number; params: Record<string, number> }>> = {};
 
   let engine: Engine | null = null;
   let scheduler: Scheduler | null = null;
@@ -338,6 +340,19 @@ export function createApp(options: AppOptions): App {
 
   // ---- lesson runtime ----
 
+  /** `snapshot` modifier: store the selected track's params in a slot, or (compare) recall that slot. */
+  function applySnapshot(slot: 'A' | 'B', compare: boolean): void {
+    if (!compare) {
+      const t = state.selectedTrack;
+      snapshots[slot] = { track: t, params: { ...(state.project.tracks[t]?.instrument.params ?? {}) } };
+      return;
+    }
+    const snap = snapshots[slot];
+    if (!snap) return;
+    const letter = TRACK_LETTERS[snap.track];
+    for (const [k, v] of Object.entries(snap.params)) applySet(`track.${letter}.param.${k}`, v);
+  }
+
   function setDrone(track: number, on: boolean): void {
     if (on) mods.drones.add(track);
     else mods.drones.delete(track);
@@ -360,6 +375,7 @@ export function createApp(options: AppOptions): App {
         for (const t of [...mods.drones]) if (!drones.get(t)) setDrone(t, false);
         mods = { limits: { ...plan.limits }, knobAssign: { ...plan.knobAssign }, ghosts: { ...plan.ghosts }, drones: mods.drones };
         for (const s of plan.sets) applySet(s.path, s.value);
+        for (const sn of plan.snapshots) applySnapshot(sn.slot, sn.compare);
         for (const [t, on] of drones) setDrone(t, on);
         if (plan.view && (VIEWS as string[]).includes(plan.view)) state = reduce(state, { type: 'setView', view: plan.view as View });
         break;
@@ -367,6 +383,7 @@ export function createApp(options: AppOptions): App {
       case 'restore':
         releaseDrones();
         mods = noMods();
+        snapshots = {};
         for (const s of e.plan.sets) applySet(s.path, s.value);
         if (lessonView) state = reduce(state, { type: 'setView', view: lessonView });
         lessonView = null;
@@ -407,6 +424,7 @@ export function createApp(options: AppOptions): App {
   function abandonLesson(): void {
     releaseDrones();
     mods = noMods();
+    snapshots = {};
     lessonState = initialLessonState();
     lessonView = null;
   }
