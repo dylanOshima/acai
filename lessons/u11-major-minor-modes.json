@@ -53,7 +53,7 @@
       "id": "hear-c",
       "kind": "hear",
       "title": "White keys from C",
-      "body": "Play the white keys one at a time, from **C** up to the next **C**. The teal outline marks every C.\nListen to the last C. Does it feel like arriving home?",
+      "body": "Play the white keys one at a time, from **C** up to the next **C**. The teal outline marks every C.\nListen to the last C. Does it feel like arriving at the tonic?",
       "widgets": [
         { "id": "note", "type": "readout", "props": { "fields": ["note"] }, "bind": { "frequencyHz": "track.A.sounding.hz" } },
         { "id": "keys", "type": "keyboard", "props": { "startNote": 57, "octaves": 2, "labels": "names", "root": 0, "key": "C major" } }
@@ -68,20 +68,20 @@
         { "afterS": 20, "text": "C is the white key just left of the two black keys." },
         { "afterS": 40, "text": "On a computer keyboard, press Z X C V B N M, then Z again for C." }
       ],
-      "reveal": "Seven different notes, and C feels like home. This bright sound is **C major**."
+      "reveal": "Seven different notes, and C feels like home. This bright sound is the **C major** scale, with C as the tonic."
     },
     {
       "id": "predict-a",
       "kind": "predict",
-      "title": "Predict: home on A",
-      "body": "Next you will play the very same white keys, but start and end on **A**. No new notes, only a new home note. Guess first.",
+      "title": "Predict: tonic on A",
+      "body": "Next you will play the very same white keys, but start and end on **A**. No new notes, only a new tonic. Guess first.",
       "highlight": ["widget:keys"],
       "modifiers": [
         { "type": "set", "target": "track.A.param.follow", "value": 1 },
         { "type": "drone", "track": "A", "on": false }
       ],
       "quiz": {
-        "question": "Same white keys, home on A. How will it sound?",
+        "question": "Same white keys, tonic A. How will it sound?",
         "choices": ["Just like C major", "Darker, more serious", "Out of tune"]
       }
     },
@@ -105,7 +105,7 @@
         { "afterS": 20, "text": "A is the white key between G and B." },
         { "afterS": 40, "text": "On a computer keyboard, press N M, then . (period) and Z X C V B N." }
       ],
-      "reveal": "Same notes, new home, darker mood: this is **A minor**. A major and a minor that share every note are a **relative key** pair: A minor is the relative minor of C major."
+      "reveal": "Same notes, new home, darker mood: this is the **A minor** scale, the natural minor. A major and a minor that share every note are a **relative key** pair: A minor is the relative minor of C major."
     },
     {
       "id": "find-relative",
@@ -136,7 +136,7 @@
       "id": "harmonic",
       "kind": "modify",
       "title": "Raise one note",
-      "body": "Play A minor again, from **A** up to **A**, but swap **G** for **G♯**, the black key just below A.\nListen to how strongly G♯ pulls up into A.",
+      "body": "Play the natural minor scale again, from **A** up to **A**, but swap **G** for **G♯**, the black key just below A.\nListen to how strongly G♯ pulls up into A.",
       "introduces": ["harmonic-minor"],
       "widgets": [
         { "id": "note", "type": "readout", "props": { "fields": ["note"] }, "bind": { "frequencyHz": "track.A.sounding.hz" } },
@@ -152,7 +152,7 @@
         { "afterS": 20, "text": "Play A B C D E F, then the black key between G and A, then A." },
         { "afterS": 40, "text": "On a computer keyboard, G♯ is H." }
       ],
-      "reveal": "Minor with its 7th note raised is **harmonic minor**. G♯ leads strongly home to A. The jump from F up to G♯ is wide, which gives it an exotic sound."
+      "reveal": "Natural minor with its 7th scale degree raised is **harmonic minor**. G♯ leads strongly home to A. The jump from F up to G♯ is wide, which gives it an exotic sound."
     },
     {
       "id": "predict-melodic",
@@ -195,13 +195,13 @@
         { "afterS": 20, "text": "Up: A B C D E F♯ G♯ A. Down: A G F." },
         { "afterS": 40, "text": "On a computer keyboard, F♯ is G and G♯ is H. Plain G is B and plain F is V." }
       ],
-      "reveal": "Raising the 6th and 7th notes on the way up is **melodic minor**. On the way down, players usually go back to plain A minor."
+      "reveal": "Raising the 6th and 7th scale degrees on the way up is **melodic minor**. On the way down, players usually go back to natural minor."
     },
     {
       "id": "predict-d",
       "kind": "predict",
-      "title": "Predict: home on D",
-      "body": "Back to the white keys only. This time **D** will be home. You already know two moods from these keys: C major and A minor.",
+      "title": "Predict: tonic on D",
+      "body": "Back to the white keys only. This time **D** will be the tonic. You already know two moods from these keys: C major and natural minor.",
       "highlight": ["widget:keys"],
       "modifiers": [
         { "type": "set", "target": "track.A.param.follow", "value": 1 },
@@ -209,14 +209,14 @@
       ],
       "quiz": {
         "question": "White keys, home on D. What will you hear?",
-        "choices": ["The same as C major", "The same as A minor", "A new mood of its own"]
+        "choices": ["The same as C major", "The same as natural minor", "A new mood of its own"]
       }
     },
     {
       "id": "dorian",
       "kind": "modify",
       "title": "White keys from D",
-      "body": "The outline now marks every **D**. Play the white keys one at a time, from **D** up to the next **D**. Is it more like C major or A minor?",
+      "body": "The outline now marks every **D**. Play the white keys one at a time, from **D** up to the next **D**. Is it more like the C major scale or natural minor?",
       "introduces": ["mode", "dorian"],
       "widgets": [
         { "id": "note", "type": "readout", "props": { "fields": ["note"] }, "bind": { "frequencyHz": "track.A.sounding.hz" } },
@@ -232,13 +232,13 @@
         { "afterS": 20, "text": "D is the white key between the two black keys." },
         { "afterS": 40, "text": "On a computer keyboard, press X C V B N M, then . (period) and Z X." }
       ],
-      "reveal": "Minor-ish, but brighter, thanks to its B. One set of notes heard around a new home note is a **mode**. This one is **Dorian**."
+      "reveal": "Minor-ish, but brighter, thanks to its B. One scale's notes heard from a new tonic make a **mode**. This one is **Dorian**."
     },
     {
       "id": "mixolydian",
       "kind": "observe",
       "title": "A mode on every key",
-      "body": "Each white key can be home, so these notes give seven modes: **Ionian** on C, Dorian on D, **Phrygian** on E, **Lydian** on F, **Mixolydian** on G, **Aeolian** on A, **Locrian** on B.\nIonian is C major; Aeolian is A minor. Play Mixolydian: **G** up to **G**.",
+      "body": "Each white key can be the tonic, so these notes give seven modes: **Ionian** on C, Dorian on D, **Phrygian** on E, **Lydian** on F, **Mixolydian** on G, **Aeolian** on A, **Locrian** on B.\nIonian is the major scale; Aeolian is natural minor. Play Mixolydian: **G** up to **G**.",
       "introduces": ["ionian", "phrygian", "lydian", "mixolydian", "aeolian", "locrian"],
       "widgets": [
         { "id": "note", "type": "readout", "props": { "fields": ["note"] }, "bind": { "frequencyHz": "track.A.sounding.hz" } },
@@ -254,13 +254,13 @@
         { "afterS": 20, "text": "G is the white key between F and A." },
         { "afterS": 40, "text": "On a computer keyboard, press B N M, then . (period) and Z X C V B." }
       ],
-      "reveal": "Mixolydian sounds like C major's bright cousin, with a relaxed F instead of F♯ near the top. Same notes every time; only the home note moved."
+      "reveal": "Mixolydian sounds like C major's bright cousin, with a relaxed F instead of F♯ near the top. Same notes every time; only the tonic moved."
     },
     {
       "id": "play",
       "kind": "play",
-      "title": "Free play: pick a home",
-      "body": "Pick any white key as home and play up to the next one. Try **Phrygian** on E or **Lydian** on F, and listen for each mood. Make up a short tune that keeps returning home.\nPress **Next** when you are done.",
+      "title": "Free play: pick a tonic",
+      "body": "Pick any white key as tonic and play up to the next one. Try **Phrygian** on E or **Lydian** on F, and listen for each mood. Make up a short tune that keeps returning to the tonic.\nPress **Next** when you are done.",
       "widgets": [
         { "id": "note", "type": "readout", "props": { "fields": ["note"] }, "bind": { "frequencyHz": "track.A.sounding.hz" } },
         { "id": "keys", "type": "keyboard", "props": { "startNote": 57, "octaves": 2, "labels": "names" } }
