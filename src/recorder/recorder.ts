@@ -49,8 +49,10 @@ export function overdub(
   clip: Clip,
   stack: OverdubStack,
   pass: NoteEvent[],
+  /** Length of the loop as it plays (a synced clip plays at its bar-rounded view length). Defaults to the raw loop. */
+  loopLength?: number,
 ): { clip: Clip; stack: OverdubStack } {
-  const loop = clip.length * clip.lengthScale; // x2 clips have a silent second half to write into
+  const loop = loopLength ?? clip.length * clip.lengthScale; // x2 clips have a silent second half to write into
   const added = pass.map((e) => ({
     ...e,
     t: loop > 0 ? ((e.t % loop) + loop) % loop : 0,

@@ -208,6 +208,22 @@ describe('app wiring', () => {
     expect(r.app.getState().project.tracks[1].clips[0]?.events.map((e) => e.note) ?? []).not.toContain(67);
   });
 
+  it('overdubs onto a synced clip at the scheduler loop position, past the raw length', async () => {
+    const r = await rig();
+    recordLoop(r); // raw length 4s, free loop playing since t=5
+    r.at(5);
+    r.app.dispatch({ type: 'setTempo', value: 0.25 }); // 90 BPM: bar 8/3 s
+    r.app.dispatch({ type: 'setClipSync', value: 1 }); // 4s rounds to 2 bars = 16/3 s, starts at the bar line t=5
+    r.at(5.5); r.tap('rec');
+    r.at(9.5); r.noteOn(67); // position 4.5: inside the 16/3 s loop, beyond the raw 4 s
+    r.at(9.75); r.noteOff(67);
+    r.at(10); r.tap('rec');
+    const clip = r.app.getState().project.tracks[1].clips[0]!;
+    expect(clip.length).toBeCloseTo(4);
+    const added = clip.events.find((e) => e.note === 67)!;
+    expect(added.t).toBeCloseTo(4.5);
+  });
+
   it('stop silences every instrument and stops clips', async () => {
     const r = await rig();
     recordLoop(r);
