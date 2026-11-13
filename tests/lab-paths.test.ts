@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { resolve, toAction, type LiveState } from '../src/lab-state/paths';
+import { isWritableTarget } from '../src/lesson/validate';
 import { createProject, createSession, reduce, type Catalog } from '../src/session/session';
 
 const catalog: Catalog = {
@@ -42,6 +43,14 @@ describe('lab paths', () => {
     const next = reduce(s, toAction('track.A.param.freq', 440)!, catalog);
     expect(resolve('track.A.param.freq', next, live)).toBe(440);
   });
+});
+
+describe('validator and toAction agree on writable paths', () => {
+  it.each([
+    'track.A.param.freq', 'track.H.volume', 'track.C.mute', 'track.B.instrument', 'selected.param.cutoff',
+    'selected.track', 'transport.tempo', 'transport.playing', 'transport.bar', 'transport.step', 'pattern.bars',
+    'lesson.var.key', 'lesson.answer.q1', 'pattern.lane.A', 'notes.active', 'track.A.sounding.hz', 'metronome.on', 'bogus',
+  ])('%s', (p) => expect(toAction(p, 1) !== undefined).toBe(isWritableTarget(p)));
 });
 
 describe('sounding paths', () => {

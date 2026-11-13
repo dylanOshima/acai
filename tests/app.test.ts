@@ -47,7 +47,7 @@ ALL_CONTROLS.forEach((c, i) => {
 });
 const profile: DeviceProfile = { version: 1, bindings };
 
-type Log = { track: number; what: string; note?: number; vel?: number; time: number }[];
+type Log = { track: number; inst?: string; what: string; note?: number; vel?: number; time: number }[];
 
 /**
  * Spy instruments. The registry trial-creates one instance per plugin on load, then the engine
@@ -63,7 +63,7 @@ function spies(log: Log, counters: { allNotesOff: number }): InstrumentPlugin[] 
       const g = c.createGain();
       return {
         output: g,
-        noteOn: (note, vel, time) => log.push({ track, what: 'on', note, vel, time }),
+        noteOn: (note, vel, time) => log.push({ track, inst: id, what: 'on', note, vel, time }),
         noteOff: (note, time) => log.push({ track, what: 'off', note, time }),
         setParam: () => {},
         allNotesOff: () => { counters.allNotesOff++; },
@@ -310,6 +310,29 @@ describe('app wiring (v2)', () => {
       // audible: a key press reaches the lab instrument on track A
       r.noteOn(64);
       expect(r.log.at(-1)).toMatchObject({ track: 0, what: 'on', note: 64 });
+    });
+
+    it('a lesson set and a preset id on track.A.instrument switch the sounding instrument', async () => {
+      const l = lifeLesson(2);
+      l.steps[0].modifiers = [{ type: 'set', target: 'track.A.instrument', value: 'fm4' }];
+      l.steps[1].modifiers = [{ type: 'preset', track: 'A', id: 'lab', params: {} }];
+      const r = await rig({ library: lifeLibrary(l) });
+      r.app.dispatch({ type: 'lessonStart', lessonId: 'life' });
+      expect(r.app.getState().project.tracks[0].instrument.id).toBe('fm4');
+      r.noteOn(60); r.noteOff(60);
+      expect(r.log.filter((e) => e.what === 'on').at(-1)?.inst).toBe('fm4');
+      r.app.dispatch({ type: 'lessonNext' });
+      expect(r.app.getState().project.tracks[0].instrument.id).toBe('lab');
+      r.noteOn(62); r.noteOff(62);
+      expect(r.log.filter((e) => e.what === 'on').at(-1)?.inst).toBe('lab');
+    });
+
+    it('a setTarget action on track.A.instrument switches the instrument', async () => {
+      const r = await rig();
+      r.app.dispatch({ type: 'setTarget', path: 'track.A.instrument', value: 'fm4' });
+      expect(r.app.getState().project.tracks[0].instrument.id).toBe('fm4');
+      r.noteOn(60); r.noteOff(60);
+      expect(r.log.filter((e) => e.what === 'on').at(-1)?.inst).toBe('fm4');
     });
 
     it('exiting at step 4 restores params, stops the drone, shows the banner; lessonStart resumes at step 4', async () => {

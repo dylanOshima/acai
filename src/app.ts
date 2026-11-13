@@ -576,6 +576,7 @@ export function createApp(options: AppOptions): App {
         break;
       case 'setTarget':
         if (action.path.startsWith('lesson.var.')) lab.setVar(action.path.slice('lesson.var.'.length), action.value);
+        else if (/^track\.[A-H]\.instrument$/.test(action.path)) applySet(action.path, action.value);
         else if (typeof action.value === 'number') writeTarget(action.path, action.value);
         break;
       case 'setInstrumentParam': {

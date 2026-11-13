@@ -105,7 +105,7 @@ export function toAction(path: string, value: number | string): Action | undefin
       case 'track':
         if (letter(p[1]) < 0) return false;
         if (p[2] === 'param') return p.length === 4 && ID.test(p[3]);
-        return p.length === 3 && (p[2] === 'volume' || p[2] === 'mute');
+        return p.length === 3 && (p[2] === 'volume' || p[2] === 'mute' || p[2] === 'instrument');
       case 'selected':
         if (p[1] === 'param') return p.length === 3 && ID.test(p[2]);
         return p.length === 2 && p[1] === 'track';
