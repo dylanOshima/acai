@@ -1,0 +1,220 @@
+import { describe, expect, it } from 'vitest';
+import { OfflineAudioContext } from 'node-web-audio-api';
+import fm4 from '../plugins/fm4';
+import { createEngine, type Engine } from '../src/engine/engine';
+import { createPluginRegistry } from '../src/engine/plugins';
+import { createScheduler } from '../src/engine/scheduler';
+import { createSession, reduce, type SessionState } from '../src/session/session';
+import type { Clip, EffectPlugin, InstrumentPlugin, Plugin, PluginSlot } from '../src/types';
+
+const SR = 44100;
+
+const clip = (o: Partial<Clip> = {}): Clip => ({
+  length: 2, events: [{ t: 0.5, dur: 0.3, note: 60, vel: 100 }],
+  volume: 1, sync: false, quantize: 0, lengthScale: 1, transpose: 0, ...o,
+});
+
+// Fixture effect: a plain gain with one param (no effect plugins are built in yet).
+const calls: string[] = [];
+const fxGain: EffectPlugin = {
+  kind: 'effect', id: 'fxgain', name: 'Gain',
+  params: [{ id: 'gain', label: 'Gain', min: 0, max: 1, default: 1 }],
+  create(ctx) {
+    const g = ctx.createGain();
+    return {
+      input: g, output: g,
+      setParam(id, value, time) { if (id === 'gain') g.gain.setValueAtTime(value, time); },
+      dispose() { calls.push('fx.dispose'); g.disconnect(); },
+    };
+  },
+};
+
+// Fixture instrument that only records what it is told (after the registry's trial create).
+function spyPlugin(id: string, log: string[]): InstrumentPlugin {
+  return {
+    kind: 'instrument', id, name: id, params: [{ id: 'p', label: 'P', min: 0, max: 1, default: 0 }],
+    create(ctx) {
+      const out = ctx.createGain();
+      return {
+        output: out,
+        noteOn: (note, vel, time) => log.push(`on ${note} ${vel} ${time}`),
+        noteOff: (note, time) => log.push(`off ${note} ${time}`),
+        setParam: (pid, value) => log.push(`param ${pid} ${value}`),
+        allNotesOff: () => log.push('allNotesOff'),
+        dispose: () => { log.push('dispose'); out.disconnect(); },
+      };
+    },
+  };
+}
+
+async function rig(seconds: number, plugins: Plugin[] = [fm4, fxGain]) {
+  const ctx = new OfflineAudioContext(2, Math.round(seconds * SR), SR) as unknown as OfflineAudioContext & BaseAudioContext;
+  const registry = createPluginRegistry(plugins);
+  await registry.load(ctx);
+  const engine = createEngine(ctx, registry);
+  const render = async () => (await (ctx as unknown as OfflineAudioContext).startRendering()).getChannelData(0);
+  return { ctx, engine, render };
+}
+
+/** Offline render of a launched state: the scheduler feeds the engine sink. */
+function schedule(engine: Engine, state: SessionState, seconds: number) {
+  engine.setState(state);
+  const sched = createScheduler({ clock: () => 0, sink: engine.sink });
+  sched.setState(state);
+  sched.process(seconds);
+  sched.stop(seconds);
+}
+
+function withTrack(state: SessionState, track: number, patch: { instrument?: PluginSlot; effects?: (PluginSlot | null)[]; volume?: number }): SessionState {
+  const tracks = state.project.tracks.map((t, i) => (i === track ? { ...t, ...patch } : t));
+  return { ...state, project: { ...state.project, tracks } };
+}
+
+function launched(track = 0, c: Clip = clip()): SessionState {
+  let s = createSession();
+  s = reduce(s, { type: 'setClip', track, scene: 0, clip: c });
+  return reduce(s, { type: 'launchScene', scene: 0 });
+}
+
+const peak = (buf: Float32Array, from: number, to: number) => {
+  let m = 0;
+  for (let i = Math.round(from * SR); i < Math.min(buf.length, Math.round(to * SR)); i++) m = Math.max(m, Math.abs(buf[i]));
+  return m;
+};
+
+describe('engine', () => {
+  it('renders a fixture project offline: silent before the note, audible while it plays', async () => {
+    const { engine, render } = await rig(2);
+    schedule(engine, launched(), 2);
+    const buf = await render();
+    expect(peak(buf, 0, 0.45)).toBe(0);
+    expect(peak(buf, 0.5, 0.8)).toBeGreaterThan(0.05);
+    expect(engine.warnings()).toEqual([]);
+  });
+
+  it('falls back to fm4 with a warning when the instrument id is missing', async () => {
+    const { engine, render } = await rig(2);
+    const state = withTrack(launched(), 0, { instrument: { id: 'nope', params: { level: 0 } } });
+    schedule(engine, state, 2);
+    expect(engine.warnings()).toHaveLength(1);
+    expect(engine.warnings()[0]).toMatch(/nope/);
+    expect(engine.warnings()[0]).toMatch(/fm4/);
+    // the saved project is not rewritten
+    expect(state.project.tracks[0].instrument.id).toBe('nope');
+    // the other plugin's params are not applied to the fallback (level 0 would mute it)
+    expect(peak(await render(), 0.5, 0.8)).toBeGreaterThan(0.05);
+  });
+
+  it('warns and bypasses a missing effect', async () => {
+    const { engine, render } = await rig(2);
+    schedule(engine, withTrack(launched(), 0, { effects: [{ id: 'ghost', params: {} }, null] }), 2);
+    expect(engine.warnings().join()).toMatch(/ghost/);
+    expect(peak(await render(), 0.5, 0.8)).toBeGreaterThan(0.05);
+  });
+
+  it('routes the instrument through its effect slots', async () => {
+    const { engine, render } = await rig(2);
+    schedule(engine, withTrack(launched(), 0, { effects: [null, { id: 'fxgain', params: { gain: 0 } }] }), 2);
+    expect(peak(await render(), 0, 2)).toBe(0);
+  });
+
+  it('applies track volume', async () => {
+    const loud = await rig(2);
+    schedule(loud.engine, launched(), 2);
+    const quiet = await rig(2);
+    schedule(quiet.engine, withTrack(launched(), 0, { volume: 0.25 }), 2);
+    const a = peak(await loud.render(), 0.5, 0.8);
+    const b = peak(await quiet.render(), 0.5, 0.8);
+    expect(b / a).toBeCloseTo(0.25, 2);
+  });
+
+  it('applies instrument params from the project', async () => {
+    const { engine, render } = await rig(2);
+    schedule(engine, withTrack(launched(), 0, { instrument: { id: 'fm4', params: { level: 0 } } }), 2);
+    expect(peak(await render(), 0, 2)).toBe(0);
+  });
+
+  it('keeps tracks separate', async () => {
+    const { engine, render } = await rig(2);
+    // the clip is on track 3; muting track 0 must not affect it
+    schedule(engine, withTrack(launched(3), 0, { volume: 0 }), 2);
+    expect(peak(await render(), 0.5, 0.8)).toBeGreaterThan(0.05);
+  });
+
+  it('liveNote plays the selected track directly, without a scheduler', async () => {
+    const { engine, render } = await rig(1);
+    let s = createSession();
+    s = reduce(s, { type: 'selectTrack', track: 2 });
+    engine.setState(withTrack(withTrack(s, 0, { volume: 0 }), 1, { volume: 0 }));
+    engine.liveNoteOn(64, 100, 0.2);
+    engine.liveNoteOff(64, 0.5);
+    const buf = await render();
+    expect(peak(buf, 0, 0.19)).toBe(0);
+    expect(peak(buf, 0.2, 0.5)).toBeGreaterThan(0.05);
+  });
+
+  it('liveNoteOff reaches the track the note started on after the selection moves', async () => {
+    const logs = [[], []] as string[][];
+    const { engine } = await rig(1, [fm4, spyPlugin('a', logs[0]), spyPlugin('b', logs[1])]);
+    let s = withTrack(withTrack(createSession(), 0, { instrument: { id: 'a', params: {} } }), 1, { instrument: { id: 'b', params: {} } });
+    engine.setState(s);
+    logs.forEach((l) => (l.length = 0));
+    engine.liveNoteOn(60, 90, 0);
+    s = reduce(s, { type: 'selectTrack', track: 1 });
+    engine.setState(s);
+    engine.liveNoteOff(60, 0.5);
+    expect(logs[0]).toEqual(['on 60 90 0', 'off 60 0.5']);
+    expect(logs[1]).toEqual([]);
+  });
+
+  it('syncs param and plugin changes, and stopAll silences every instrument', async () => {
+    const logs = [[], []] as string[][];
+    const { engine } = await rig(1, [fm4, fxGain, spyPlugin('a', logs[0]), spyPlugin('b', logs[1])]);
+    let s = createSession();
+    for (let t = 0; t < s.project.tracks.length; t++) s = withTrack(s, t, { instrument: { id: 'a', params: { p: 0.5 } } });
+    engine.setState(s);
+    logs[0].length = 0;
+
+    // unchanged state: nothing happens
+    engine.setState(s);
+    expect(logs[0]).toEqual([]);
+
+    // scheduler events reach the right instrument
+    engine.sink.noteOn(1, 60, 80, 0.25);
+    engine.sink.noteOff(1, 60, 0.5);
+    expect(logs[0]).toEqual(['on 60 80 0.25', 'off 60 0.5']);
+    logs[0].length = 0;
+
+    // a param change is forwarded, once
+    s = withTrack(s, 0, { instrument: { id: 'a', params: { p: 0.75 } } });
+    engine.setState(s);
+    expect(logs[0]).toEqual(['param p 0.75']);
+    logs[0].length = 0;
+
+    // swapping the plugin disposes the old instance and builds the new one
+    s = withTrack(s, 0, { instrument: { id: 'b', params: { p: 0.1 } } });
+    engine.setState(s);
+    expect(logs[0]).toContain('dispose');
+    expect(logs[1].filter((l) => l.startsWith('param'))).toEqual(['param p 0.1']);
+
+    // effects come and go without touching the instrument
+    logs.forEach((l) => (l.length = 0));
+    calls.length = 0;
+    s = withTrack(s, 0, { effects: [{ id: 'fxgain', params: {} }, null] });
+    engine.setState(s);
+    s = withTrack(s, 0, { effects: [null, null] });
+    engine.setState(s);
+    expect(calls).toEqual(['fx.dispose']);
+    expect(logs[1]).toEqual([]);
+
+    engine.stopAll();
+    expect(logs[0].filter((l) => l === 'allNotesOff')).toHaveLength(7);
+    expect(logs[1].filter((l) => l === 'allNotesOff')).toHaveLength(1);
+  });
+
+  it('connects the master output to the destination and exposes it', async () => {
+    const { ctx, engine } = await rig(0.1);
+    expect(engine.output.context).toBe(ctx);
+    expect(() => engine.dispose()).not.toThrow();
+  });
+});
