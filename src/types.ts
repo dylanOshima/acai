@@ -164,6 +164,8 @@ export type Action =
   | { type: 'saveProject' }
   | { type: 'loadProject'; project: Project }
   | { type: 'exportMidi' }
-  | { type: 'exportWav'; seconds?: number };
+  | { type: 'exportWav'; seconds?: number }
+  // recorder hands a finished clip to the session (appended by T002)
+  | { type: 'setClip'; track: number; scene: number; clip: Clip };
 
 export type ActionType = Action['type'];
