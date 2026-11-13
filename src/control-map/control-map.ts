@@ -519,3 +519,44 @@ export function knobLabels(view: View, ctx: ControlMapContext, bindings: Binding
     return fn.feature !== null && !ctx.caps.has(fn.feature) ? LOCKED_LABEL : fn.label;
   });
 }
+
+/** Short pad-strip text for an action a pad performs. */
+function padActionLabel(action: Action): string {
+  switch (action.type) {
+    case 'selectTrack': return TRACK_LETTERS[action.track];
+    case 'toggleMute': return 'Mute';
+    case 'queuePattern': return `P${action.pattern + 1}`;
+    case 'clearLane': return 'Clr';
+    case 'lessonAnswer': return `Ans ${action.choice + 1}`;
+    case 'lessonBack': return 'Back';
+    case 'lessonNext': return 'Next';
+    case 'lessonStart': return 'Start';
+    default: return findBindable(action)?.label ?? '';
+  }
+}
+
+/**
+ * Sixteen labels for the pad strip, A1-A8 then B1-B8, for the current view. Locked pads show
+ * LOCKED_LABEL; unassigned pads are ''. Mirrors handleControl: lesson B1-B4/B7/B8 win, then
+ * learned bindings, then the view's own pad function.
+ */
+export function padLabels(view: View, ctx: ControlMapContext, bindings: Bindings = {}): string[] {
+  const state = { ...createControlMap(bindings), view };
+  return (['a', 'b'] as const).flatMap((bank) =>
+    range(8).map((i) => {
+      const pad = { bank, i };
+      const lesson = ctx.lesson ? lessonPad(pad) : null;
+      if (lesson) return padActionLabel(lesson);
+      const bound = bindings[`pad.${bank}${i + 1}` as ControlName];
+      if (bound) return allowed(bound, ctx) ? padActionLabel(bound) : LOCKED_LABEL;
+      if (!viewOpen(view, ctx)) return LOCKED_LABEL;
+      if (view === 'step') {
+        if (!ctx.caps.has('step.edit')) return LOCKED_LABEL;
+        return String(ctx.stepPage * STEPS_PER_BAR + (bank === 'b' ? 8 : 0) + i + 1);
+      }
+      const action = viewPad(pad, state, ctx);
+      if (!action) return '';
+      return allowed(action, ctx) ? padActionLabel(action) : LOCKED_LABEL;
+    }),
+  );
+}

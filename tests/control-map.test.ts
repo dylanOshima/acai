@@ -8,6 +8,7 @@ import {
   handleControl,
   handleNote,
   knobLabels,
+  padLabels,
   serializeBindings,
   type ControlMapContext,
   type ControlMapState,
@@ -410,5 +411,60 @@ describe('knobLabels', () => {
     const ctx = makeCtx({ caps: without('step.vel', 'transport.tempo') });
     expect(knobLabels('step', ctx)).toEqual(['Page', 'Bars', LOCKED_LABEL, 'Len', '', '', '', LOCKED_LABEL]);
     expect(act('step', turn('knob.8', 0.5), ctx)).toEqual([]);
+  });
+});
+
+describe('padLabels', () => {
+  const A = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+  const P = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `P${n}`);
+
+  it('labels 16 pads (A1-A8, B1-B8) for TRACK, SOUND and FX', () => {
+    const track = padLabels('track', makeCtx());
+    expect(track).toHaveLength(16);
+    expect(track.slice(0, 8)).toEqual(['Mute', ...A.slice(1)]); // selected track taps to mute
+    expect(track.slice(8)).toEqual(P);
+    expect(padLabels('track', makeCtx({ selectedTrack: 2 }))[2]).toBe('Mute');
+    for (const v of ['sound', 'fx'] as const) {
+      expect(padLabels(v, makeCtx())).toEqual([...A, ...P]);
+    }
+  });
+
+  it('labels STEP pads with absolute step numbers for the current bar', () => {
+    expect(padLabels('step', makeCtx())).toEqual(Array.from({ length: 16 }, (_, i) => String(i + 1)));
+    expect(padLabels('step', makeCtx({ stepPage: 1 }))[0]).toBe('17');
+  });
+
+  it('labels LEARN bank B with quiz, back and next/start', () => {
+    const labels = padLabels('learn', makeCtx());
+    expect(labels.slice(0, 8)).toEqual(A);
+    expect(labels.slice(8)).toEqual(['Ans 1', 'Ans 2', 'Ans 3', 'Ans 4', '', '', 'Back', '']);
+    expect(padLabels('learn', makeCtx({ learnSelection: 'u01' }))[15]).toBe('Start');
+  });
+
+  it('labels MAP pads as empty', () => {
+    expect(padLabels('map', makeCtx())).toEqual(Array(16).fill(''));
+  });
+
+  it('shows locked pads as the locked label', () => {
+    const ctx = makeCtx({ caps: without('track.select', 'pattern.select') });
+    expect(padLabels('sound', ctx)).toEqual(Array(16).fill(LOCKED_LABEL));
+    expect(padLabels('step', makeCtx({ caps: without('step.edit') }))).toEqual(Array(16).fill(LOCKED_LABEL));
+    expect(padLabels('track', makeCtx({ caps: without('track.mute') }))[0]).toBe(LOCKED_LABEL);
+    expect(padLabels('track', makeCtx({ caps: without('view.track') }))).toEqual(Array(16).fill(LOCKED_LABEL));
+  });
+
+  it('reflects the lesson B1-B4/B7/B8 overrides in every view', () => {
+    const ctx = makeCtx({ lesson: {} });
+    for (const v of ['track', 'step', 'sound', 'fx', 'learn'] as const) {
+      const b = padLabels(v, ctx).slice(8);
+      expect([b[0], b[3], b[6], b[7]]).toEqual(['Ans 1', 'Ans 4', 'Back', 'Next']);
+    }
+    expect(padLabels('track', ctx)[8 + 4]).toBe('P5'); // other bank B pads untouched
+  });
+
+  it('shows learned pad bindings, locked when their action is locked', () => {
+    expect(padLabels('sound', makeCtx(), { 'pad.a1': { type: 'play' } })[0]).toBe('Play');
+    const locked = makeCtx({ caps: without('rec.live') });
+    expect(padLabels('sound', locked, { 'pad.a1': { type: 'recPress' } })[0]).toBe(LOCKED_LABEL);
   });
 });
