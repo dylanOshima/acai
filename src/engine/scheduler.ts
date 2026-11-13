@@ -32,6 +32,11 @@ export type Scheduler = {
   tick(): void;
   /** Schedule everything before `until` that has not been emitted yet. */
   process(until: number): void;
+  /**
+   * Position (seconds) inside the loop the track is playing at `time` (default: now), or null
+   * when nothing is playing there yet (nothing launched, or a synced clip still waiting for its bar).
+   */
+  loopPosition(track: number, time?: number): number | null;
   /** Stop all clips and release sounding notes at `time` (default: now). */
   stop(time?: number): void;
 };
@@ -196,5 +201,17 @@ export function createScheduler(opts: SchedulerOptions): Scheduler {
     flush(out);
   }
 
-  return { setState, tick: () => process(clock() + lookahead), process, stop };
+  function loopPosition(track: number, time: number = clock()): number | null {
+    const ts = tracks[track];
+    if (!ts || !state) return null;
+    const v = ts.next && ts.next.start <= time ? ts.next : ts.cur;
+    if (!v || time < v.start) return null;
+    const clip = state.project.tracks[track]?.clips[v.scene];
+    if (!clip) return null;
+    const len = viewOf(clip, state.project.tempo).loopLength;
+    if (!(len > 0)) return null;
+    return (((time - v.start) % len) + len) % len;
+  }
+
+  return { setState, loopPosition, tick: () => process(clock() + lookahead), process, stop };
 }

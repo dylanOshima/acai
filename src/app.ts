@@ -81,8 +81,6 @@ type OverdubPass = {
   held: Map<number, { ev: NoteEvent; on: number }>;
 };
 
-type PlayStart = { scene: number; sync: boolean; start: number };
-
 const cellKey = (track: number, scene: number) => `${track}:${scene}`;
 
 const DEVICE_MESSAGES: Partial<Record<DeviceStatus['state'], string>> = {
@@ -124,10 +122,6 @@ export function createApp(options: AppOptions): App {
   /** Cell whose overdub pass the next undo removes, if overdub was the last undoable thing. */
   let overdubUndo: CellRef | null = null;
   const liveHeld = new Set<number>();
-
-  // Mirrors when the scheduler started each track's clip, to know the loop position for overdub.
-  let transportStart: number | null = null;
-  const playStart: (PlayStart | null)[] = [];
 
   function loadBindings() {
     try {
@@ -186,7 +180,7 @@ export function createApp(options: AppOptions): App {
     const clip = clipAt(track, scene);
     if (!clip || events.length === 0) return;
     const key = cellKey(track, scene);
-    const result = overdub(clip, stacks.get(key) ?? [], events);
+    const result = overdub(clip, stacks.get(key) ?? [], events, clipView(clip, state.project.tempo).loopLength);
     stacks.set(key, result.stack);
     overdubUndo = { track, scene };
     replaceClip(track, scene, result.clip);
@@ -208,14 +202,9 @@ export function createApp(options: AppOptions): App {
     }
   }
 
-  /** Position inside the playing loop of the cell being overdubbed. */
-  function loopPosition(p: OverdubPass, now: number): number {
-    const clip = clipAt(p.track, p.scene);
-    const started = playStart[p.track];
-    if (!clip || !started) return 0;
-    const length = clipView(clip, state.project.tempo).loopLength;
-    if (!(length > 0)) return 0;
-    return (((now - started.start) % length) + length) % length;
+  /** Position inside the playing loop of the cell being overdubbed, as the scheduler plays it. */
+  function loopPosition(p: OverdubPass): number {
+    return scheduler?.loopPosition(p.track) ?? 0;
   }
 
   function undo(): void {
@@ -299,31 +288,6 @@ export function createApp(options: AppOptions): App {
     for (const sink of sinks) sink(action, app);
   }
 
-  function nextBar(now: number, tempo: number): number {
-    if (transportStart === null) return now;
-    const bar = 240 / tempo;
-    return transportStart + Math.max(0, Math.ceil((now - transportStart) / bar - 1e-9)) * bar;
-  }
-
-  function trackPlayStarts(now: number): void {
-    if (!state.playing) {
-      transportStart = null;
-      playStart.length = 0;
-      return;
-    }
-    if (transportStart === null) transportStart = now;
-    state.clipPlay.forEach((scene, i) => {
-      const clip = scene === null ? null : clipAt(i, scene);
-      if (scene === null || !clip) {
-        playStart[i] = null;
-        return;
-      }
-      const cur = playStart[i];
-      if (cur && cur.scene === scene && cur.sync === clip.sync) return;
-      playStart[i] = { scene, sync: clip.sync, start: clip.sync ? nextBar(now, state.project.tempo) : now };
-    });
-  }
-
   /** Push the current state to the engine, scheduler, autosave and screen. */
   function commit(): void {
     if (state !== synced) {
@@ -332,7 +296,6 @@ export function createApp(options: AppOptions): App {
       synced = state;
       engine?.setState(state, now);
       scheduler?.setState(state);
-      trackPlayStarts(now);
       if (state.playing) scheduler?.tick();
       if (projectChanged) autosaver?.schedule(state.project);
     }
@@ -359,7 +322,7 @@ export function createApp(options: AppOptions): App {
     if (pass) {
       const prev = pass.held.get(note);
       if (prev) prev.ev.dur = Math.max(0, now - prev.on);
-      const ev: NoteEvent = { t: loopPosition(pass, now), dur: 0, note, vel: velocity };
+      const ev: NoteEvent = { t: loopPosition(pass), dur: 0, note, vel: velocity };
       pass.events.push(ev);
       pass.held.set(note, { ev, on: now });
     }
