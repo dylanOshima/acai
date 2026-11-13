@@ -1,0 +1,653 @@
+{
+  "protocol": 1,
+  "id": "u08-intervals",
+  "unit": "u08",
+  "title": "Musical Intervals",
+  "objective": "Measure the distance between two notes in semitones, name 3rds, 4ths and 5ths, hear beating between close tones, and tell consonance from pleasantness.",
+  "concepts": [
+    "semitone",
+    "whole-step",
+    "interval",
+    "unison",
+    "minor-third",
+    "major-third",
+    "perfect-fourth",
+    "perfect-fifth",
+    "beating",
+    "consonance"
+  ],
+  "prerequisites": [
+    "u03-amplitude-and-envelopes"
+  ],
+  "competence": "understand",
+  "setup": {
+    "selectTrack": "A",
+    "instrument": {
+      "track": "A",
+      "id": "lab",
+      "params": {
+        "wave": 0,
+        "follow": 1,
+        "freq": 220,
+        "amp": 0.5,
+        "phase": 0,
+        "attack": 0.01,
+        "decay": 0.2,
+        "sustain": 0.8,
+        "release": 0.3
+      }
+    },
+    "transport": "stopped"
+  },
+  "unlocks": [
+    "widget.keyboard"
+  ],
+  "steps": [
+    {
+      "id": "semitone",
+      "kind": "hear",
+      "title": "The smallest step",
+      "body": "Each key plays one fixed pitch. Play any key, then the very next key to its right, black or white. Listen to how small that step up is.",
+      "introduces": [
+        "semitone"
+      ],
+      "widgets": [
+        {
+          "id": "hz",
+          "type": "readout",
+          "props": {
+            "fields": [
+              "hz"
+            ]
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz"
+          }
+        },
+        {
+          "id": "kb",
+          "type": "keyboard",
+          "props": {
+            "startNote": 60,
+            "octaves": 1,
+            "labels": "none",
+            "root": 60
+          }
+        }
+      ],
+      "grant": [
+        "widget.keyboard"
+      ],
+      "highlight": [
+        "widget:kb",
+        "keys"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        }
+      ],
+      "check": {
+        "op": "interval",
+        "semitones": 1
+      },
+      "hints": [
+        {
+          "afterS": 20,
+          "text": "No keyboard connected? Press Z, then S on your computer, or click two neighbouring keys on screen."
+        }
+      ],
+      "reveal": "One key to the very next key is a **semitone**: the smallest step on this keyboard."
+    },
+    {
+      "id": "whole-tone",
+      "kind": "modify",
+      "title": "Two semitones",
+      "body": "Now skip a key. Play any key, then the key **two semitones** above it: jump over one key in between. Listen: the step is bigger.",
+      "introduces": [
+        "whole-step"
+      ],
+      "highlight": [
+        "widget:kb",
+        "keys"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        }
+      ],
+      "check": {
+        "op": "interval",
+        "semitones": 2
+      },
+      "hints": [
+        {
+          "afterS": 20,
+          "text": "On a computer: Z then X. On screen: a white key, then the next white key with a black key between."
+        }
+      ],
+      "reveal": "Two semitones make a **whole tone**, also called a whole step."
+    },
+    {
+      "id": "count-octave",
+      "kind": "predict",
+      "title": "Count to an octave",
+      "body": "Two keys are outlined, one octave apart. Count the semitones from the lower outlined key up to the higher one. Count every key, black and white.",
+      "highlight": [
+        "widget:kb"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        }
+      ],
+      "quiz": {
+        "question": "How many semitones from one outlined key to the next?",
+        "choices": [
+          "7",
+          "10",
+          "12"
+        ],
+        "answer": 2,
+        "feedback": {
+          "correct": "Right: 12 semitones make an octave, and the frequency doubles.",
+          "incorrect": "Count again, one key at a time, including the black keys."
+        }
+      },
+      "check": {
+        "op": "quiz",
+        "result": "correct"
+      }
+    },
+    {
+      "id": "name-intervals",
+      "kind": "observe",
+      "title": "Distance has a name",
+      "body": "The distance between two pitches is an **interval**. Each key now shows its interval above the left outlined key. **P1** there means **unison**: the same pitch. Hold the left outlined key and any other key together, and read the name above them.",
+      "introduces": [
+        "interval",
+        "unison"
+      ],
+      "widgets": [
+        {
+          "id": "hz",
+          "type": "readout",
+          "props": {
+            "fields": [
+              "hz"
+            ]
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz"
+          }
+        },
+        {
+          "id": "kb",
+          "type": "keyboard",
+          "props": {
+            "startNote": 60,
+            "octaves": 1,
+            "labels": "intervals",
+            "root": 60
+          }
+        }
+      ],
+      "highlight": [
+        "widget:kb",
+        "keys"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        }
+      ],
+      "check": {
+        "op": "noteOn",
+        "count": 2
+      },
+      "hints": [
+        {
+          "afterS": 20,
+          "text": "On a computer, hold Z and press another letter key, such as C or B."
+        }
+      ],
+      "reveal": "The number in each label counts letter names, not semitones: a 3rd spans three, a 5th spans five."
+    },
+    {
+      "id": "thirds",
+      "kind": "modify",
+      "title": "Two kinds of 3rd",
+      "body": "Play the left outlined key, then the key labelled **M3**: four semitones up. Then try **m3**, one semitone lower, and compare.",
+      "introduces": [
+        "major-third",
+        "minor-third"
+      ],
+      "highlight": [
+        "widget:kb",
+        "keys"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        }
+      ],
+      "check": {
+        "op": "interval",
+        "semitones": 4
+      },
+      "hints": [
+        {
+          "afterS": 20,
+          "text": "On a computer: Z, then C."
+        }
+      ],
+      "reveal": "Four semitones is a **major third** (M3). Three semitones is a **minor third** (m3). Both are 3rds, but they sound different."
+    },
+    {
+      "id": "fifth",
+      "kind": "modify",
+      "title": "A wide, open jump",
+      "body": "Play the left outlined key, then the key labelled **P5**: seven semitones up. Then try **P4**, five semitones up, and compare.",
+      "introduces": [
+        "perfect-fifth",
+        "perfect-fourth"
+      ],
+      "highlight": [
+        "widget:kb",
+        "keys"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        }
+      ],
+      "check": {
+        "op": "interval",
+        "semitones": 7
+      },
+      "hints": [
+        {
+          "afterS": 20,
+          "text": "On a computer: Z, then B."
+        }
+      ],
+      "reveal": "Seven semitones is a **perfect fifth**, close to a 3:2 frequency ratio. Five semitones is a **perfect fourth**, close to 4:3."
+    },
+    {
+      "id": "predict-close",
+      "kind": "predict",
+      "title": "Predict: almost the same",
+      "body": "Two steady tones are playing in unison, both at **220 Hz**. Next you will pull the second tone just a few hertz higher. Guess first.",
+      "widgets": [
+        {
+          "id": "hz-a",
+          "type": "readout",
+          "props": {
+            "fields": [
+              "hz"
+            ]
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz"
+          }
+        },
+        {
+          "id": "hz-b",
+          "type": "readout",
+          "props": {
+            "fields": [
+              "hz"
+            ]
+          },
+          "bind": {
+            "frequencyHz": "track.B.sounding.hz"
+          }
+        }
+      ],
+      "highlight": [
+        "widget:hz-a",
+        "widget:hz-b"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 0
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.freq",
+          "value": 220
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.amp",
+          "value": 0.4
+        },
+        {
+          "type": "preset",
+          "track": "B",
+          "id": "lab",
+          "params": {
+            "wave": 0,
+            "follow": 0,
+            "freq": 220,
+            "amp": 0.4,
+            "phase": 0,
+            "attack": 0.01,
+            "decay": 0.2,
+            "sustain": 0.8,
+            "release": 0.3
+          }
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": true
+        },
+        {
+          "type": "drone",
+          "track": "B",
+          "on": true
+        }
+      ],
+      "quiz": {
+        "question": "What will two tones a few hertz apart sound like?",
+        "choices": [
+          "Two clearly separate pitches",
+          "One tone that wobbles in loudness",
+          "Silence"
+        ]
+      }
+    },
+    {
+      "id": "beating",
+      "kind": "modify",
+      "title": "Hear the wobble",
+      "body": "Turn **K2** slowly to move the second tone between **214** and **226 Hz**. Listen to the loudness wobble: it is slowest near 220 Hz and speeds up as the tones move apart.",
+      "introduces": [
+        "beating"
+      ],
+      "highlight": [
+        "knob.2",
+        "widget:hz-b"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 0
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.freq",
+          "value": 220
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.amp",
+          "value": 0.4
+        },
+        {
+          "type": "preset",
+          "track": "B",
+          "id": "lab",
+          "params": {
+            "wave": 0,
+            "follow": 0,
+            "freq": 222,
+            "amp": 0.4,
+            "phase": 0,
+            "attack": 0.01,
+            "decay": 0.2,
+            "sustain": 0.8,
+            "release": 0.3
+          }
+        },
+        {
+          "type": "knobAssign",
+          "knob": 2,
+          "target": "track.B.param.freq"
+        },
+        {
+          "type": "limit",
+          "target": "track.B.param.freq",
+          "min": 214,
+          "max": 226
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": true
+        },
+        {
+          "type": "drone",
+          "track": "B",
+          "on": true
+        }
+      ],
+      "check": {
+        "op": "changedBy",
+        "target": "track.B.param.freq",
+        "delta": 3
+      },
+      "hints": [
+        {
+          "afterS": 20,
+          "text": "K2 is the second knob from the left. Small turns are enough."
+        }
+      ],
+      "reveal": "This wobble is **beating**. It repeats as many times per second as the two tones differ in hertz: 222 and 220 Hz wobble twice a second."
+    },
+    {
+      "id": "consonance",
+      "kind": "explain",
+      "title": "Stable is not the same as nice",
+      "body": "Now the tones are **220** and **330 Hz**, a 3:2 ratio: a perfect fifth. In many styles of music this interval is heard as stable and blended: **consonant**. That is a judgement shaped by musical habit, not only by physics.",
+      "introduces": [
+        "consonance"
+      ],
+      "highlight": [
+        "widget:hz-a",
+        "widget:hz-b"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 0
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.freq",
+          "value": 220
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.amp",
+          "value": 0.4
+        },
+        {
+          "type": "preset",
+          "track": "B",
+          "id": "lab",
+          "params": {
+            "wave": 0,
+            "follow": 0,
+            "freq": 330,
+            "amp": 0.4,
+            "phase": 0,
+            "attack": 0.01,
+            "decay": 0.2,
+            "sustain": 0.8,
+            "release": 0.3
+          }
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": true
+        },
+        {
+          "type": "drone",
+          "track": "B",
+          "on": true
+        }
+      ],
+      "quiz": {
+        "question": "Does consonant mean the most pleasant?",
+        "choices": [
+          "Yes, always",
+          "No: a clashing interval can sound great in the right place"
+        ],
+        "answer": 1,
+        "feedback": {
+          "correct": "Right. Consonance, beating and pleasantness are three different things.",
+          "incorrect": "Think of music you like with a deliberate clash in it. Stable and pleasant are separate ideas."
+        }
+      },
+      "check": {
+        "op": "quiz",
+        "result": "correct"
+      }
+    },
+    {
+      "id": "find-fourth",
+      "kind": "apply",
+      "title": "Find a 4th by ear",
+      "body": "The labels are gone. Start on **any** key and play the key a perfect fourth above it: five semitones up. Count the keys if you need to.",
+      "widgets": [
+        {
+          "id": "hz",
+          "type": "readout",
+          "props": {
+            "fields": [
+              "hz"
+            ]
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz"
+          }
+        },
+        {
+          "id": "kb",
+          "type": "keyboard",
+          "props": {
+            "startNote": 60,
+            "octaves": 1,
+            "labels": "none"
+          }
+        }
+      ],
+      "highlight": [
+        "widget:kb",
+        "keys"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.amp",
+          "value": 0.5
+        }
+      ],
+      "check": {
+        "op": "interval",
+        "semitones": 5
+      },
+      "hints": [
+        {
+          "afterS": 25,
+          "text": "Count five keys up, black and white, from where you start."
+        },
+        {
+          "afterS": 50,
+          "text": "On a computer: X, then B."
+        }
+      ],
+      "reveal": "A perfect fourth from any key is always five semitones, wherever you start."
+    },
+    {
+      "id": "play",
+      "kind": "play",
+      "title": "Free play: intervals",
+      "body": "The interval labels are back. Hold two keys together and read the interval name. Try a 3rd, a 4th and a 5th, then press **Next** when you are done.",
+      "widgets": [
+        {
+          "id": "hz",
+          "type": "readout",
+          "props": {
+            "fields": [
+              "hz"
+            ]
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz"
+          }
+        },
+        {
+          "id": "kb",
+          "type": "keyboard",
+          "props": {
+            "startNote": 60,
+            "octaves": 1,
+            "labels": "intervals",
+            "root": 60
+          }
+        }
+      ],
+      "highlight": [
+        "widget:kb",
+        "keys"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.amp",
+          "value": 0.5
+        }
+      ],
+      "check": {
+        "op": "noteOn",
+        "count": 1
+      },
+      "hints": [
+        {
+          "afterS": 20,
+          "text": "No keyboard connected? The Z to M keys on your computer play notes."
+        }
+      ],
+      "advance": "manual",
+      "timerS": 120
+    }
+  ],
+  "finish": {
+    "set": [
+      {
+        "target": "track.A.param.follow",
+        "value": 1
+      }
+    ]
+  }
+}
