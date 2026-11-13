@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import { resolve, toAction, type LiveState } from '../src/lab-state/paths';
+import { createProject, createSession, reduce, type Catalog } from '../src/session/session';
+
+const catalog: Catalog = {
+  instruments: [{ id: 'lab', params: [{ id: 'freq', label: 'f', min: 20, max: 2000, default: 220 } as never] }],
+  effects: [],
+};
+const live: LiveState = { activeNotes: [60, 64], bar: 1, step: 5, answers: { q1: 2 } };
+let s = createSession(createProject(catalog));
+s = reduce(s, { type: 'toggleStep', track: 0, step: 0 }, catalog);
+
+describe('lab paths', () => {
+  it('resolves params on selected and named tracks', () => {
+    expect(resolve('track.A.param.freq', s, live)).toBe(220);
+    expect(resolve('selected.param.freq', s, live)).toBe(220);
+    expect(resolve('track.B.instrument', s, live)).toBe('drums808');
+    expect(resolve('track.A.volume', s, live)).toBe(1);
+    expect(resolve('track.A.mute', s, live)).toBe(0);
+    expect(resolve('selected.track', s, live)).toBe(0);
+  });
+  it('resolves transport, pattern, notes and answers', () => {
+    expect(resolve('transport.tempo', s, live)).toBe(120);
+    expect(resolve('transport.bar', s, live)).toBe(1);
+    expect(resolve('transport.step', s, live)).toBe(5);
+    expect(resolve('pattern.bars', s, live)).toBe(1);
+    expect(resolve('pattern.lane.A', s, live)).toHaveLength(1);
+    expect(resolve('notes.active', s, live)).toEqual([60, 64]);
+    expect(resolve('lesson.answer.q1', s, live)).toBe(2);
+  });
+  it('returns undefined for malformed paths', () => {
+    for (const p of ['', 'track', 'track.Z.volume', 'track.A', 'track.A.param', 'track.A.volume.x', 'foo.bar', 'pattern.lane', 'transport.nope'])
+      expect(resolve(p, s, live)).toBeUndefined();
+  });
+  it('toAction builds setTarget and rejects read-only paths', () => {
+    expect(toAction('track.A.param.freq', 440)).toEqual({ type: 'setTarget', path: 'track.A.param.freq', value: 440 });
+    expect(toAction('pattern.bars', 2)).toEqual({ type: 'setTarget', path: 'pattern.bars', value: 2 });
+    expect(toAction('notes.active', 1)).toBeUndefined();
+    expect(toAction('pattern.lane.A', 1)).toBeUndefined();
+    expect(toAction('lesson.answer.q1', 1)).toBeUndefined();
+    expect(toAction('bogus', 1)).toBeUndefined();
+    const next = reduce(s, toAction('track.A.param.freq', 440)!, catalog);
+    expect(resolve('track.A.param.freq', next, live)).toBe(440);
+  });
+});
