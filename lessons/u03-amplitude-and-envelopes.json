@@ -5,7 +5,7 @@
   "title": "Amplitude & Envelopes",
   "objective": "Tell amplitude from loudness, play with velocity, and shape organ, pluck and strike sounds with an ADSR envelope.",
   "concepts": ["amplitude", "loudness", "velocity", "envelope", "attack", "decay", "sustain", "release"],
-  "prerequisites": ["u01-sound-as-a-wave"],
+  "prerequisites": ["u02-frequency-and-pitch"],
   "competence": "understand",
   "setup": {
     "selectTrack": "A",
