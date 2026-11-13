@@ -1,0 +1,697 @@
+{
+  "protocol": 1,
+  "id": "u09-building-scales",
+  "unit": "u09",
+  "title": "Building Scales",
+  "objective": "Build the chromatic, major, natural minor and pentatonic scales from their patterns of whole and half steps, then improvise with one.",
+  "concepts": [
+    "scale",
+    "half-step",
+    "whole-step",
+    "chromatic-scale",
+    "major-scale",
+    "minor-scale",
+    "pentatonic"
+  ],
+  "prerequisites": [
+    "u03-amplitude-and-envelopes"
+  ],
+  "competence": "apply",
+  "setup": {
+    "selectTrack": "A",
+    "instrument": {
+      "track": "A",
+      "id": "lab",
+      "params": {
+        "wave": 0,
+        "follow": 1,
+        "freq": 262,
+        "amp": 0.5,
+        "phase": 0,
+        "attack": 0.01,
+        "decay": 0.1,
+        "sustain": 0.8,
+        "release": 0.25
+      }
+    },
+    "transport": "stopped"
+  },
+  "unlocks": [
+    "widget.steps-diagram"
+  ],
+  "finish": {
+    "set": [
+      {
+        "target": "track.A.param.follow",
+        "value": 1
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "every-key",
+      "kind": "hear",
+      "title": "Every key in a row",
+      "body": "Play every key from **C** up to **B**, one after another: white and black, twelve keys in all. Listen to how each note creeps up by the smallest possible amount.",
+      "widgets": [
+        {
+          "id": "scope",
+          "type": "oscilloscope",
+          "props": {
+            "mode": "computed",
+            "windowMs": 10,
+            "showPeriod": false
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz",
+            "amplitude": "track.A.param.amp",
+            "phaseRad": "track.A.param.phase"
+          }
+        },
+        {
+          "id": "kb",
+          "type": "keyboard",
+          "props": {
+            "startNote": 48,
+            "octaves": 2,
+            "root": 0,
+            "labels": "none"
+          },
+          "bind": {
+            "activeNotes": "notes.active"
+          }
+        }
+      ],
+      "highlight": [
+        "keys",
+        "widget:kb"
+      ],
+      "modifiers": [
+        {
+          "type": "drone",
+          "track": "A",
+          "on": false
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        }
+      ],
+      "check": {
+        "op": "notesPlayed",
+        "pitchClasses": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "ordered": true
+      },
+      "hints": [
+        {
+          "afterS": 20,
+          "text": "No keyboard connected? Press Z S X D C V G B H N J M on your computer, in that order."
+        }
+      ],
+      "introduces": [
+        "scale",
+        "half-step",
+        "chromatic-scale"
+      ],
+      "reveal": "Each move went to the very next key: a **half step**. Notes laid out in order like this form a **scale**, and using every key gives the **chromatic scale**."
+    },
+    {
+      "id": "count-steps",
+      "kind": "observe",
+      "title": "Twelve half steps",
+      "body": "The new diagram shows your run. Each **H** is one half step, and the note under it is where you land. Count them: after the last one you are back on C, one octave higher.",
+      "widgets": [
+        {
+          "id": "scope",
+          "type": "oscilloscope",
+          "props": {
+            "mode": "computed",
+            "windowMs": 10,
+            "showPeriod": false
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz",
+            "amplitude": "track.A.param.amp",
+            "phaseRad": "track.A.param.phase"
+          }
+        },
+        {
+          "id": "steps",
+          "type": "steps-diagram",
+          "props": {
+            "scale": "chromatic",
+            "root": "C",
+            "key": "C major"
+          }
+        },
+        {
+          "id": "kb",
+          "type": "keyboard",
+          "props": {
+            "startNote": 48,
+            "octaves": 2,
+            "root": 0,
+            "labels": "none"
+          },
+          "bind": {
+            "activeNotes": "notes.active"
+          }
+        }
+      ],
+      "highlight": [
+        "widget:steps"
+      ],
+      "quiz": {
+        "question": "How many half steps take you from C up to the next C?",
+        "choices": [
+          "7",
+          "8",
+          "12"
+        ],
+        "answer": 2,
+        "feedback": {
+          "correct": "Right: twelve half steps make one octave.",
+          "incorrect": "Count the H marks in the diagram again."
+        }
+      },
+      "check": {
+        "op": "quiz",
+        "result": "correct"
+      }
+    },
+    {
+      "id": "predict-white",
+      "kind": "predict",
+      "title": "Predict: white keys only",
+      "body": "Next you will play only the white keys from **C** up to **B**. Between most white keys sits a black key, so many moves will skip one. Make a guess first.",
+      "widgets": [
+        {
+          "id": "scope",
+          "type": "oscilloscope",
+          "props": {
+            "mode": "computed",
+            "windowMs": 10,
+            "showPeriod": false
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz",
+            "amplitude": "track.A.param.amp",
+            "phaseRad": "track.A.param.phase"
+          }
+        },
+        {
+          "id": "kb",
+          "type": "keyboard",
+          "props": {
+            "startNote": 48,
+            "octaves": 2,
+            "root": 0,
+            "labels": "none"
+          },
+          "bind": {
+            "activeNotes": "notes.active"
+          }
+        }
+      ],
+      "highlight": [
+        "widget:kb"
+      ],
+      "quiz": {
+        "question": "How will the white keys from C to B sound?",
+        "choices": [
+          "Just like every key in a row",
+          "Like a familiar tune: do, re, mi…",
+          "Random, with no pattern"
+        ]
+      },
+      "check": {
+        "op": "quiz",
+        "result": "answered"
+      }
+    },
+    {
+      "id": "play-white",
+      "kind": "modify",
+      "title": "Play the white keys",
+      "body": "Play the white keys from **C** up to **B**, in order. From C to D you skip a black key: that is two half steps, called a **whole step**.",
+      "introduces": [
+        "whole-step",
+        "major-scale"
+      ],
+      "highlight": [
+        "keys",
+        "widget:kb"
+      ],
+      "check": {
+        "op": "notesPlayed",
+        "pitchClasses": [
+          0,
+          2,
+          4,
+          5,
+          7,
+          9,
+          11
+        ],
+        "ordered": true
+      },
+      "hints": [
+        {
+          "afterS": 20,
+          "text": "On a computer keyboard, press Z X C V B N M in order."
+        }
+      ],
+      "reveal": "That do-re-mi sound is the **major scale**. You heard it because of its pattern of whole and half steps, not because the keys are white."
+    },
+    {
+      "id": "major-pattern",
+      "kind": "observe",
+      "title": "The major pattern",
+      "body": "The diagram shows what you just played: **W W H W W W H**. W is a whole step, H a half step. Look at the keyboard: the half steps are where two white keys touch with no black key between.",
+      "widgets": [
+        {
+          "id": "scope",
+          "type": "oscilloscope",
+          "props": {
+            "mode": "computed",
+            "windowMs": 10,
+            "showPeriod": false
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz",
+            "amplitude": "track.A.param.amp",
+            "phaseRad": "track.A.param.phase"
+          }
+        },
+        {
+          "id": "steps",
+          "type": "steps-diagram",
+          "props": {
+            "scale": "major",
+            "root": "C",
+            "key": "C major"
+          }
+        },
+        {
+          "id": "kb",
+          "type": "keyboard",
+          "props": {
+            "startNote": 48,
+            "octaves": 2,
+            "root": 0,
+            "labels": "none"
+          },
+          "bind": {
+            "activeNotes": "notes.active"
+          }
+        }
+      ],
+      "highlight": [
+        "widget:steps",
+        "widget:kb"
+      ],
+      "quiz": {
+        "question": "Where are the two half steps in C D E F G A B C?",
+        "choices": [
+          "E to F and B to C",
+          "C to D and G to A",
+          "D to E and A to B"
+        ],
+        "answer": 0,
+        "feedback": {
+          "correct": "Yes. E–F and B–C have no black key between them.",
+          "incorrect": "Find the two H marks in the diagram and read the notes on each side."
+        }
+      },
+      "check": {
+        "op": "quiz",
+        "result": "correct"
+      }
+    },
+    {
+      "id": "build-g",
+      "kind": "apply",
+      "title": "Build one from G",
+      "body": "Now build the same pattern from a new start. Begin on **G** and follow **W W H W W W H** up to the next G. You will need one black key.",
+      "widgets": [
+        {
+          "id": "scope",
+          "type": "oscilloscope",
+          "props": {
+            "mode": "computed",
+            "windowMs": 10,
+            "showPeriod": false
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz",
+            "amplitude": "track.A.param.amp",
+            "phaseRad": "track.A.param.phase"
+          }
+        },
+        {
+          "id": "steps",
+          "type": "steps-diagram",
+          "props": {
+            "scale": "major",
+            "root": "C",
+            "key": "C major"
+          }
+        },
+        {
+          "id": "kb",
+          "type": "keyboard",
+          "props": {
+            "startNote": 48,
+            "octaves": 2,
+            "root": 7,
+            "labels": "none"
+          },
+          "bind": {
+            "activeNotes": "notes.active"
+          }
+        }
+      ],
+      "highlight": [
+        "keys",
+        "widget:kb"
+      ],
+      "check": {
+        "op": "notesPlayed",
+        "pitchClasses": [
+          7,
+          9,
+          11,
+          0,
+          2,
+          4,
+          6,
+          7
+        ],
+        "ordered": true
+      },
+      "hints": [
+        {
+          "afterS": 25,
+          "text": "The last whole step lands on the black key just above F. Then one half step reaches G."
+        },
+        {
+          "afterS": 50,
+          "text": "On a computer keyboard: B N M, press . (period) to go up, then Z X C G B."
+        }
+      ],
+      "reveal": "G A B C D E F♯ G. A new start, the same pattern, and the same major sound. The pattern, not the start, makes a major scale."
+    },
+    {
+      "id": "play-a",
+      "kind": "modify",
+      "title": "Same keys, new start",
+      "body": "Play the white keys again, but start on **A** and go up to the next **G**. Listen: the keys are the same as before. How does it feel?",
+      "widgets": [
+        {
+          "id": "scope",
+          "type": "oscilloscope",
+          "props": {
+            "mode": "computed",
+            "windowMs": 10,
+            "showPeriod": false
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz",
+            "amplitude": "track.A.param.amp",
+            "phaseRad": "track.A.param.phase"
+          }
+        },
+        {
+          "id": "kb",
+          "type": "keyboard",
+          "props": {
+            "startNote": 48,
+            "octaves": 2,
+            "root": 9,
+            "labels": "none"
+          },
+          "bind": {
+            "activeNotes": "notes.active"
+          }
+        }
+      ],
+      "highlight": [
+        "keys",
+        "widget:kb"
+      ],
+      "check": {
+        "op": "notesPlayed",
+        "pitchClasses": [
+          9,
+          11,
+          0,
+          2,
+          4,
+          5,
+          7
+        ],
+        "ordered": true
+      },
+      "hints": [
+        {
+          "afterS": 25,
+          "text": "On a computer keyboard: N M, press . (period) to go up, then Z X C V B."
+        }
+      ],
+      "introduces": [
+        "minor-scale"
+      ],
+      "reveal": "Same keys, a darker, sadder sound. Starting on A changes where the half steps fall. This is the **natural minor** scale."
+    },
+    {
+      "id": "minor-pattern",
+      "kind": "observe",
+      "title": "The natural minor pattern",
+      "body": "Here is the natural minor from A: **W H W W H W W**. Compare it with the major pattern, **W W H W W W H**. The half steps sit in different places.",
+      "widgets": [
+        {
+          "id": "scope",
+          "type": "oscilloscope",
+          "props": {
+            "mode": "computed",
+            "windowMs": 10,
+            "showPeriod": false
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz",
+            "amplitude": "track.A.param.amp",
+            "phaseRad": "track.A.param.phase"
+          }
+        },
+        {
+          "id": "steps",
+          "type": "steps-diagram",
+          "props": {
+            "scale": "natural-minor",
+            "root": "A",
+            "key": "A minor"
+          }
+        },
+        {
+          "id": "kb",
+          "type": "keyboard",
+          "props": {
+            "startNote": 48,
+            "octaves": 2,
+            "root": 9,
+            "labels": "none"
+          },
+          "bind": {
+            "activeNotes": "notes.active"
+          }
+        }
+      ],
+      "highlight": [
+        "widget:steps"
+      ],
+      "quiz": {
+        "question": "Where is the first half step in the natural minor?",
+        "choices": [
+          "After the 2nd note",
+          "After the 3rd note",
+          "After the 7th note"
+        ],
+        "answer": 0,
+        "feedback": {
+          "correct": "Yes: A, B, then a half step to C. In major it comes after the 3rd note.",
+          "incorrect": "Read the diagram from the left: W, then H. The H comes after the 2nd note."
+        }
+      },
+      "check": {
+        "op": "quiz",
+        "result": "correct"
+      }
+    },
+    {
+      "id": "black-keys",
+      "kind": "modify",
+      "title": "Only the black keys",
+      "body": "Play the five black keys between two Cs, in any order you like. Listen: does any pair of notes clash?",
+      "widgets": [
+        {
+          "id": "scope",
+          "type": "oscilloscope",
+          "props": {
+            "mode": "computed",
+            "windowMs": 10,
+            "showPeriod": false
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz",
+            "amplitude": "track.A.param.amp",
+            "phaseRad": "track.A.param.phase"
+          }
+        },
+        {
+          "id": "kb",
+          "type": "keyboard",
+          "props": {
+            "startNote": 48,
+            "octaves": 2,
+            "labels": "none"
+          },
+          "bind": {
+            "activeNotes": "notes.active"
+          }
+        }
+      ],
+      "highlight": [
+        "keys",
+        "widget:kb"
+      ],
+      "check": {
+        "op": "notesPlayed",
+        "pitchClasses": [
+          1,
+          3,
+          6,
+          8,
+          10
+        ]
+      },
+      "hints": [
+        {
+          "afterS": 25,
+          "text": "On a computer keyboard the black keys are S D G H J."
+        }
+      ],
+      "introduces": [
+        "pentatonic"
+      ],
+      "reveal": "Five notes per octave make a **pentatonic scale**. This one has no half steps, only whole steps and bigger leaps, so nothing rubs and almost any order sounds smooth."
+    },
+    {
+      "id": "pentatonic-c",
+      "kind": "observe",
+      "title": "A pentatonic from C",
+      "body": "The same five-note shape also fits on white keys: **C D E G A**. The diagram shows its steps. **W+H** is a leap of three half steps, skipping a note of the major scale.",
+      "widgets": [
+        {
+          "id": "scope",
+          "type": "oscilloscope",
+          "props": {
+            "mode": "computed",
+            "windowMs": 10,
+            "showPeriod": false
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz",
+            "amplitude": "track.A.param.amp",
+            "phaseRad": "track.A.param.phase"
+          }
+        },
+        {
+          "id": "steps",
+          "type": "steps-diagram",
+          "props": {
+            "scale": "major-pentatonic",
+            "root": "C",
+            "key": "C major"
+          }
+        },
+        {
+          "id": "kb",
+          "type": "keyboard",
+          "props": {
+            "startNote": 48,
+            "octaves": 2,
+            "root": 0,
+            "labels": "none"
+          },
+          "bind": {
+            "activeNotes": "notes.active"
+          }
+        }
+      ],
+      "highlight": [
+        "widget:steps",
+        "widget:kb"
+      ],
+      "quiz": {
+        "question": "Which two notes of C D E F G A B are left out?",
+        "choices": [
+          "F and B",
+          "D and A",
+          "E and G"
+        ],
+        "answer": 0,
+        "feedback": {
+          "correct": "Right. Dropping F and B removes both half steps of the major scale.",
+          "incorrect": "Compare C D E G A with C D E F G A B. Which two are missing?"
+        }
+      },
+      "check": {
+        "op": "quiz",
+        "result": "correct"
+      }
+    },
+    {
+      "id": "play",
+      "kind": "play",
+      "title": "Make up a tune",
+      "body": "Improvise a short tune using only **C D E G A**, in any octave. Try ending on C.\nPress **Next** when you are done.",
+      "highlight": [
+        "keys",
+        "widget:kb"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        }
+      ],
+      "check": {
+        "op": "notesPlayed",
+        "count": 3
+      },
+      "hints": [
+        {
+          "afterS": 20,
+          "text": "On a computer keyboard, Z X C B N are C D E G A."
+        }
+      ],
+      "advance": "manual",
+      "timerS": 120
+    }
+  ]
+}
