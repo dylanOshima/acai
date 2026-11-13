@@ -125,6 +125,16 @@ describe('lesson walker: self-test on a fixture library', () => {
     expect(failures).toContainEqual(expect.stringMatching(/^leaky lifecycle \(after completion\): track\.A\.param\.amp is/));
   }, TIMEOUT);
 
+  it('passes changedBy on a param neither setup nor modifiers set (reads the plugin default)', async () => {
+    n = 0;
+    const lesson = lessonOf('unset-param', [
+      { ...step({ op: 'changedBy', target: 'track.A.param.amp', delta: 0.3 }, ampKnob), widgets: [scope] },
+      { ...step({ op: 'noteOn' }, [follow]), kind: 'play' },
+    ], { setup: { selectTrack: 'A', instrument: { track: 'A', id: 'lab', params: { follow: 0 } } } });
+    const failures = await walkLesson(fixtureLibrary([lesson]), 'unset-param');
+    expect(failures.filter((f) => /walk:|undefined|NaN/.test(f))).toEqual([]);
+  }, TIMEOUT);
+
   it('reports the step whose check the solver cannot satisfy', async () => {
     n = 0;
     const lesson = lessonOf('stuck', [

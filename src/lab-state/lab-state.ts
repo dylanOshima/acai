@@ -37,6 +37,8 @@ export type LabStateOptions = {
   session?: SessionState;
   now?: () => number;
   maxLog?: number;
+  /** Plugin default of an instrument param the project never stored. */
+  paramDefault?: LiveState['paramDefault'];
 };
 
 /** Structurally compatible with the widget registry's LabApi. */
@@ -92,7 +94,7 @@ export function createLabState(opts: LabStateOptions = {}): LabState {
     get sampleRate() { return reader.sampleRate; },
   };
 
-  const live = (): LiveState => ({ activeNotes: [...active].sort((a, b) => a - b), bar, step, answers, vars, held, recent: log.slice(-16).map((e) => e.note), metronome });
+  const live = (): LiveState => ({ activeNotes: [...active].sort((a, b) => a - b), bar, step, answers, vars, held, recent: log.slice(-16).map((e) => e.note), metronome, paramDefault: opts.paramDefault });
 
   return {
     get: (path) => resolve(path, session, live()),
