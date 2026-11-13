@@ -3,15 +3,17 @@
   "id": "u13-circle-of-fifths",
   "unit": "u13",
   "title": "Circle of Fifths",
-  "objective": "Build the circle of fifths by playing a chain of fifths, hear that neighbouring major scales share six of their seven notes, and find the minor scale that shares each major scale's notes.",
+  "objective": "Build the circle of fifths by playing a chain of fifths, hear that neighbouring major scales share six of their seven notes, and find the relative minor that shares each major key's signature.",
   "concepts": [
     "circle-of-fifths",
     "perfect-fifth",
     "major-scale",
-    "minor-scale"
+    "minor-scale",
+    "relative-key",
+    "key-signature"
   ],
   "prerequisites": [
-    "u10-tonal-centers"
+    "u12-keys-and-transposition"
   ],
   "competence": "understand",
   "setup": {
@@ -224,7 +226,7 @@
       "id": "see-circle",
       "kind": "observe",
       "title": "Bend the chain into a ring",
-      "body": "Here is the whole chain as a ring. Clockwise from **C**, each letter is a fifth above the last.\nFive more fifths after C♯ land on C again, after all twelve notes. The ring writes C♯ as **D♭**: two names for one black key.",
+      "body": "Here is the whole chain as a ring. Clockwise from **C**, each letter is a fifth above the last.\nThe small number by each key is its **key signature**: how many sharps or flats it uses. The ring writes the sharp C♯ as the flat **D♭**: two names, one black key.",
       "introduces": [
         "circle-of-fifths"
       ],
@@ -233,7 +235,7 @@
           "id": "circle",
           "type": "circle",
           "props": {
-            "signatures": false,
+            "signatures": true,
             "minors": false,
             "interactive": false,
             "keyPath": "lesson.var.key"
@@ -322,13 +324,13 @@
       "id": "play-g-major",
       "kind": "modify",
       "title": "Play G major",
-      "body": "Play the **G major** scale up from G: **G, A, B, C, D, E, F♯, G**.\nC major uses only white keys. Listen for the one note that is different.",
+      "body": "Play the **G major** scale up from G: **G, A, B, C, D, E, F♯, G**.\nOn the ring, G's key signature is one sharp. Listen for it.",
       "widgets": [
         {
           "id": "circle",
           "type": "circle",
           "props": {
-            "signatures": false,
+            "signatures": true,
             "minors": false,
             "interactive": false,
             "keyPath": "lesson.var.key"
@@ -400,7 +402,7 @@
           "id": "circle",
           "type": "circle",
           "props": {
-            "signatures": false,
+            "signatures": true,
             "minors": false,
             "interactive": true,
             "keyPath": "lesson.var.key"
@@ -460,13 +462,13 @@
       "id": "play-d-major",
       "kind": "observe",
       "title": "Play D major",
-      "body": "Play the **D major** scale: **D, E, F♯, G, A, B, C♯, D**.\nCompare it with G major. Which note changed this time?",
+      "body": "Play the **D major** scale: **D, E, F♯, G, A, B, C♯, D**.\nThe ring shows two sharps for D. Compare with G major: which note became sharp this time?",
       "widgets": [
         {
           "id": "circle",
           "type": "circle",
           "props": {
-            "signatures": false,
+            "signatures": true,
             "minors": false,
             "interactive": false,
             "keyPath": "lesson.var.key"
@@ -531,15 +533,15 @@
     {
       "id": "minor-partner",
       "kind": "observe",
-      "title": "A minor partner",
-      "body": "Each major scale has a minor partner with the same seven notes. For C major it is **A minor**.\nStart on A, the 6th degree of C major, and play the white keys up to the next A.",
+      "title": "A relative minor",
+      "body": "Each major key has a **relative minor** with the same seven notes and key signature. For C major it is **A minor**, on the inner ring.\nStart on A, the 6th degree of C major, and play the white keys up to the next A.",
       "widgets": [
         {
           "id": "circle",
           "type": "circle",
           "props": {
-            "signatures": false,
-            "minors": false,
+            "signatures": true,
+            "minors": true,
             "interactive": false,
             "keyPath": "lesson.var.key"
           },
@@ -599,20 +601,20 @@
           "text": "On your computer: N, M, Z, X, C, V, B, N."
         }
       ],
-      "reveal": "Same notes as C major, but home is A, so it sounds darker. Every letter on the circle has a minor partner like this."
+      "reveal": "Same notes as C major, but home is A, so it sounds darker. Every major key on the circle has a relative minor like this."
     },
     {
       "id": "e-minor",
       "kind": "apply",
-      "title": "Find G major's partner",
-      "body": "Now find the minor partner of **G major**. Count up to its 6th degree: G, A, B, C, D, **E**.\nPlay the minor scale from E up to E, using G major's notes.",
+      "title": "Find G major's relative minor",
+      "body": "Now find the relative minor of **G major**. Count up to its 6th degree: G, A, B, C, D, **E**.\nPlay the minor scale from E up to E, using G major's key signature.",
       "widgets": [
         {
           "id": "circle",
           "type": "circle",
           "props": {
-            "signatures": false,
-            "minors": false,
+            "signatures": true,
+            "minors": true,
             "interactive": false,
             "keyPath": "lesson.var.key"
           },
@@ -675,7 +677,7 @@
           "text": "E, F♯, G, A, B, C, D, E. On your computer: C, G, B, N, M, Z, X, C."
         }
       ],
-      "reveal": "E minor shares G major's seven notes, F♯ included. Move a major scale round the circle, and its minor partner moves with it."
+      "reveal": "E minor shares G major's seven notes, F♯ included. Move a major key round the circle, and its relative minor moves with it."
     },
     {
       "id": "play",
@@ -687,8 +689,8 @@
           "id": "circle",
           "type": "circle",
           "props": {
-            "signatures": false,
-            "minors": false,
+            "signatures": true,
+            "minors": true,
             "interactive": true,
             "keyPath": "lesson.var.key"
           },
