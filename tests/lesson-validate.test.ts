@@ -92,7 +92,7 @@ describe('isValidTarget', () => {
   it.each([
     'track.A.param.freq', 'track.H.volume', 'track.C.mute', 'track.B.instrument', 'selected.param.cutoff',
     'selected.track', 'transport.tempo', 'transport.playing', 'transport.bar', 'transport.step',
-    'pattern.bars', 'pattern.lane.D', 'notes.active', 'lesson.answer.freq',
+    'lesson.var.key', 'pattern.bars', 'pattern.lane.D', 'notes.active', 'lesson.answer.freq',
     'track.A.sounding.hz', 'track.H.sounding.note', 'selected.sounding.hz', 'selected.sounding.note', 'notes.recent', 'metronome.on',
   ])('accepts %s', (p) => expect(isValidTarget(p)).toBe(true));
   it.each([
@@ -102,7 +102,7 @@ describe('isValidTarget', () => {
 });
 
 describe('isWritableTarget', () => {
-  it.each(['track.A.sounding.hz', 'selected.sounding.note', 'notes.recent', 'metronome.on'])('rejects writes to %s', (p) =>
+  it.each(['track.A.sounding.hz', 'selected.sounding.note', 'notes.recent', 'metronome.on', 'transport.bar', 'transport.step'])('rejects writes to %s', (p) =>
     expect(isWritableTarget(p)).toBe(false));
 });
 

@@ -39,7 +39,7 @@ const WRITABLE_TARGETS = [
   new RegExp(`^track\\.${T}\\.(volume|mute|instrument)$`),
   new RegExp(`^selected\\.param\\.${ID}$`),
   /^selected\.track$/,
-  /^transport\.(tempo|playing|bar|step)$/,
+  /^transport\.(tempo|playing)$/,
   /^pattern\.bars$/,
   new RegExp(`^lesson\\.var\\.${ID}$`),
 ];
@@ -48,6 +48,7 @@ const READONLY_TARGETS = [
   new RegExp(`^track\\.${T}\\.sounding\\.(hz|note)$`),
   /^selected\.sounding\.(hz|note)$/,
   /^notes\.(active|recent)$/,
+  /^transport\.(bar|step)$/,
   /^metronome\.on$/,
   new RegExp(`^lesson\\.answer\\.${ID}$`),
 ];

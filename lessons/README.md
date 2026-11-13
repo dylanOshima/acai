@@ -168,7 +168,7 @@ and phase to stay within tolerance for one second before it passes.
 | `limit` | `{ target, min, max }` | clamps a writable target to `min`–`max` while the step is shown. `min` must not be greater than `max`. |
 | `knobAssign` | `{ knob, target }` | connects knob `knob` (1–8) to a writable target. |
 | `drone` | `{ track, on }` | starts (`on: true`) or stops a sustained tone on a track. |
-| `preset` | `{ track, id?, params }` | sets numeric `params` on a track's instrument; `id` (a known instrument) also sets `track.<X>.instrument`, which is not applied yet (see [Paths](#paths)). |
+| `preset` | `{ track, id?, params }` | sets numeric `params` on a track's instrument; `id` (a known instrument) also sets `track.<X>.instrument`, which switches the instrument (see [Paths](#paths)). |
 | `snapshot` | `{ slot, compare? }` | records the current sound in slot `A` or `B`. `compare` is passed to the screen. |
 | `ghost` | `{ widget, props }` | draws a dim reference copy of a widget that is on screen in this step, with the given props. |
 | `view` | `{ view }` | switches to a view, e.g. `view.sound` (the name must be a known `view.*` feature). |
@@ -190,13 +190,13 @@ Writable targets (the validator accepts these in `set`, `limit`, `knobAssign` an
 - `track.<X>.volume`, `track.<X>.mute`, `track.<X>.instrument`.
 - `selected.param.<id>`: the same, for the selected track.
 - `selected.track`.
-- `transport.tempo`, `transport.playing`, `transport.bar`, `transport.step`.
+- `transport.tempo`, `transport.playing`.
 - `pattern.bars`.
+- `lesson.var.<name>`: a lesson-local value (number or text), such as the key a circle widget has selected. It can be read back by the same path.
 
-The write path (`setTarget`) currently applies only `track.<X>.param.<id>`, `track.<X>.volume`,
-`track.<X>.mute`, `selected.param.<id>`, `selected.track`, `transport.tempo`, `transport.playing`
-and `pattern.bars`. Writes to `transport.bar`, `transport.step` and `track.<X>.instrument` are
-accepted by the validator but have no effect yet, so do not rely on them.
+Writing `track.<X>.instrument` (an instrument id such as `fm4`) switches the instrument on that track and
+resets its params to the new instrument's defaults, so set the instrument before any `track.<X>.param.<id>`
+values. `transport.bar` and `transport.step` are live playhead positions and are read-only.
 
 Read-only targets (usable in `equals`, `between`, `changed`, `changedBy`, `highlight` and widget `bind`):
 
@@ -208,6 +208,7 @@ Read-only targets (usable in `equals`, `between`, `changed`, `changedBy`, `highl
 - `pattern.lane.<X>`: the step pattern of track X.
 - `notes.active`: MIDI numbers of keys currently held.
 - `notes.recent`: the last 16 note-on MIDI numbers, oldest first.
+- `transport.bar` and `transport.step`: the playhead position.
 - `metronome.on`: `1` when the metronome is on, otherwise `0`.
 - `lesson.answer.<stepId>`: the answer index picked on that step's quiz.
 
