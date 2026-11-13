@@ -244,6 +244,7 @@ describe('app wiring (v2)', () => {
       competence: 'explore', unlocks: [],
       steps: [{
         id: 'play', kind: 'hear', title: 'play', body: 'play',
+        introduces: ['hertz', 'note-name', 'cent', 'midi-number', 'period'],
         modifiers: [{ type: 'set', target: 'track.A.param.follow', value: 1 }],
         widgets: [{ id: 'ro', type: 'readout', bind: { frequencyHz: 'selected.sounding.hz' } }],
       }],
@@ -357,7 +358,7 @@ describe('app wiring (v2)', () => {
       protocol: 1, id: 'met', unit: 'u06', title: 'Met', objective: 'o', concepts: [], prerequisites: [],
       competence: 'explore', unlocks: [],
       steps: [
-        { id: 'pulse', kind: 'hear', title: 'pulse', body: 'pulse',
+        { id: 'pulse', kind: 'hear', title: 'pulse', body: 'pulse', introduces: ['pulse'],
           modifiers: [{ type: 'tempo', bpm: 90 }, { type: 'transport', play: true }, { type: 'metronome', on: true }],
           check: { op: 'equals', target: 'metronome.on', value: 1 } },
         { id: 'quiet', kind: 'hear', title: 'quiet', body: 'quiet',
@@ -421,7 +422,7 @@ describe('app wiring (v2)', () => {
     const lesson: Lesson = {
       protocol: 1, id: 'met2', unit: 'u06', title: 'Met', objective: 'o', concepts: [], prerequisites: [],
       competence: 'explore', unlocks: [],
-      steps: [{ id: 'pulse', kind: 'hear', title: 'pulse', body: 'pulse',
+      steps: [{ id: 'pulse', kind: 'hear', title: 'pulse', body: 'pulse', introduces: ['pulse'],
         modifiers: [{ type: 'transport', play: true }, { type: 'metronome', on: true, accent: false }] }],
     };
     const library = loadLibrary({

@@ -119,8 +119,8 @@ describe('loadLibrary concept rules', () => {
     });
     expect(lib.courseErrors).toEqual([]);
     expect(lib.concepts.concepts.length).toBe(registry.concepts.length);
-    expect(lib.lessons.one.conceptErrors).toEqual(['$.steps[0].widgets[0]: widget "readout" shows concept "cent" before it is introduced']);
-    expect(lib.lessons.two.conceptErrors).toEqual(['$.steps[0].introduces[0]: concept "cycle" is already introduced in lesson "one"']);
+    expect(lib.lessons.one.errors).toEqual(['$.steps[0].widgets[0]: widget "readout" shows concept "cent" before it is introduced']);
+    expect(lib.lessons.two.errors).toEqual(['$.steps[0].introduces[0]: concept "cycle" is already introduced in lesson "one"']);
   });
 
   it('reports an invalid registry and unknown baseline concepts as course errors', () => {

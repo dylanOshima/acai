@@ -5,10 +5,14 @@ import course from '../lessons/course.json';
 
 const U01 = 'u01-sound-as-a-wave';
 
-// A valid lesson copied from u01 with its identity changed: lives in unit `unit`, id `id`.
+// A minimal valid lesson in unit `unit` with id `id`. It introduces no concepts, so copies of
+// U01 do not collide with U01's own introductions.
 function fixture(id: string, unit: string): Lesson {
-  const base = loadLibrary().lessons[U01].lesson as Lesson;
-  return { ...base, id, unit, title: `Fixture ${id}`, prerequisites: [] };
+  return {
+    protocol: 1, id, unit, title: `Fixture ${id}`, objective: 'o', concepts: [], prerequisites: [],
+    competence: 'explore', unlocks: [],
+    steps: [{ id: 'listen', kind: 'hear', title: 'Listen', body: 'Listen to the track.' }],
+  } as Lesson;
 }
 
 const unitOf = (lib: ReturnType<typeof loadLibrary>, id: string) =>

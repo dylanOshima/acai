@@ -19,12 +19,8 @@ export interface LessonEntry {
   id: string;
   /** The parsed file; only safe to start when `errors` is empty. */
   lesson: Lesson;
+  /** Schema, course and concept-registry (lessons spec §4.1) violations. */
   errors: string[];
-  /**
-   * Concept-registry violations (lessons spec §4.1). Kept apart from `errors` so lessons that
-   * predate the registry stay startable until they are rewritten (T070).
-   */
-  conceptErrors: string[];
 }
 
 export interface Library {
@@ -170,7 +166,8 @@ export function loadLibrary(opts: LibraryOptions = {}): Library {
     const unit = unitOf.get(id);
     if (unit === undefined) errors.push(`$.id: lesson ${JSON.stringify(id)} is not listed in the course`);
     else if (lesson?.unit !== unit) errors.push(`$.unit: expected ${JSON.stringify(unit)} (the course lists it there), got ${JSON.stringify(lesson?.unit)}`);
-    lessons[id] = { id, lesson, errors, conceptErrors: conceptErrors[id] ?? [] };
+    errors.push(...(conceptErrors[id] ?? []));
+    lessons[id] = { id, lesson, errors };
   }
   return { course, courseErrors, concepts, lessons };
 }
