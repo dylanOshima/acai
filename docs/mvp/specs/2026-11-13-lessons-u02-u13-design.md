@@ -182,7 +182,7 @@ Extend `src/theory/theory.ts` (split into `src/theory/*.ts` if it passes ~300 li
 | `keyboard` | 2-octave (configurable) keyboard; live active notes; highlights a note set (`highlightPcs`, `root`), labels `none`/`names`/`degrees`/`intervals`; interval arc between two held notes; clickable in SCREEN mode (emits notes through screen-input) | `note-name` when labels=names, `scale-degree` when degrees, `interval` when intervals |
 | `steps-diagram` | W/H step pattern of a scale with the notes under it | `whole-step`, `half-step` |
 | `timeline` | piano-roll/rhythm view of the selected track's pattern lane + live hits, beat grid, playhead | `beat`, `bar` (if bars shown) |
-| `circle` | circle of fifths, 12 major keys (+ relative minors when `minors`), selected key, neighbours, key-signature counts; clickable selects a key (dispatches setTarget on a bound key path) | `circle-of-fifths`, `key-signature` |
+| `circle` | circle of fifths, 12 major keys (+ relative minors when `minors`), selected key, neighbours, key-signature counts (hidden when `signatures` is false, which also drops `key-signature`); clickable selects a key (dispatches setTarget on a bound key path) | `circle-of-fifths`, `key-signature` |
 | `metronome` | beat lamp, BPM | `bpm` |
 
 Each declares `concepts(props)` (§4.1) and follows the widget contract (base spec §6).

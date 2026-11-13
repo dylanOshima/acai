@@ -48,6 +48,15 @@ describe('circle widget', () => {
     expect(node('Db major')?.textContent).toContain('5♭');
   });
 
+  it('hides key-signature counts and drops the key-signature concept when signatures is off', () => {
+    const { el, node } = setup({ signatures: false });
+    expect(el.querySelectorAll('.circle-sig')).toHaveLength(0);
+    expect(node('G major')?.textContent).toBe('G');
+    expect(node('G major')?.getAttribute('aria-label')).toBe('G major');
+    expect(circle.concepts!({ signatures: false })).toEqual(['circle-of-fifths']);
+    expect(circle.concepts!({})).toContain('key-signature');
+  });
+
   it('shows the relative minors ring only when minors is on', () => {
     expect(setup().el.querySelector('[data-ring="minor"]')).toBeNull();
     const { el, node } = setup({ minors: true });

@@ -1,0 +1,759 @@
+{
+  "protocol": 1,
+  "id": "u13-circle-of-fifths",
+  "unit": "u13",
+  "title": "Circle of Fifths",
+  "objective": "Build the circle of fifths by playing a chain of fifths, hear that neighbouring major scales share six of their seven notes, and find the minor scale that shares each major scale's notes.",
+  "concepts": [
+    "circle-of-fifths",
+    "perfect-fifth",
+    "major-scale",
+    "minor-scale"
+  ],
+  "prerequisites": [
+    "u10-tonal-centers"
+  ],
+  "competence": "understand",
+  "setup": {
+    "selectTrack": "A",
+    "instrument": {
+      "track": "A",
+      "id": "lab",
+      "params": {
+        "wave": 0,
+        "follow": 0,
+        "freq": 261.63,
+        "amp": 0.5,
+        "phase": 0,
+        "harmonics": 1,
+        "rolloff": 1,
+        "cutoff": 20000,
+        "reso": 0,
+        "ftype": 0
+      }
+    },
+    "transport": "stopped"
+  },
+  "scope": [
+    "view.track",
+    "view.learn",
+    "view.map",
+    "track.select",
+    "instrument.lab",
+    "param.lab.follow",
+    "widget.readout",
+    "widget.keyboard",
+    "widget.circle"
+  ],
+  "unlocks": [
+    "widget.circle"
+  ],
+  "steps": [
+    {
+      "id": "hear-fifth",
+      "kind": "hear",
+      "title": "Two notes that fit",
+      "body": "**FOLLOW** is on, so the keys play. Play **C**, then the **G** above it, and watch the readout name each note.\nYou have met this gap before: seven semitones, a **perfect fifth**.",
+      "widgets": [
+        {
+          "id": "now",
+          "type": "readout",
+          "props": {
+            "fields": [
+              "note"
+            ],
+            "title": "You hear"
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz"
+          }
+        },
+        {
+          "id": "kb",
+          "type": "keyboard",
+          "props": {
+            "startNote": 48,
+            "octaves": 2,
+            "labels": "names",
+            "key": "C major"
+          }
+        }
+      ],
+      "highlight": [
+        "widget:kb"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": false
+        }
+      ],
+      "check": {
+        "op": "notesPlayed",
+        "pitchClasses": [
+          0,
+          7
+        ],
+        "ordered": true
+      },
+      "hints": [
+        {
+          "afterS": 20,
+          "text": "No keyboard? On your computer, Z plays C and B plays G. You can also click the keys on screen."
+        }
+      ],
+      "reveal": "The two notes blend smoothly. In this lesson you will chain fifths, one after another."
+    },
+    {
+      "id": "predict-chain",
+      "kind": "predict",
+      "title": "Predict: keep going",
+      "body": "Start on **C** and keep climbing a fifth: C, then G, then the note a fifth above G, and so on. Guess first.",
+      "highlight": [
+        "widget:kb"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": false
+        }
+      ],
+      "quiz": {
+        "question": "If you keep stacking fifths, what happens?",
+        "choices": [
+          "You never come back to C",
+          "You come back to C after 7 fifths",
+          "You come back to C after 12 fifths"
+        ]
+      },
+      "check": {
+        "op": "quiz",
+        "result": "answered"
+      }
+    },
+    {
+      "id": "chain-white",
+      "kind": "modify",
+      "title": "Build the chain",
+      "body": "Play the chain: **C, G, D, A, E**. Each note is a fifth above the one before.\nRun out of keys? Play the same letter an octave lower. It is the same pitch class, so it still counts.",
+      "highlight": [
+        "widget:kb"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": false
+        }
+      ],
+      "check": {
+        "op": "notesPlayed",
+        "pitchClasses": [
+          0,
+          7,
+          2,
+          9,
+          4
+        ],
+        "ordered": true
+      },
+      "hints": [
+        {
+          "afterS": 25,
+          "text": "On your computer: Z, B, X, N, C play C, G, D, A, E."
+        }
+      ],
+      "reveal": "Five notes, each a fifth above the last. So far every one is a white key."
+    },
+    {
+      "id": "chain-black",
+      "kind": "observe",
+      "title": "Off the white keys",
+      "body": "Keep going from **E**: play **E, B, F♯, C♯**. Watch the readout.\nCount the fifths you have played since C.",
+      "highlight": [
+        "widget:kb"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": false
+        }
+      ],
+      "check": {
+        "op": "notesPlayed",
+        "pitchClasses": [
+          4,
+          11,
+          6,
+          1
+        ],
+        "ordered": true
+      },
+      "hints": [
+        {
+          "afterS": 25,
+          "text": "On your computer: C, M, G, S play E, B, F♯, C♯."
+        }
+      ],
+      "reveal": "The chain has left the white keys. Seven fifths so far, and every one brought a note you had not played yet."
+    },
+    {
+      "id": "see-circle",
+      "kind": "observe",
+      "title": "Bend the chain into a ring",
+      "body": "Here is the whole chain as a ring. Clockwise from **C**, each letter is a fifth above the last.\nFive more fifths after C♯ land on C again, after all twelve notes. The ring writes C♯ as **D♭**: two names for one black key.",
+      "introduces": [
+        "circle-of-fifths"
+      ],
+      "widgets": [
+        {
+          "id": "circle",
+          "type": "circle",
+          "props": {
+            "signatures": false,
+            "minors": false,
+            "interactive": false,
+            "keyPath": "lesson.var.key"
+          },
+          "bind": {
+            "key": "lesson.var.key"
+          }
+        },
+        {
+          "id": "kb",
+          "type": "keyboard",
+          "props": {
+            "startNote": 48,
+            "octaves": 2,
+            "labels": "names",
+            "key": "C major"
+          }
+        }
+      ],
+      "grant": [
+        "widget.circle"
+      ],
+      "highlight": [
+        "widget:circle"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": false
+        },
+        {
+          "type": "set",
+          "target": "lesson.var.key",
+          "value": "C major"
+        }
+      ],
+      "reveal": "Twelve fifths visit every note once and return home. This ring is the **circle of fifths**.",
+      "advance": "manual"
+    },
+    {
+      "id": "predict-share",
+      "kind": "predict",
+      "title": "Predict: next-door scales",
+      "body": "Each letter on the circle stands for the major scale that starts there. **C** is lit, with its neighbours **G** and **F** beside it.\nGuess before you play.",
+      "highlight": [
+        "widget:circle"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": false
+        },
+        {
+          "type": "set",
+          "target": "lesson.var.key",
+          "value": "C major"
+        }
+      ],
+      "quiz": {
+        "question": "How many of their seven notes do C major and G major share?",
+        "choices": [
+          "3",
+          "5",
+          "6",
+          "All 7"
+        ]
+      },
+      "check": {
+        "op": "quiz",
+        "result": "answered"
+      }
+    },
+    {
+      "id": "play-g-major",
+      "kind": "modify",
+      "title": "Play G major",
+      "body": "Play the **G major** scale up from G: **G, A, B, C, D, E, F♯, G**.\nC major uses only white keys. Listen for the one note that is different.",
+      "widgets": [
+        {
+          "id": "circle",
+          "type": "circle",
+          "props": {
+            "signatures": false,
+            "minors": false,
+            "interactive": false,
+            "keyPath": "lesson.var.key"
+          },
+          "bind": {
+            "key": "lesson.var.key"
+          }
+        },
+        {
+          "id": "kb",
+          "type": "keyboard",
+          "props": {
+            "startNote": 48,
+            "octaves": 2,
+            "labels": "names",
+            "key": "G major"
+          }
+        }
+      ],
+      "highlight": [
+        "widget:kb"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": false
+        },
+        {
+          "type": "set",
+          "target": "lesson.var.key",
+          "value": "G major"
+        }
+      ],
+      "check": {
+        "op": "notesPlayed",
+        "pitchClasses": [
+          7,
+          9,
+          11,
+          0,
+          2,
+          4,
+          6,
+          7
+        ],
+        "ordered": true
+      },
+      "hints": [
+        {
+          "afterS": 30,
+          "text": "On your computer: B, N, M, Z, X, C, G, B. Only F♯ (G) is a black key."
+        }
+      ],
+      "reveal": "Only one note changed: F became F♯. Scales side by side on the circle share six of their seven notes."
+    },
+    {
+      "id": "pick-d",
+      "kind": "modify",
+      "title": "One more step clockwise",
+      "body": "**G** is lit now, with its neighbours **C** and **D** beside it.\nClick **D**, one step clockwise from G.",
+      "widgets": [
+        {
+          "id": "circle",
+          "type": "circle",
+          "props": {
+            "signatures": false,
+            "minors": false,
+            "interactive": true,
+            "keyPath": "lesson.var.key"
+          },
+          "bind": {
+            "key": "lesson.var.key"
+          }
+        },
+        {
+          "id": "kb",
+          "type": "keyboard",
+          "props": {
+            "startNote": 48,
+            "octaves": 2,
+            "labels": "names",
+            "key": "G major"
+          },
+          "bind": {
+            "key": "lesson.var.key"
+          }
+        }
+      ],
+      "highlight": [
+        "widget:circle"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": false
+        },
+        {
+          "type": "set",
+          "target": "lesson.var.key",
+          "value": "G major"
+        }
+      ],
+      "check": {
+        "op": "equals",
+        "target": "lesson.var.key",
+        "value": "D major"
+      },
+      "hints": [
+        {
+          "afterS": 20,
+          "text": "Clockwise is the way a clock hand turns. D is just after G."
+        }
+      ],
+      "reveal": "D is selected. The keyboard now names the notes of D major."
+    },
+    {
+      "id": "play-d-major",
+      "kind": "observe",
+      "title": "Play D major",
+      "body": "Play the **D major** scale: **D, E, F♯, G, A, B, C♯, D**.\nCompare it with G major. Which note changed this time?",
+      "widgets": [
+        {
+          "id": "circle",
+          "type": "circle",
+          "props": {
+            "signatures": false,
+            "minors": false,
+            "interactive": false,
+            "keyPath": "lesson.var.key"
+          },
+          "bind": {
+            "key": "lesson.var.key"
+          }
+        },
+        {
+          "id": "kb",
+          "type": "keyboard",
+          "props": {
+            "startNote": 48,
+            "octaves": 2,
+            "labels": "names",
+            "key": "D major"
+          }
+        }
+      ],
+      "highlight": [
+        "widget:kb"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": false
+        },
+        {
+          "type": "set",
+          "target": "lesson.var.key",
+          "value": "D major"
+        }
+      ],
+      "check": {
+        "op": "notesPlayed",
+        "pitchClasses": [
+          2,
+          4,
+          6,
+          7,
+          9,
+          11,
+          1,
+          2
+        ],
+        "ordered": true
+      },
+      "hints": [
+        {
+          "afterS": 30,
+          "text": "On your computer: X, C, G, B, N, M, S, X."
+        }
+      ],
+      "reveal": "C became C♯. Each step clockwise keeps six notes and raises one by a semitone."
+    },
+    {
+      "id": "minor-partner",
+      "kind": "observe",
+      "title": "A minor partner",
+      "body": "Each major scale has a minor partner with the same seven notes. For C major it is **A minor**.\nStart on A, the 6th degree of C major, and play the white keys up to the next A.",
+      "widgets": [
+        {
+          "id": "circle",
+          "type": "circle",
+          "props": {
+            "signatures": false,
+            "minors": false,
+            "interactive": false,
+            "keyPath": "lesson.var.key"
+          },
+          "bind": {
+            "key": "lesson.var.key"
+          }
+        },
+        {
+          "id": "kb",
+          "type": "keyboard",
+          "props": {
+            "startNote": 48,
+            "octaves": 2,
+            "labels": "names",
+            "key": "C major",
+            "root": 9
+          }
+        }
+      ],
+      "highlight": [
+        "widget:kb"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": false
+        },
+        {
+          "type": "set",
+          "target": "lesson.var.key",
+          "value": "C major"
+        }
+      ],
+      "check": {
+        "op": "notesPlayed",
+        "pitchClasses": [
+          9,
+          11,
+          0,
+          2,
+          4,
+          5,
+          7,
+          9
+        ],
+        "ordered": true
+      },
+      "hints": [
+        {
+          "afterS": 30,
+          "text": "On your computer: N, M, Z, X, C, V, B, N."
+        }
+      ],
+      "reveal": "Same notes as C major, but home is A, so it sounds darker. Every letter on the circle has a minor partner like this."
+    },
+    {
+      "id": "e-minor",
+      "kind": "apply",
+      "title": "Find G major's partner",
+      "body": "Now find the minor partner of **G major**. Count up to its 6th degree: G, A, B, C, D, **E**.\nPlay the minor scale from E up to E, using G major's notes.",
+      "widgets": [
+        {
+          "id": "circle",
+          "type": "circle",
+          "props": {
+            "signatures": false,
+            "minors": false,
+            "interactive": false,
+            "keyPath": "lesson.var.key"
+          },
+          "bind": {
+            "key": "lesson.var.key"
+          }
+        },
+        {
+          "id": "kb",
+          "type": "keyboard",
+          "props": {
+            "startNote": 48,
+            "octaves": 2,
+            "labels": "names",
+            "key": "G major"
+          }
+        }
+      ],
+      "highlight": [
+        "widget:kb"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": false
+        },
+        {
+          "type": "set",
+          "target": "lesson.var.key",
+          "value": "G major"
+        }
+      ],
+      "check": {
+        "op": "notesPlayed",
+        "pitchClasses": [
+          4,
+          6,
+          7,
+          9,
+          11,
+          0,
+          2,
+          4
+        ],
+        "ordered": true
+      },
+      "hints": [
+        {
+          "afterS": 30,
+          "text": "Use G major's notes, so F is F♯."
+        },
+        {
+          "afterS": 60,
+          "text": "E, F♯, G, A, B, C, D, E. On your computer: C, G, B, N, M, Z, X, C."
+        }
+      ],
+      "reveal": "E minor shares G major's seven notes, F♯ included. Move a major scale round the circle, and its minor partner moves with it."
+    },
+    {
+      "id": "play",
+      "kind": "play",
+      "title": "Free play",
+      "body": "Click any letter on the circle. The keyboard names that scale's notes. Play the scale, or climb fifths from it.\nTry two neighbours one after the other and hear how alike they are. Press **Next** when you are done.",
+      "widgets": [
+        {
+          "id": "circle",
+          "type": "circle",
+          "props": {
+            "signatures": false,
+            "minors": false,
+            "interactive": true,
+            "keyPath": "lesson.var.key"
+          },
+          "bind": {
+            "key": "lesson.var.key"
+          }
+        },
+        {
+          "id": "kb",
+          "type": "keyboard",
+          "props": {
+            "startNote": 48,
+            "octaves": 2,
+            "labels": "names",
+            "key": "C major"
+          },
+          "bind": {
+            "key": "lesson.var.key"
+          }
+        }
+      ],
+      "highlight": [
+        "widget:circle",
+        "widget:kb"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": false
+        },
+        {
+          "type": "set",
+          "target": "lesson.var.key",
+          "value": "C major"
+        }
+      ],
+      "check": {
+        "op": "noteOn",
+        "count": 1
+      },
+      "hints": [
+        {
+          "afterS": 20,
+          "text": "No keyboard connected? Z to M on your computer play C up to B, and S, D, G, H, J play the black keys."
+        }
+      ],
+      "advance": "manual",
+      "timerS": 120
+    }
+  ],
+  "finish": {
+    "keep": [
+      "track.A.param.follow"
+    ],
+    "set": [
+      {
+        "target": "track.A.param.follow",
+        "value": 1
+      }
+    ]
+  }
+}
