@@ -174,6 +174,17 @@ function propValue(c: Ctx, schema: PropSchema, v: unknown, p: string): void {
     case 'string': if (!isStr(v)) c.e.push(`${p}: expected a string, got ${q(v)}`); break;
     case 'boolean': if (typeof v !== 'boolean') c.e.push(`${p}: expected a boolean, got ${q(v)}`); break;
     case 'enum':
+      // An array-default enum with no listed values is a number list (e.g. keyboard `highlightPcs`):
+      // a number array or a comma-separated string of numbers.
+      if (Array.isArray(schema.default) && !schema.values) {
+        const items = Array.isArray(v) ? v : isStr(v) ? v.split(',') : null;
+        if (!items) { c.e.push(`${p}: expected a number array or comma-separated numbers, got ${q(v)}`); break; }
+        items.forEach((x, i) => {
+          if (!(isNum(x) || (isStr(x) && x.trim() !== '' && Number.isFinite(Number(x)))))
+            c.e.push(`${p}[${i}]: expected a number, got ${q(x)}`);
+        });
+        break;
+      }
       // An enum whose default is an array is a list of values (e.g. readout `fields`).
       if (Array.isArray(schema.default) && Array.isArray(v)) {
         v.forEach((x, i) => {

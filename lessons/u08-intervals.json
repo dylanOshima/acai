@@ -71,7 +71,8 @@
             "startNote": 60,
             "octaves": 1,
             "labels": "none",
-            "root": 60
+            "root": 60,
+            "highlightPcs": [0]
           }
         }
       ],
@@ -194,7 +195,8 @@
             "startNote": 60,
             "octaves": 1,
             "labels": "intervals",
-            "root": 60
+            "root": 60,
+            "highlightPcs": [0]
           }
         }
       ],
@@ -608,7 +610,8 @@
             "startNote": 60,
             "octaves": 1,
             "labels": "intervals",
-            "root": 60
+            "root": 60,
+            "highlightPcs": [0]
           }
         }
       ],
