@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { clipView } from '../src/recorder/view';
 import { createRecorder, overdub, undoLastOverdub } from '../src/recorder/recorder';
 
 describe('recorder', () => {
@@ -36,5 +37,21 @@ describe('recorder', () => {
     expect(u.clip.events.map((e) => e.note)).toEqual([60]);
     expect(undoLastOverdub(u.clip, u.stack).clip.events).toEqual([]);
     expect(undoLastOverdub(clip, []).clip).toBe(clip);
+  });
+
+  it('overdub on a x2 clip keeps notes in the silent second half', () => {
+    const clip = { ...createRecorder(0).stop(4), lengthScale: 2 as const };
+    const a = overdub(clip, [], [{ t: 6, dur: 0.5, note: 60, vel: 100 }]);
+    expect(a.clip.length).toBe(4);
+    expect(a.clip.events.map((e) => e.t)).toEqual([6]);
+    expect(clipView(a.clip, 120).events.map((e) => e.t)).toEqual([6]);
+    // wraps at the scaled loop length (8), not the raw one
+    const w = overdub(a.clip, a.stack, [{ t: 9, dur: 0.5, note: 62, vel: 100 }]);
+    expect(w.clip.events.map((e) => e.t)).toEqual([1, 6]);
+    // back to x1: raw events untouched, second-half note simply not played
+    expect(clipView({ ...a.clip, lengthScale: 1 as const }, 120).events).toEqual([]);
+    const u = undoLastOverdub(w.clip, w.stack);
+    expect(u.clip.events.map((e) => e.note)).toEqual([60]);
+    expect(undoLastOverdub(u.clip, u.stack).clip.events).toEqual([]);
   });
 });
