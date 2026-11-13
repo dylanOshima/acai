@@ -14,7 +14,7 @@
     "pentatonic"
   ],
   "prerequisites": [
-    "u03-amplitude-and-envelopes"
+    "u08-intervals"
   ],
   "competence": "apply",
   "setup": {
@@ -247,9 +247,8 @@
       "id": "play-white",
       "kind": "modify",
       "title": "Play the white keys",
-      "body": "Play the white keys from **C** up to **B**, in order. From C to D you skip a black key: that is two half steps, called a **whole step**.",
+      "body": "Play the white keys from **C** up to **B**, in order. From C to D you skip a black key: that is two half steps: a whole step, as you heard in Unit 8.",
       "introduces": [
-        "whole-step",
         "major-scale"
       ],
       "highlight": [
