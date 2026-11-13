@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  centsOff, ftom, intervalName, mtof, noteName, periodMs, ratio,
+  centsOff, degreeOf, equalRatio, fifthsOrder, ftom, intervalName, justRatio, justVsEqualCents,
+  keySignature, mtof, neighbors, noteName, pc, periodMs, ratio, relative, scaleNotes, scaleSteps,
+  spell, transpose,
 } from '../src/theory/theory';
 
 describe('mtof', () => {
@@ -68,24 +70,123 @@ describe('ratio', () => {
 });
 
 describe('intervalName', () => {
-  it('names semitone intervals 0 through 12', () => {
+  it('names intervals with quality up to 24 semitones', () => {
     expect(intervalName(0)).toBe('unison');
-    expect(intervalName(1)).toBe('minor second');
-    expect(intervalName(2)).toBe('major second');
-    expect(intervalName(3)).toBe('minor third');
-    expect(intervalName(4)).toBe('major third');
-    expect(intervalName(5)).toBe('perfect fourth');
+    expect(intervalName(3)).toBe('minor 3rd');
+    expect(intervalName(4)).toBe('major 3rd');
     expect(intervalName(6)).toBe('tritone');
-    expect(intervalName(7)).toBe('perfect fifth');
-    expect(intervalName(8)).toBe('minor sixth');
-    expect(intervalName(9)).toBe('major sixth');
-    expect(intervalName(10)).toBe('minor seventh');
-    expect(intervalName(11)).toBe('major seventh');
+    expect(intervalName(7)).toBe('perfect 5th');
     expect(intervalName(12)).toBe('octave');
+    expect(intervalName(14)).toBe('major 9th');
+    expect(intervalName(19)).toBe('perfect 12th');
+    expect(intervalName(24)).toBe('two octaves');
   });
 
-  it('rejects semitone counts outside 0–12', () => {
-    expect(() => intervalName(13)).toThrow(RangeError);
+  it('rejects semitone counts outside 0-24', () => {
+    expect(() => intervalName(25)).toThrow(RangeError);
     expect(() => intervalName(-1)).toThrow(RangeError);
+    expect(() => intervalName(1.5)).toThrow(RangeError);
   });
 });
+
+describe('just vs equal ratios', () => {
+  it('gives simple just ratios', () => {
+    expect(justRatio(12)).toEqual([2, 1]);
+    expect(justRatio(7)).toEqual([3, 2]);
+    expect(justRatio(4)).toEqual([5, 4]);
+    expect(justRatio(19)).toEqual([3, 1]);
+  });
+  it('equal-tempered fifth is about 2 cents flat of 3:2, third about 14 cents sharp of 5:4', () => {
+    expect(equalRatio(12)).toBeCloseTo(2, 12);
+    expect(equalRatio(7)).toBeCloseTo(1.4983, 4);
+    expect(justVsEqualCents(7)).toBeCloseTo(1.955, 2);
+    expect(justVsEqualCents(4)).toBeCloseTo(-13.686, 2);
+    expect(justVsEqualCents(12)).toBeCloseTo(0, 10);
+  });
+});
+
+describe('pc / transpose', () => {
+  it('pitch class and transposition', () => {
+    expect(pc(60)).toBe(0);
+    expect(pc(71)).toBe(11);
+    expect(pc(-1)).toBe(11);
+    expect(transpose([60, 64, 67], 5)).toEqual([65, 69, 72]);
+  });
+});
+
+describe('scales', () => {
+  it('step patterns', () => {
+    expect(scaleSteps('major')).toEqual(['W', 'W', 'H', 'W', 'W', 'W', 'H']);
+    expect(scaleSteps('natural-minor')).toEqual(['W', 'H', 'W', 'W', 'H', 'W', 'W']);
+    expect(scaleSteps('harmonic-minor')).toEqual(['W', 'H', 'W', 'W', 'H', 'W+H', 'H']);
+    expect(scaleSteps('chromatic')).toHaveLength(12);
+  });
+  it('every scale spans an octave', () => {
+    const total: Record<string, number> = { W: 2, H: 1, 'W+H': 3 };
+    for (const id of ['chromatic', 'major', 'natural-minor', 'harmonic-minor', 'melodic-minor',
+      'major-pentatonic', 'minor-pentatonic', 'ionian', 'dorian', 'phrygian', 'lydian',
+      'mixolydian', 'aeolian', 'locrian'] as const) {
+      expect(scaleSteps(id).reduce((a, s) => a + total[s], 0)).toBe(12);
+    }
+  });
+  it('spells scales with one letter per degree', () => {
+    expect(scaleNotes('D', 'major')).toEqual(['D', 'E', 'F#', 'G', 'A', 'B', 'C#']);
+    expect(scaleNotes('Eb', 'major')).toEqual(['Eb', 'F', 'G', 'Ab', 'Bb', 'C', 'D']);
+    expect(scaleNotes('A', 'natural-minor')).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G']);
+    expect(scaleNotes('A', 'harmonic-minor')).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G#']);
+    expect(scaleNotes('A', 'melodic-minor')).toEqual(['A', 'B', 'C', 'D', 'E', 'F#', 'G#']);
+    expect(scaleNotes('C', 'major-pentatonic')).toEqual(['C', 'D', 'E', 'G', 'A']);
+    expect(scaleNotes('A', 'minor-pentatonic')).toEqual(['A', 'C', 'D', 'E', 'G']);
+    expect(scaleNotes('C', 'chromatic')).toHaveLength(12);
+  });
+  it('dorian on D has no accidentals; other modes', () => {
+    expect(scaleNotes('D', 'dorian')).toEqual(['D', 'E', 'F', 'G', 'A', 'B', 'C']);
+    expect(scaleNotes('E', 'phrygian')).toEqual(['E', 'F', 'G', 'A', 'B', 'C', 'D']);
+    expect(scaleNotes('F', 'lydian')).toEqual(['F', 'G', 'A', 'B', 'C', 'D', 'E']);
+    expect(scaleNotes('G', 'mixolydian')).toEqual(['G', 'A', 'B', 'C', 'D', 'E', 'F']);
+    expect(scaleNotes('B', 'locrian')).toEqual(['B', 'C', 'D', 'E', 'F', 'G', 'A']);
+    expect(scaleNotes('C', 'lydian')).toEqual(['C', 'D', 'E', 'F#', 'G', 'A', 'B']);
+  });
+  it('accepts a pitch class number root', () => {
+    expect(scaleNotes(2, 'major')).toEqual(['D', 'E', 'F#', 'G', 'A', 'B', 'C#']);
+  });
+});
+
+describe('keys', () => {
+  it('spells notes from the key signature', () => {
+    expect(spell(70, 'F major')).toBe('Bb');
+    expect(spell(70, 'G major')).toBe('A#');
+    expect(spell(66, 'D major')).toBe('F#');
+    expect(spell(61, 'Db major')).toBe('Db');
+    expect(spell(61, 'A major')).toBe('C#');
+    expect(spell(60, 'C major')).toBe('C');
+    expect(spell(78, 'Gb major')).toBe('Gb');
+  });
+  it('key signatures', () => {
+    expect(keySignature('Eb major')).toEqual({ kind: 'flats', count: 3 });
+    expect(keySignature('C major')).toEqual({ kind: 'none', count: 0 });
+    expect(keySignature('D major')).toEqual({ kind: 'sharps', count: 2 });
+    expect(keySignature('A minor')).toEqual({ kind: 'none', count: 0 });
+    expect(keySignature('C minor')).toEqual({ kind: 'flats', count: 3 });
+    expect(keySignature('F# minor')).toEqual({ kind: 'sharps', count: 3 });
+  });
+  it('relative keys', () => {
+    expect(relative('A minor')).toBe('C major');
+    expect(relative('C major')).toBe('A minor');
+    expect(relative('Eb major')).toBe('C minor');
+    expect(relative('D major')).toBe('B minor');
+  });
+  it('degrees', () => {
+    expect(degreeOf(67, 'C major')).toBe(5);
+    expect(degreeOf(64, 'A minor')).toBe(5);
+    expect(degreeOf(61, 'C major')).toBeNull();
+    expect(degreeOf(60, 'A minor')).toBe(3);
+  });
+  it('circle of fifths', () => {
+    expect(fifthsOrder()).toEqual(['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'Db', 'Ab', 'Eb', 'Bb', 'F']);
+    expect(neighbors('C major')).toEqual(['F major', 'G major']);
+    expect(neighbors('A minor')).toEqual(['D minor', 'E minor']);
+    expect(neighbors('B major')).toEqual(['E major', 'F# major']);
+  });
+});
+
