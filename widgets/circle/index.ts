@@ -1,5 +1,5 @@
 // Circle-of-fifths widget: 12 major keys clockwise by fifths, optional relative-minor ring,
-// selected key + neighbours highlighted, key-signature counts; click selects a key.
+// selected key + neighbours highlighted, key-signature counts (unless signatures is off); click selects a key.
 import type { WidgetModule } from '../../src/widgets/registry';
 import { fifthsOrder, keySignature, neighbors, parseKey, relative } from '../../src/theory/theory';
 
@@ -33,9 +33,14 @@ const circle: WidgetModule = {
     key: { kind: 'string', default: DEFAULT_KEY, bindable: true },
     keyPath: { kind: 'string', default: 'lesson.var.key' },
     minors: { kind: 'boolean', default: false },
+    signatures: { kind: 'boolean', default: true },
     interactive: { kind: 'boolean', default: true },
   },
-  concepts: (props) => ['circle-of-fifths', 'key-signature', ...(props.minors ? ['relative-key'] : [])],
+  concepts: (props) => [
+    'circle-of-fifths',
+    ...(props.signatures === false ? [] : ['key-signature']),
+    ...(props.minors ? ['relative-key'] : []),
+  ],
   mount(el, ctx) {
     const doc = el.ownerDocument;
     const t = ctx.theme;
@@ -46,8 +51,12 @@ const circle: WidgetModule = {
     svg.setAttribute('viewBox', '-170 -170 340 340');
     svg.setAttribute('role', 'group');
     svg.setAttribute('aria-label', 'Circle of fifths');
+    // Fit the tile both ways (left-aligned, so a lesson card over the top-right corner stays clear).
+    svg.setAttribute('preserveAspectRatio', 'xMinYMid meet');
+    svg.style.display = 'block';
     svg.style.width = '100%';
-    svg.style.maxWidth = '420px';
+    svg.style.height = '100%';
+    svg.style.maxHeight = '420px';
     svg.style.fontFamily = t.fontMono;
     el.replaceChildren(svg);
 
@@ -67,6 +76,7 @@ const circle: WidgetModule = {
     const place = (list: string[], ring: 'major' | 'minor', radius: number, r: number, sel: ReturnType<typeof selectedKey>): void => {
       const [ccw, cw] = neighbors(sel.major);
       const clickable = props.interactive !== false;
+      const sigs = props.signatures !== false;
       list.forEach((k, i) => {
         const a = (i / 12) * 2 * Math.PI - Math.PI / 2;
         const x = radius * Math.cos(a);
@@ -77,7 +87,7 @@ const circle: WidgetModule = {
         const lit = state !== 'none';
         const g = make('g', {
           class: 'circle-key', 'data-key': k, 'data-ring': ring, 'data-state': state,
-          ...(clickable ? { role: 'button', tabindex: '0', 'aria-label': `${tonicOf(k)} ${k.split(' ')[1]}, ${sigLabel(k)}`, 'aria-pressed': String(isSel) } : {}),
+          ...(clickable ? { role: 'button', tabindex: '0', 'aria-label': `${tonicOf(k)} ${k.split(' ')[1]}${sigs ? `, ${sigLabel(k)}` : ''}`, 'aria-pressed': String(isSel) } : {}),
         });
         if (clickable) g.style.cursor = 'pointer';
         g.appendChild(make('circle', {
@@ -87,10 +97,10 @@ const circle: WidgetModule = {
         }));
         const fg = lit ? t.bg : t.txt;
         g.appendChild(make('text', {
-          class: 'circle-name', x: String(x), y: String(ring === 'major' ? y - 3 : y), 'text-anchor': 'middle',
+          class: 'circle-name', x: String(x), y: String(ring === 'major' && sigs ? y - 3 : y), 'text-anchor': 'middle',
           'dominant-baseline': 'central', 'font-size': ring === 'major' ? '15' : '11', 'font-weight': '700', fill: fg,
         }, ring === 'major' ? tonicOf(k) : `${tonicOf(k)}m`));
-        if (ring === 'major') {
+        if (ring === 'major' && sigs) {
           g.appendChild(make('text', {
             class: 'circle-sig', x: String(x), y: String(y + 10), 'text-anchor': 'middle',
             'dominant-baseline': 'central', 'font-size': '9', fill: lit ? t.bg : t.dim,

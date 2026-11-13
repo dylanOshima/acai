@@ -390,6 +390,11 @@ export function createApp(options: AppOptions): App {
 
   /** Apply a lesson set / restore value (numbers, booleans, track letters, instrument ids). */
   function applySet(path: string, value: unknown): void {
+    // A lesson-local value holds numbers or text as given (a circle's selected key, say).
+    if (path.startsWith('lesson.var.')) {
+      if (typeof value === 'number' || typeof value === 'string') lab.setVar(path.slice('lesson.var.'.length), value);
+      return;
+    }
     // A param the project never stored plays at its default, so restoring "absent" means the default.
     if (value === undefined || value === null) value = paramOf(path)?.default;
     if (value === undefined || value === null) return;

@@ -214,6 +214,20 @@ describe('app wiring (v2)', () => {
       expect(r.log.filter((e) => e.what === 'on').at(-1)?.inst).toBe('lab');
     });
 
+    it('a lesson set on lesson.var writes a text value that a bound widget shows', async () => {
+      const l = lifeLesson(2);
+      l.steps[0].introduces = ['circle-of-fifths'];
+      l.steps[0].widgets = [{ id: 'c', type: 'circle', props: { signatures: false }, bind: { key: 'lesson.var.key' } }];
+      l.steps[0].modifiers = [{ type: 'set', target: 'lesson.var.key', value: 'G major' }];
+      l.steps[1].modifiers = [{ type: 'set', target: 'lesson.var.key', value: 'D major' }];
+      const r = await rig({ library: lifeLibrary(l) });
+      r.app.dispatch({ type: 'lessonStart', lessonId: 'life' });
+      const sel = () => r.root.querySelector('[data-widget="c"] [data-state="selected"]')?.getAttribute('data-key');
+      expect(sel()).toBe('G major');
+      r.app.dispatch({ type: 'lessonNext' });
+      expect(sel()).toBe('D major');
+    });
+
     it('a setTarget action on track.A.instrument switches the instrument', async () => {
       const r = await rig();
       r.app.dispatch({ type: 'setTarget', path: 'track.A.instrument', value: 'fm4' });
