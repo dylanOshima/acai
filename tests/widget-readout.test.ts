@@ -36,6 +36,15 @@ describe('readout widget', () => {
     expect(valueOf(el, 'cents')).toMatch(/^-\d+ ¢$/);
   });
 
+  it('shows an optional title above the fields, and none by default', () => {
+    const titled = mountReadout({ frequencyHz: 2, fields: ['hz'], title: 'Wobbles per second' });
+    expect(titled.el.querySelector('.readout-title')?.textContent).toBe('Wobbles per second');
+    expect(valueOf(titled.el, 'hz')).toBe('2 Hz');
+    titled.inst.update({ frequencyHz: 3 });
+    expect(titled.el.querySelector('.readout-title')?.textContent).toBe('Wobbles per second');
+    expect(mountReadout({ frequencyHz: 440 }).el.querySelector('.readout-title')).toBeNull();
+  });
+
   it('limits output to the requested fields, in the order given', () => {
     const { el } = mountReadout({ frequencyHz: 440, fields: ['period', 'note'] });
     const fields = [...el.querySelectorAll('[data-field]')].map((n) => n.getAttribute('data-field'));

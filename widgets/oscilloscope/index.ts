@@ -2,7 +2,7 @@
 import type { WidgetModule, WidgetContext, WidgetInstance } from '../../src/widgets/registry';
 import { fitCanvas } from '../../src/ui/fit-canvas';
 import { drawTrace, type ThemeTokens } from '../../src/ui/theme';
-import { describe } from '../../plugins/lab/index';
+import { describe, filterResponse } from '../../plugins/lab/index';
 
 export type ScopePoint = { t: number; v: number }; // t in ms, v in amplitude units
 
@@ -13,6 +13,10 @@ export type ScopeParams = {
   wave: number;
   harmonics: number;
   rolloff: number;
+  /** Lab filter (optional; defaults are the lab's fully open low-pass). */
+  cutoff?: number;
+  reso?: number;
+  ftype?: number;
 };
 
 const TAU = Math.PI * 2;
@@ -28,22 +32,27 @@ function signFor(wave: number, n: number): number {
   return 1;
 }
 
-/** Samples of the lab voice over `windowMs`, from the pure describe() partials. */
+/** Samples of the lab voice over `windowMs`, from the pure describe() partials, through the lab filter. */
 export function computedPoints(p: ScopeParams, windowMs: number, count = POINTS): ScopePoint[] {
   const f = Math.max(p.frequencyHz, 0.001);
+  // describe() leaves the filter open; its magnitude and phase are applied per partial below.
   const { partials } = describe({
     wave: p.wave, follow: 0, freq: f, amp: p.amplitude, phase: p.phaseRad,
     harmonics: p.harmonics, rolloff: p.rolloff,
   });
+  const filter = { cutoff: p.cutoff ?? 20000, reso: p.reso ?? 0, ftype: p.ftype ?? 0 };
+  const open = { cutoff: 20000, reso: 0, ftype: 0 };
   const terms = partials.map((q) => {
     const n = Math.max(1, Math.round(q.freq / f));
-    return { freq: q.freq, amp: q.amp * signFor(p.wave, n), n };
+    const h = filterResponse(q.freq, filter), h0 = filterResponse(q.freq, open);
+    const gain = h0.mag > 0 ? h.mag / h0.mag : 0;
+    return { freq: q.freq, amp: q.amp * signFor(p.wave, n) * gain, n, shift: h.phase - h0.phase };
   });
   const out: ScopePoint[] = [];
   for (let i = 0; i < count; i++) {
     const t = (windowMs * i) / (count - 1);
     let v = 0;
-    for (const q of terms) v += q.amp * Math.sin(TAU * q.freq * (t / 1000) + q.n * p.phaseRad);
+    for (const q of terms) v += q.amp * Math.sin(TAU * q.freq * (t / 1000) + q.n * p.phaseRad + q.shift);
     out.push({ t, v });
   }
   return out;
@@ -98,6 +107,7 @@ function mount(el: HTMLElement, ctx: WidgetContext): WidgetInstance {
   const params = (p: Record<string, unknown>): ScopeParams => ({
     frequencyHz: num(p.frequencyHz, 220), amplitude: num(p.amplitude, 1), phaseRad: num(p.phaseRad, 0),
     wave: num(p.wave, 0), harmonics: num(p.harmonics, 1), rolloff: num(p.rolloff, 1),
+    cutoff: num(p.cutoff, 20000), reso: num(p.reso, 0), ftype: num(p.ftype, 0),
   });
 
   const silent = () => props.frequencyHz === null && props.mode !== 'measured';
@@ -197,6 +207,9 @@ const oscilloscope: WidgetModule = {
     wave: { kind: 'number', default: 0, bindable: true },
     harmonics: { kind: 'number', default: 1, bindable: true },
     rolloff: { kind: 'number', default: 1, bindable: true },
+    cutoff: { kind: 'number', default: 20000, bindable: true },
+    reso: { kind: 'number', default: 0, bindable: true },
+    ftype: { kind: 'number', default: 0, bindable: true },
     ghostFrequencyHz: { kind: 'number' },
     ghostAmplitude: { kind: 'number' },
     ghostPhaseRad: { kind: 'number' },

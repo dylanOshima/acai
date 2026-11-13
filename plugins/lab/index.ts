@@ -99,8 +99,16 @@ function seriesFor(p: LabParams): number[] {
   return peak > 0 ? c.map((x) => x / peak) : c;
 }
 
-/** Magnitude of the Web Audio lowpass/highpass biquad (Q in dB) at frequency f. */
-function biquadMagnitude(f: number, p: LabParams, sampleRate: number): number {
+/**
+ * Complex response of the Web Audio lowpass/highpass biquad (Q in dB) at frequency f, as
+ * magnitude and phase (radians). Widgets use it to draw the filtered wave as it sounds.
+ */
+export function filterResponse(
+  f: number,
+  params: Partial<LabParams>,
+  sampleRate = 48000,
+): { mag: number; phase: number } {
+  const p = normalise(params);
   const nyq = sampleRate / 2;
   const f0 = clamp(p.cutoff, 0, nyq);
   const w0 = (TAU * f0) / sampleRate;
@@ -111,9 +119,16 @@ function biquadMagnitude(f: number, p: LabParams, sampleRate: number): number {
     : [(1 - cw) / 2, 1 - cw, (1 - cw) / 2];
   const [a0, a1, a2] = [1 + alpha, -2 * cw, 1 - alpha];
   const w = (TAU * f) / sampleRate;
-  const num = Math.hypot(b0 + b1 * Math.cos(w) + b2 * Math.cos(2 * w), b1 * Math.sin(w) + b2 * Math.sin(2 * w));
-  const den = Math.hypot(a0 + a1 * Math.cos(w) + a2 * Math.cos(2 * w), a1 * Math.sin(w) + a2 * Math.sin(2 * w));
-  return den > 0 ? num / den : 0;
+  // H(e^jw) = (b0 + b1 e^-jw + b2 e^-2jw) / (a0 + a1 e^-jw + a2 e^-2jw)
+  const nr = b0 + b1 * Math.cos(w) + b2 * Math.cos(2 * w), ni = -(b1 * Math.sin(w) + b2 * Math.sin(2 * w));
+  const dr = a0 + a1 * Math.cos(w) + a2 * Math.cos(2 * w), di = -(a1 * Math.sin(w) + a2 * Math.sin(2 * w));
+  const den = Math.hypot(dr, di);
+  if (!(den > 0)) return { mag: 0, phase: 0 };
+  return { mag: Math.hypot(nr, ni) / den, phase: Math.atan2(ni, nr) - Math.atan2(di, dr) };
+}
+
+function biquadMagnitude(f: number, p: LabParams, sampleRate: number): number {
+  return filterResponse(f, p, sampleRate).mag;
 }
 
 /**
