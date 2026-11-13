@@ -142,7 +142,12 @@ const keyboard: WidgetModule = {
           if (keyGiven) { const d = degreeOf(n, keySafe); text = d === null ? '' : String(d); }
           else { const i = MAJOR_OFFSETS.indexOf(off); text = i < 0 ? '' : String(i + 1); }
         }
-        else if (labels === 'intervals') text = SHORT_INTERVALS[off];
+        else if (labels === 'intervals') {
+          // Measured up from the lowest root key shown: the root an octave up is P8, not unison.
+          const ref = root === null ? null : notes.find((x) => pc(x) === root) ?? null;
+          const diff = ref === null ? off : n - ref;
+          text = diff > 0 && diff % 12 === 0 ? `P${7 * (diff / 12) + 1}` : SHORT_INTERVALS[off];
+        }
         if (text) {
           const lab = doc.createElement('span');
           lab.className = 'key-label';

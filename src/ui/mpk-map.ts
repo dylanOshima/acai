@@ -173,10 +173,14 @@ export function createMpkMap(h: ScreenHandlers): MpkMap {
       const a = mm.activity;
       const now = mm.now;
       interactive = m.source === 'screen';
-      shownBank = a.bank;
+      // The MPK never reports its bank button, so until a pad is heard guess the bank that matters:
+      // in a lesson that is bank B (quiz answers, back / next).
+      const padHeard = Object.keys(a.touchedAt).some((k) => k.startsWith('pad.'));
+      const bank: 'a' | 'b' = padHeard ? a.bank : m.lesson ? 'b' : 'a';
+      shownBank = bank;
       root.classList.toggle('interactive', interactive);
 
-      bankChip.textContent = `BANK ${a.bank.toUpperCase()}`;
+      bankChip.textContent = `BANK ${bank.toUpperCase()}`;
       bankChip.title = 'Pad bank of the last pad you hit. The MPK does not report the bank button itself.';
       last.textContent = describeLast(a.last, m);
       last.classList.toggle('warn', a.last?.kind === 'unmapped');
@@ -193,10 +197,10 @@ export function createMpkMap(h: ScreenHandlers): MpkMap {
       bend.w.classList.toggle('hit', hit(a, 'bend', now));
       mod.w.classList.toggle('hit', hit(a, 'mod', now));
 
-      const other: 'a' | 'b' = a.bank === 'a' ? 'b' : 'a';
+      const other: 'a' | 'b' = bank === 'a' ? 'b' : 'a';
       for (const { p, n } of pads) {
-        const c = `pad.${a.bank}${n}` as ControlName;
-        const label = m.pads.labels[padIndex(a.bank, n)];
+        const c = `pad.${bank}${n}` as ControlName;
+        const label = m.pads.labels[padIndex(bank, n)];
         p.querySelector('.mpk-lbl')!.textContent = shownLabel(label);
         p.querySelector('.mpk-alt')!.textContent = `${other.toUpperCase()}: ${shownLabel(m.pads.labels[padIndex(other, n)])}`;
         p.classList.toggle('locked', label === LOCKED_LABEL);

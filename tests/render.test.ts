@@ -538,6 +538,17 @@ describe('MPK map', () => {
     expect(qm('.mpk-last').textContent).toContain('Key C4');
   });
 
+  it('in a lesson, shows bank B (quiz answers, back/next) until a pad is heard', () => {
+    screen = make();
+    const lessonView = { lesson, state: initialLessonState(), canAdvance: false };
+    screen.update(model({ lesson: lessonView, mpk: mpk() }));
+    expect(qm('.mpk-bank').textContent).toBe('BANK B');
+    expect(qm('.mpk-pad[data-pad="1"] .mpk-lbl').textContent).toBe('P9');
+    // once a bank A pad is hit, the map follows the hardware again
+    screen.update(model({ lesson: lessonView, mpk: mpk((a) => a.feed({ kind: 'control', event: { control: 'pad.a2', type: 'press' } }, 50)) }));
+    expect(qm('.mpk-bank').textContent).toBe('BANK A');
+  });
+
   it('explains unmapped MIDI with a warning line', () => {
     screen = make();
     screen.update(model({ mpk: mpk((a) => a.unmapped({ type: 'note', channel: 9, number: 44, value: 100 }, 99)) }));

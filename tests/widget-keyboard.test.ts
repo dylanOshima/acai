@@ -86,6 +86,10 @@ describe('keyboard widget', () => {
     const { el } = mountKb({ labels: 'intervals', root: 0 });
     expect(labelOf(el, 55)).toBe('P5');
     expect(labelOf(el, 52)).toBe('M3');
+    // the root an octave (and two) above the lowest root key is P8 / P15, not unison again
+    expect(labelOf(el, 48)).toBe('P1');
+    expect(labelOf(el, 60)).toBe('P8');
+    expect(labelOf(el, 72)).toBe('P15');
     expect(el.querySelectorAll('.key-label').length).toBe(25);
     expect(mountKb({ labels: 'none' }).el.querySelectorAll('.key-label').length).toBe(0);
   });
