@@ -90,8 +90,9 @@ The screen always shows the grid, clip states, the mode, and a label for each kn
 
 ### Loop timing rules
 
-- **Recording** starts at the first note after `rec` is pressed (so there is no leading
-  silence) and ends when `rec` is pressed again. Clip length is that elapsed time.
+- **Recording** starts the moment `rec` is pressed and ends when `rec` is pressed again.
+  Clip length is exactly that elapsed time, so silence before the first note and after
+  the last one is part of the loop. Nothing is trimmed.
   Events store time in seconds relative to clip start.
 - **Free clips** (default) loop at exactly their recorded length, independently of each
   other and of the tempo.
