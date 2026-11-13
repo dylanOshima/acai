@@ -147,6 +147,13 @@ export function lessonScope(lesson: Lesson, stepIndex: number, baseCaps: readonl
   return [...out];
 }
 
+/** Features granted by steps 0..stepIndex; pass as `grants` to capabilities() while the lesson runs. */
+export function lessonGrants(lesson: Lesson, stepIndex: number): string[] {
+  const out = new Set<string>();
+  lesson.steps.slice(0, stepIndex + 1).forEach((s) => (s.grant ?? []).forEach((g) => out.add(g)));
+  return [...out];
+}
+
 function checkTargets(c: Condition, out: Set<string>): Set<string> {
   switch (c.op) {
     case 'between':
