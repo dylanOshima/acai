@@ -18,6 +18,7 @@ export interface Stage {
 export interface Course {
   protocol: 1;
   baseline: string[]; // feature ids
+  baselineConcepts?: string[]; // concept ids known before any lesson (spec §4.1)
   stages: Stage[];
 }
 
@@ -70,6 +71,7 @@ export interface Step {
   kind: StepKind;
   title: string;
   body: string;
+  introduces?: string[]; // concept ids this step names for the first time (spec §4.1)
   widgets?: WidgetInstance[]; // omit = keep previous
   grant?: string[];
   highlight?: string[]; // feature ids, 'knob.N', 'pad.xN', 'widget:<instanceId>'

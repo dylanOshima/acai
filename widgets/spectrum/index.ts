@@ -150,6 +150,7 @@ const spectrum: WidgetModule = {
     harmonics: { kind: 'number', default: 1, bindable: true },
     rolloff: { kind: 'number', default: 1, bindable: true },
   },
+  concepts: () => ['harmonic', 'spectrum'],
   mount,
 };
 

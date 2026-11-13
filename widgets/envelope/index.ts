@@ -142,6 +142,7 @@ const envelope: WidgetModule = {
     release: { kind: 'number', default: 0.4, bindable: true },
     noteOffS: { kind: 'number', bindable: true },
   },
+  concepts: () => ['envelope'],
   mount,
 };
 

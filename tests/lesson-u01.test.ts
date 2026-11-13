@@ -24,6 +24,14 @@ describe('bundled lesson library', () => {
     expect(lib.lessons[U01]?.lesson).toBeTruthy();
   });
 
+  // Expected to fail until T070 rewrites U01 to introduce its concepts (lessons spec §4.1):
+  // the current U01 uses terms such as "cycle", "Hz" and a full readout before introducing them.
+  // T070: flip this to `it` once U01 passes.
+  it.fails('every bundled lesson passes the concept rules (T070)', () => {
+    for (const entry of Object.values(lib.lessons))
+      expect({ id: entry.id, conceptErrors: entry.conceptErrors }).toEqual({ id: entry.id, conceptErrors: [] });
+  });
+
   it('reports a course lesson without a file and an unlisted lesson file', () => {
     const l = loadLibrary({
       courseJson: { ...lib.course, stages: [{ id: 'I', title: 'x', units: [{ id: 'u01', title: 'y', lessons: ['missing'] }] }] },

@@ -24,6 +24,8 @@ export type WidgetModule = {
   name: string;
   props: Record<string, PropSchema>;
   mount(el: HTMLElement, ctx: WidgetContext): WidgetInstance;
+  /** Concept ids (lessons/concepts.json) the visible parts need, given resolved props. */
+  concepts?(props: Record<string, unknown>): string[];
 };
 
 export type WidgetSpec = { id: string; type: string; props?: Record<string, unknown>; bind?: Record<string, string> };

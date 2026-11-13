@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Course, Lesson } from '../src/lesson/types';
 import { isValidTarget, validateCourse, validateLesson, type WidgetSchemas } from '../src/lesson/validate';
+import type { ConceptRegistry, LessonConceptOptions } from '../src/lesson/concepts';
 
 const featureIds = new Set([
   'view.track', 'view.sound', 'view.learn', 'view.map', 'track.select', 'instrument.lab',
@@ -189,5 +190,134 @@ describe('validateCourse', () => {
     expectErrorAt(errors, '$.protocol');
     expectErrorAt(errors, '$.baseline[5]');
     expectErrorAt(errors, '$.stages[0].units[1].id');
+  });
+
+  it('rejects unknown baseline concept ids when concept ids are given', () => {
+    const c = { ...course, baselineConcepts: ['cycle', 'wiggle'] };
+    expectErrorAt(validateCourse(c, { featureIds, conceptIds: ['cycle'] }), '$.baselineConcepts[1]');
+    expect(validateCourse({ ...course, baselineConcepts: ['cycle'] }, { featureIds, conceptIds: ['cycle'] })).toEqual([]);
+  });
+});
+
+describe('validateLesson concept rules (spec §4.1)', () => {
+  const registry: ConceptRegistry = {
+    protocol: 1,
+    concepts: [
+      { id: 'cycle', term: 'cycle', definition: 'One full repetition.' },
+      { id: 'period', term: 'period', definition: 'Time of one cycle.' },
+      { id: 'hertz', term: 'hertz', aliases: ['Hz'], definition: 'Cycles per second.' },
+      { id: 'cent', term: 'cent', definition: 'A hundredth of a semitone.' },
+      { id: 'note-name', term: 'note name', definition: 'Letter name.' },
+      { id: 'midi-number', term: 'MIDI number', definition: 'Key number.' },
+    ],
+  };
+  const readoutFields = ['hz', 'note', 'cents', 'midi', 'period'];
+  const schemas: WidgetSchemas = {
+    ...widgetSchemas,
+    readout: { frequencyHz: { kind: 'number', bindable: true }, fields: { kind: 'enum', values: readoutFields, default: readoutFields } },
+  };
+  const fieldConcept: Record<string, string> = { hz: 'hertz', note: 'note-name', cents: 'cent', midi: 'midi-number', period: 'period' };
+  const widgetConcepts = {
+    readout: (p: Record<string, unknown>) => (p.fields as string[]).map((f) => fieldConcept[f]),
+    oscilloscope: (p: Record<string, unknown>) => (p.showPeriod ? ['period'] : []),
+  };
+  const conceptOpts = (extra: Partial<LessonConceptOptions> = {}) => ({
+    featureIds, widgetSchemas: schemas, isValidTarget, course,
+    concepts: { registry, widgetConcepts, ...extra },
+  });
+
+  const conceptLesson = (): Lesson => ({
+    protocol: 1, id: 'u01-sound-as-a-wave', unit: 'u01', title: 'Waves', objective: 'o', concepts: [],
+    prerequisites: [], competence: 'explore', unlocks: [],
+    steps: [
+      { id: 'a', kind: 'hear', title: 'Listen', body: 'Listen to the wave.',
+        widgets: [{ id: 'scope', type: 'oscilloscope', props: { showPeriod: false } }] },
+      { id: 'b', kind: 'observe', title: 'One cycle', body: 'Find one **cycle**. Its time is the **period**.',
+        introduces: ['cycle', 'period'],
+        widgets: [{ id: 'scope', type: 'oscilloscope', props: { showPeriod: true } }],
+        reveal: 'Each cycle has the same period.' },
+      { id: 'c', kind: 'explain', title: 'Hertz', body: 'Cycles per second are **hertz (Hz)**.',
+        introduces: ['hertz'],
+        widgets: [{ id: 'n', type: 'readout', props: { fields: ['hz', 'period'] }, bind: { frequencyHz: 'track.A.param.freq' } }],
+        quiz: { question: 'How many Hz is one cycle per second?', choices: ['1 Hz', '2 Hz'], answer: 0 },
+        hints: [{ afterS: 10, text: 'Count cycles per second.' }] },
+    ],
+  });
+
+  it('accepts a lesson that introduces every concept before use', () => {
+    expect(validateLesson(conceptLesson(), conceptOpts())).toEqual([]);
+  });
+
+  it('rejects a widget showing a concept not yet known (readout cents before "cent")', () => {
+    const l = conceptLesson();
+    l.steps[2].widgets![0].props = { fields: ['hz', 'cents'] };
+    const errors = validateLesson(l, conceptOpts());
+    expect(errors).toEqual(['$.steps[2].widgets[0]: widget "readout" shows concept "cent" before it is introduced']);
+    const l2 = conceptLesson();
+    l2.steps[0].widgets![0].props = { showPeriod: true }; // period marker before "period"
+    expectErrorAt(validateLesson(l2, conceptOpts()), '$.steps[0].widgets[0]');
+    const l3 = conceptLesson();
+    delete l3.steps[2].widgets![0].props; // default fields show all five
+    const all = validateLesson(l3, conceptOpts());
+    expect(all.filter((e) => e.startsWith('$.steps[2].widgets[0]'))).toHaveLength(3); // note-name, cent, midi-number
+  });
+
+  it('rejects body text "cents" before "cent" is introduced (plural, case-insensitive)', () => {
+    const l = conceptLesson();
+    l.steps[2].body = 'Cycles per second are **hertz (Hz)**. Small steps are CENTS.';
+    expect(validateLesson(l, conceptOpts())).toEqual(['$.steps[2].body: uses "CENTS" (concept "cent") before it is introduced']);
+  });
+
+  it('rejects terms in title, quiz and hints before they are known', () => {
+    const l = conceptLesson();
+    l.steps[0].title = 'Count the cycles';
+    l.steps[0].quiz = { question: 'What is a period?', choices: ['x', 'In Hz'], feedback: { correct: 'One cycle.' } };
+    l.steps[0].hints = [{ afterS: 5, text: 'Watch the period.' }];
+    const errors = validateLesson(l, conceptOpts());
+    expectErrorAt(errors, '$.steps[0].title');
+    expectErrorAt(errors, '$.steps[0].quiz.question');
+    expectErrorAt(errors, '$.steps[0].quiz.choices[1]');
+    expectErrorAt(errors, '$.steps[0].quiz.feedback.correct');
+    expectErrorAt(errors, '$.steps[0].hints[0].text');
+  });
+
+  it("lets reveal use the step's own introductions but not later ones", () => {
+    const l = conceptLesson();
+    l.steps[1].reveal = 'Each cycle has the same period, about 4.5 ms at 220 Hz.';
+    expect(validateLesson(l, conceptOpts())).toEqual(['$.steps[1].reveal: uses "Hz" (concept "hertz") before it is introduced']);
+  });
+
+  it('does not match a term inside a longer word', () => {
+    const l = conceptLesson();
+    l.steps[0].body = 'About ten percent of a recycled tone.';
+    expect(validateLesson(l, conceptOpts())).toEqual([]);
+  });
+
+  it('treats baseline and earlier-lesson concepts as known, and rejects introducing them again', () => {
+    const l = conceptLesson();
+    l.steps[0].body = 'One cycle per second is 1 Hz.';
+    expect(validateLesson(l, conceptOpts({ baseline: ['hertz'], introducedEarlier: new Map([['cycle', 'u00-intro']]) })))
+      .toEqual([
+        '$.steps[1].introduces[0]: concept "cycle" is already introduced in lesson "u00-intro"',
+        '$.steps[2].introduces[0]: concept "hertz" is already known from the course baseline',
+      ]);
+  });
+
+  it('rejects an unknown introduces id', () => {
+    const l = conceptLesson();
+    l.steps[1].introduces = ['cycle', 'period', 'wiggle'];
+    expectErrorAt(validateLesson(l, conceptOpts()), '$.steps[1].introduces[2]');
+  });
+
+  it('rejects a concept introduced twice in a lesson', () => {
+    const l = conceptLesson();
+    l.steps[2].introduces = ['hertz', 'cycle'];
+    expect(validateLesson(l, conceptOpts())).toEqual(['$.steps[2].introduces[1]: concept "cycle" is already introduced in step "b"']);
+  });
+
+  it('skips concept rules when no registry is given', () => {
+    const l = conceptLesson();
+    l.steps[0].body = 'cents and Hz';
+    expect(validateLesson(l, { ...opts, widgetSchemas: schemas })).toEqual([]);
   });
 });
