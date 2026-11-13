@@ -19,6 +19,8 @@ export type LiveState = {
   /** the last note-ons, oldest first */
   recent?: number[];
   metronome?: boolean;
+  /** Plugin default of an instrument param, read when the project never stored it. */
+  paramDefault?: (instrumentId: string, paramId: string) => number | undefined;
 };
 
 /** `null` means "no value right now" (e.g. sounding.hz with no key held). */
@@ -34,10 +36,10 @@ export function resolve(path: string, state: SessionState, live: LiveState): Pat
   const trackValue = (i: number, rest: string[]): PathValue | undefined => {
     const t = state.project.tracks[i];
     if (!t) return undefined;
-    if (rest[0] === 'param' && rest.length === 2 && ID.test(rest[1])) return t.instrument.params[rest[1]];
+    if (rest[0] === 'param' && rest.length === 2 && ID.test(rest[1])) return t.instrument.params[rest[1]] ?? live.paramDefault?.(t.instrument.id, rest[1]);
     if (rest[0] === 'sounding' && rest.length === 2 && (rest[1] === 'hz' || rest[1] === 'note')) {
-      const params = t.instrument.params;
-      if (typeof params.follow === 'number' && params.follow !== 0) {
+      const param = (id: string) => t.instrument.params[id] ?? live.paramDefault?.(t.instrument.id, id);
+      if ((param('follow') ?? 0) !== 0) {
         const held = live.held ?? [];
         for (let k = held.length - 1; k >= 0; k--) {
           if (held[k].track !== i) continue;
@@ -45,8 +47,9 @@ export function resolve(path: string, state: SessionState, live: LiveState): Pat
         }
         return null;
       }
-      if (rest[1] === 'hz') return typeof params.freq === 'number' ? params.freq : null;
-      return typeof params.freq === 'number' && params.freq > 0 ? Math.round(ftom(params.freq)) : null;
+      const freq = param('freq');
+      if (rest[1] === 'hz') return typeof freq === 'number' ? freq : null;
+      return typeof freq === 'number' && freq > 0 ? Math.round(ftom(freq)) : null;
     }
     if (rest.length !== 1) return undefined;
     switch (rest[0]) {

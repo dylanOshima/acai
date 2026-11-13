@@ -29,6 +29,16 @@ describe('lab paths', () => {
     expect(resolve('notes.active', s, live)).toEqual([60, 64]);
     expect(resolve('lesson.answer.q1', s, live)).toBe(2);
   });
+  it('reads a never-stored param as the plugin default', () => {
+    const stored = { ...s, project: { ...s.project, tracks: s.project.tracks.map((t, i) => (i === 0 ? { ...t, instrument: { id: 'lab', params: {} } } : t)) } };
+    const withDefault: LiveState = { ...live, paramDefault: (inst, id) => (inst === 'lab' && id === 'freq' ? 220 : undefined) };
+    expect(resolve('track.A.param.freq', stored, live)).toBeUndefined();
+    expect(resolve('track.A.param.freq', stored, withDefault)).toBe(220);
+    expect(resolve('selected.param.freq', stored, withDefault)).toBe(220);
+    expect(resolve('track.A.param.nope', stored, withDefault)).toBeUndefined();
+    const set = { ...stored, project: { ...stored.project, tracks: stored.project.tracks.map((t, i) => (i === 0 ? { ...t, instrument: { id: 'lab', params: { freq: 440 } } } : t)) } };
+    expect(resolve('track.A.param.freq', set, withDefault)).toBe(440);
+  });
   it('returns undefined for malformed paths', () => {
     for (const p of ['', 'track', 'track.Z.volume', 'track.A', 'track.A.param', 'track.A.volume.x', 'foo.bar', 'pattern.lane', 'transport.nope'])
       expect(resolve(p, s, live)).toBeUndefined();

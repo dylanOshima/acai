@@ -250,7 +250,7 @@ export function createApp(options: AppOptions): App {
   let recPressArmed = false;
   const liveHeld = new Set<number>();
 
-  const lab: LabState = createLabState({ session: state, ...(options.labScheduler ? { scheduler: options.labScheduler } : {}) });
+  const lab: LabState = createLabState({ session: state, paramDefault: (inst, id) => paramsOf(catalog.instruments, inst).find((q) => q.id === id)?.default, ...(options.labScheduler ? { scheduler: options.labScheduler } : {}) });
   const labReader = { get: (path: string) => lab.get(path) };
 
   const router: InputRouter = createInputRouter({ onEvent: onInput });
