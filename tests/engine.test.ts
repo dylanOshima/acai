@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { OfflineAudioContext } from 'node-web-audio-api';
 import fm4 from '../plugins/fm4';
 import { createEngine, type Engine } from '../src/engine/engine';
+import { createScheduler } from '../src/engine/scheduler';
 import { createPluginRegistry } from '../src/engine/plugins';
 import { createSession, reduce, type SessionState } from '../src/session/session';
 import type { Track } from '../src/model';
@@ -288,5 +289,55 @@ describe('engine', () => {
     expect(logs[0].filter((l) => /^(bend|mod)/.test(l))).toEqual([]);
     engine.setState({ ...s, selectedTrack: 2 });
     expect(() => { engine.livePitchBend(1); engine.liveMod(1); }).not.toThrow();
+  });
+  describe('metronome', () => {
+    /** Onsets: first sample over `thr` after at least `gap` seconds below it. */
+    const onsets = (buf: Float32Array, thr = 0.02, gap = 0.1) => {
+      const out: number[] = [];
+      let last = -Infinity;
+      for (let i = 0; i < buf.length; i++) {
+        if (Math.abs(buf[i]) >= thr) {
+          if (i - last > gap * SR) out.push(i / SR);
+          last = i;
+        }
+      }
+      return out;
+    };
+
+    async function renderClick(on: boolean, accent?: boolean, bpm = 120, seconds = 3) {
+      const { engine, render } = await rig(seconds);
+      const s = { ...launched(), playing: true, project: { ...launched().project, tempo: bpm } };
+      engine.setState(s, 0);
+      engine.setMetronome(on, accent);
+      const sched = createScheduler({ clock: () => 0, sink: engine.sink });
+      sched.setState(s);
+      sched.process(seconds);
+      return render();
+    }
+
+    it('clicks on every beat at 120 BPM (every 0.5 s, within 2 ms) with a louder downbeat', async () => {
+      const buf = await renderClick(true);
+      const got = onsets(buf);
+      const want = [0, 0.5, 1, 1.5, 2, 2.5];
+      expect(got.length).toBe(want.length);
+      got.forEach((t, i) => expect(Math.abs(t - want[i])).toBeLessThan(0.002));
+      const beatPeak = (t: number) => peak(buf, t, t + 0.05);
+      expect(beatPeak(0)).toBeGreaterThan(beatPeak(0.5) * 1.3);
+      expect(beatPeak(2)).toBeGreaterThan(beatPeak(1.5) * 1.3); // every bar's downbeat
+      expect(beatPeak(0.5)).toBeGreaterThan(0.05); // the plain beats are audible too
+    });
+
+    it('accent: false makes every beat equal', async () => {
+      const buf = await renderClick(true, false);
+      expect(peak(buf, 0, 0.05)).toBeCloseTo(peak(buf, 0.5, 0.55), 2);
+    });
+
+    it('is silent when off, and when the transport is not scheduling beats', async () => {
+      expect(peak(await renderClick(false), 0, 3)).toBe(0);
+      const { engine, render } = await rig(1);
+      engine.setState(launched(), 0);
+      engine.setMetronome(true);
+      expect(peak(await render(), 0, 1)).toBe(0);
+    });
   });
 });

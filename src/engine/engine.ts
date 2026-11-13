@@ -44,6 +44,11 @@ export type Engine = {
   setParam(track: number, id: string, value: number, time?: number): void;
   /** Forward hold(on) to the track's instrument if it implements it (lab drone). */
   hold(track: number, on: boolean, time?: number): void;
+  /**
+   * Metronome: while on, every beat the scheduler reports (sink.beat) clicks on the master bus,
+   * sample-accurately at the beat time; with `accent` (default true) the downbeat is louder and higher.
+   */
+  setMetronome(on: boolean, accent?: boolean): void;
   /** allNotesOff on every instrument. */
   stopAll(): void;
   /** Current fallback / missing-plugin warnings, one per affected slot. */
@@ -218,11 +223,39 @@ export function createEngine(ctx: BaseAudioContext, registry: PluginRegistry): E
 
   const instrumentOf = (track: number) => chains[track]?.instrument.instance ?? null;
 
+  // ---- metronome (not a track: straight into the master bus) ----
+  let metronomeOn = false;
+  let metronomeAccent = true;
+  const CLICK_S = 0.03;
+
+  function click(time: number, beat: number): void {
+    if (!metronomeOn) return;
+    const down = metronomeAccent && beat === 0;
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.value = down ? 1760 : 1320;
+    const env = ctx.createGain();
+    const t = Math.max(time, 0);
+    env.gain.setValueAtTime(down ? 0.6 : 0.3, t);
+    env.gain.exponentialRampToValueAtTime(0.001, t + CLICK_S);
+    env.gain.setValueAtTime(0, t + CLICK_S);
+    osc.connect(env);
+    env.connect(master);
+    osc.onended = () => env.disconnect();
+    osc.start(t);
+    osc.stop(t + CLICK_S);
+  }
+
   return {
     output: master,
     sink: {
       noteOn: (track, note, vel, time) => instrumentOf(track)?.noteOn(note, vel, time),
       noteOff: (track, note, time) => instrumentOf(track)?.noteOff(note, time),
+      beat: click,
+    },
+    setMetronome(on, accent = true) {
+      metronomeOn = on;
+      metronomeAccent = accent;
     },
     setState,
     liveNoteOn(note, vel, time = ctx.currentTime) {

@@ -141,6 +141,8 @@ type Mods = {
   ghosts: Record<string, Record<string, unknown>>;
   /** tracks holding a lesson drone */
   drones: Set<number>;
+  /** lesson metronome (clicks while the transport plays) */
+  metronome: { on: boolean; accent: boolean };
 };
 
 /** A live-record pass: notes held now, keyed by note. */
@@ -155,7 +157,7 @@ const DEVICE_MESSAGES: Partial<Record<DeviceStatus['state'], string>> = {
   denied: 'MIDI permission was denied: using the on-screen controls. Allow MIDI access for this page, then reload.',
 };
 
-const noMods = (): Mods => ({ limits: {}, knobAssign: {}, ghosts: {}, drones: new Set() });
+const noMods = (): Mods => ({ limits: {}, knobAssign: {}, ghosts: {}, drones: new Set(), metronome: { on: false, accent: true } });
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 export function createApp(options: AppOptions): App {
@@ -391,6 +393,12 @@ export function createApp(options: AppOptions): App {
     for (const t of [...mods.drones]) setDrone(t, false);
   }
 
+  function setMetronome(on: boolean, accent = true): void {
+    mods.metronome = { on, accent };
+    engine?.setMetronome(on, accent);
+    lab.setMetronome(on);
+  }
+
   function applyEffect(e: LessonEffect): void {
     switch (e.type) {
       case 'apply': {
@@ -401,15 +409,17 @@ export function createApp(options: AppOptions): App {
           if (t >= 0 && on !== undefined) drones.set(t, on);
         }
         for (const t of [...mods.drones]) if (!drones.get(t)) setDrone(t, false);
-        mods = { limits: { ...plan.limits }, knobAssign: { ...plan.knobAssign }, ghosts: { ...plan.ghosts }, drones: mods.drones };
+        mods = { ...mods, limits: { ...plan.limits }, knobAssign: { ...plan.knobAssign }, ghosts: { ...plan.ghosts } };
         for (const s of plan.sets) applySet(s.path, s.value);
         for (const sn of plan.snapshots) applySnapshot(sn.slot, sn.compare);
         for (const [t, on] of drones) setDrone(t, on);
+        setMetronome(plan.metronome?.on ?? false, plan.metronome?.accent);
         if (plan.view && (VIEWS as string[]).includes(plan.view)) state = reduce(state, { type: 'setView', view: plan.view as View });
         break;
       }
       case 'restore':
         releaseDrones();
+        setMetronome(false);
         mods = noMods();
         snapshots = {};
         for (const s of e.plan.sets) applySet(s.path, s.value);
@@ -451,6 +461,7 @@ export function createApp(options: AppOptions): App {
 
   function abandonLesson(): void {
     releaseDrones();
+    setMetronome(false);
     mods = noMods();
     snapshots = {};
     lessonState = initialLessonState();

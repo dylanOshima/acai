@@ -262,6 +262,18 @@ describe('scheduler (v2 patterns)', () => {
     close(r.ons(0), [0, 1, 2, 3, 4, 5, 6, 7, 8, 10].map((k) => k * STEP));
   });
 
+  it('reports every beat (every 4 steps) to sink.beat with its index in the bar', () => {
+    const beats: [number, number][] = [];
+    const sched = createScheduler({
+      clock: () => 0,
+      sink: { noteOn: () => {}, noteOff: () => {}, beat: (time, beat) => beats.push([time, beat]) },
+    });
+    sched.setState(session({}));
+    sched.process(4.01);
+    expect(beats.map((b) => b[1])).toEqual([0, 1, 2, 3, 0, 1, 2, 3, 0]);
+    close(beats.map((b) => b[0]), [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4]);
+  });
+
   it('works offline with a frozen clock via process/stop', () => {
     const r = rig();
     r.sched.setState(session({ 0: { 0: [ev(0, 60, 2)] } }));
