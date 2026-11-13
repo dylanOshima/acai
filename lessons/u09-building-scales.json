@@ -75,7 +75,10 @@
             "startNote": 48,
             "octaves": 2,
             "root": 0,
-            "labels": "none"
+            "labels": "none",
+            "highlightPcs": [
+              0
+            ]
           },
           "bind": {
             "activeNotes": "notes.active"
@@ -165,7 +168,10 @@
             "startNote": 48,
             "octaves": 2,
             "root": 0,
-            "labels": "none"
+            "labels": "none",
+            "highlightPcs": [
+              0
+            ]
           },
           "bind": {
             "activeNotes": "notes.active"
@@ -312,7 +318,16 @@
             "startNote": 48,
             "octaves": 2,
             "root": 0,
-            "labels": "none"
+            "labels": "none",
+            "highlightPcs": [
+              0,
+              2,
+              4,
+              5,
+              7,
+              9,
+              11
+            ]
           },
           "bind": {
             "activeNotes": "notes.active"
@@ -377,7 +392,10 @@
             "startNote": 48,
             "octaves": 2,
             "root": 7,
-            "labels": "none"
+            "labels": "none",
+            "highlightPcs": [
+              7
+            ]
           },
           "bind": {
             "activeNotes": "notes.active"
@@ -441,7 +459,10 @@
             "startNote": 48,
             "octaves": 2,
             "root": 9,
-            "labels": "none"
+            "labels": "none",
+            "highlightPcs": [
+              9
+            ]
           },
           "bind": {
             "activeNotes": "notes.active"
@@ -512,7 +533,16 @@
             "startNote": 48,
             "octaves": 2,
             "root": 9,
-            "labels": "none"
+            "labels": "none",
+            "highlightPcs": [
+              9,
+              11,
+              0,
+              2,
+              4,
+              5,
+              7
+            ]
           },
           "bind": {
             "activeNotes": "notes.active"
@@ -634,7 +664,14 @@
             "startNote": 48,
             "octaves": 2,
             "root": 0,
-            "labels": "none"
+            "labels": "none",
+            "highlightPcs": [
+              0,
+              2,
+              4,
+              7,
+              9
+            ]
           },
           "bind": {
             "activeNotes": "notes.active"
