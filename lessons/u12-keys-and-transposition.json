@@ -1,0 +1,680 @@
+{
+  "protocol": 1,
+  "id": "u12-keys-and-transposition",
+  "unit": "u12",
+  "title": "Keys & Transposition",
+  "objective": "Transpose a short tune by keeping every interval the same, and spell its notes with the sharps or flats of the key signature.",
+  "concepts": [
+    "transposition",
+    "sharp",
+    "flat",
+    "key",
+    "key-signature"
+  ],
+  "prerequisites": [
+    "u08-intervals"
+  ],
+  "competence": "apply",
+  "setup": {
+    "selectTrack": "A",
+    "instrument": {
+      "track": "A",
+      "id": "lab",
+      "params": {
+        "wave": 0,
+        "follow": 1,
+        "freq": 220,
+        "amp": 0.5,
+        "phase": 0,
+        "attack": 0.01,
+        "decay": 0.2,
+        "sustain": 0.8,
+        "release": 0.3
+      }
+    },
+    "transport": "stopped"
+  },
+  "unlocks": [],
+  "steps": [
+    {
+      "id": "tune-c",
+      "kind": "hear",
+      "title": "A four-note tune",
+      "body": "Play this short tune: **C, D, E**, then back to **C**. The outlined key is where it starts and ends. Listen to how it comes home on the last note.",
+      "widgets": [
+        {
+          "id": "hz",
+          "type": "readout",
+          "props": {
+            "fields": [
+              "hz"
+            ]
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz"
+          }
+        },
+        {
+          "id": "kb",
+          "type": "keyboard",
+          "props": {
+            "startNote": 60,
+            "octaves": 1,
+            "labels": "names",
+            "key": "C major",
+            "root": 60
+          }
+        }
+      ],
+      "highlight": [
+        "widget:kb",
+        "keys"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        }
+      ],
+      "check": {
+        "op": "notesPlayed",
+        "notes": [
+          60,
+          62,
+          64,
+          60
+        ],
+        "ordered": true
+      },
+      "hints": [
+        {
+          "afterS": 20,
+          "text": "On a computer: Z, X, C, then Z again. Or click the keys on screen."
+        }
+      ],
+      "reveal": "Each jump in this tune is two semitones: C to D, then D to E. Then it drops back to C."
+    },
+    {
+      "id": "predict-g",
+      "kind": "predict",
+      "title": "Predict: start somewhere else",
+      "body": "Next you will play the same tune, but starting on **G**. To sound like the same tune, every jump must stay the same size: up two semitones, up two, back to the start.",
+      "highlight": [
+        "widget:kb"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        }
+      ],
+      "quiz": {
+        "question": "Which notes keep the tune's shape, starting on G?",
+        "choices": [
+          "G, A, B, G",
+          "G, A, A, G",
+          "G, B, D, G"
+        ],
+        "answer": 0,
+        "feedback": {
+          "correct": "Right: G to A and A to B are both two semitones.",
+          "incorrect": "Count two semitones up from G, then two more. Count black keys too."
+        }
+      },
+      "check": {
+        "op": "quiz",
+        "result": "correct"
+      }
+    },
+    {
+      "id": "tune-g",
+      "kind": "modify",
+      "title": "Move the tune up",
+      "body": "Play the tune from the outlined **G**: **G, A, B**, then back to **G**. Listen: it is higher, but it is clearly the same tune.",
+      "introduces": [
+        "transposition"
+      ],
+      "widgets": [
+        {
+          "id": "hz",
+          "type": "readout",
+          "props": {
+            "fields": [
+              "hz"
+            ]
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz"
+          }
+        },
+        {
+          "id": "kb",
+          "type": "keyboard",
+          "props": {
+            "startNote": 60,
+            "octaves": 1,
+            "labels": "names",
+            "key": "G major",
+            "root": 67
+          }
+        }
+      ],
+      "highlight": [
+        "widget:kb",
+        "keys"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        }
+      ],
+      "check": {
+        "op": "notesPlayed",
+        "notes": [
+          67,
+          69,
+          71,
+          67
+        ],
+        "ordered": true
+      },
+      "hints": [
+        {
+          "afterS": 20,
+          "text": "On a computer: B, N, M, then B again."
+        }
+      ],
+      "reveal": "Moving every note by the same interval is **transposition**. You moved each note up seven semitones, a perfect fifth, and the shape stayed the same."
+    },
+    {
+      "id": "predict-d",
+      "kind": "predict",
+      "title": "Predict: start on D",
+      "body": "Now the tune starts on **D**. Two semitones up from D is E. What is two semitones up from **E**? Look closely: there is no black key between E and F.",
+      "widgets": [
+        {
+          "id": "hz",
+          "type": "readout",
+          "props": {
+            "fields": [
+              "hz"
+            ]
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz"
+          }
+        },
+        {
+          "id": "kb",
+          "type": "keyboard",
+          "props": {
+            "startNote": 60,
+            "octaves": 1,
+            "labels": "none",
+            "key": "D major",
+            "root": 62
+          }
+        }
+      ],
+      "highlight": [
+        "widget:kb"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        }
+      ],
+      "quiz": {
+        "question": "Which key is two semitones above E?",
+        "choices": [
+          "F, the white key",
+          "The black key just above F"
+        ],
+        "answer": 1,
+        "feedback": {
+          "correct": "Right: E to F is only one semitone, so you need the black key above F.",
+          "incorrect": "E to F is only one semitone. Count one more key up."
+        }
+      },
+      "check": {
+        "op": "quiz",
+        "result": "correct"
+      }
+    },
+    {
+      "id": "tune-d",
+      "kind": "modify",
+      "title": "A black key joins in",
+      "body": "Play the tune from the outlined **D**: **D, E**, the black key labelled **F#**, then back to **D**.",
+      "introduces": [
+        "sharp"
+      ],
+      "widgets": [
+        {
+          "id": "hz",
+          "type": "readout",
+          "props": {
+            "fields": [
+              "hz"
+            ]
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz"
+          }
+        },
+        {
+          "id": "kb",
+          "type": "keyboard",
+          "props": {
+            "startNote": 60,
+            "octaves": 1,
+            "labels": "names",
+            "key": "D major",
+            "root": 62
+          }
+        }
+      ],
+      "highlight": [
+        "widget:kb",
+        "keys"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        }
+      ],
+      "check": {
+        "op": "notesPlayed",
+        "notes": [
+          62,
+          64,
+          66,
+          62
+        ],
+        "ordered": true
+      },
+      "hints": [
+        {
+          "afterS": 20,
+          "text": "On a computer: X, C, G, then X again."
+        }
+      ],
+      "reveal": "That note is **F♯**, F sharp (shown as F#). A **sharp** raises a note by one semitone: F♯ is one semitone above F."
+    },
+    {
+      "id": "tune-eb",
+      "kind": "modify",
+      "title": "Start on a black key",
+      "body": "Now start on the outlined black key, just above D. Keep the same shape: up two semitones, up two more, then back home.",
+      "introduces": [
+        "flat"
+      ],
+      "widgets": [
+        {
+          "id": "hz",
+          "type": "readout",
+          "props": {
+            "fields": [
+              "hz"
+            ]
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz"
+          }
+        },
+        {
+          "id": "kb",
+          "type": "keyboard",
+          "props": {
+            "startNote": 60,
+            "octaves": 1,
+            "labels": "names",
+            "key": "Eb major",
+            "root": 63
+          }
+        }
+      ],
+      "highlight": [
+        "widget:kb",
+        "keys"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        }
+      ],
+      "check": {
+        "op": "notesPlayed",
+        "notes": [
+          63,
+          65,
+          67,
+          63
+        ],
+        "ordered": true
+      },
+      "hints": [
+        {
+          "afterS": 20,
+          "text": "On a computer: D, V, B, then D again."
+        }
+      ],
+      "reveal": "This tune starts on **E♭**, E flat (shown as Eb). A **flat** lowers a note by one semitone: E♭ is one semitone below E. The same black key can also be called D♯."
+    },
+    {
+      "id": "what-is-key",
+      "kind": "explain",
+      "title": "Home and its notes",
+      "body": "Each time, the tune had a home note and used notes chosen around it. A home note and its set of seven notes make a **key**. You started in the key of C, then moved the tune to the keys of G, D and E♭.",
+      "introduces": [
+        "key"
+      ],
+      "widgets": [
+        {
+          "id": "hz",
+          "type": "readout",
+          "props": {
+            "fields": [
+              "hz"
+            ]
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz"
+          }
+        },
+        {
+          "id": "kb",
+          "type": "keyboard",
+          "props": {
+            "startNote": 60,
+            "octaves": 1,
+            "labels": "names",
+            "key": "Eb major",
+            "root": 63
+          }
+        }
+      ],
+      "highlight": [
+        "widget:kb"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        }
+      ],
+      "quiz": {
+        "question": "When you moved the tune to a new key, what stayed the same?",
+        "choices": [
+          "The notes",
+          "The size of each jump",
+          "The lowest note"
+        ],
+        "answer": 1,
+        "feedback": {
+          "correct": "Right: the notes change, the jumps between them stay the same.",
+          "incorrect": "The notes changed each time. What did you keep the same while counting?"
+        }
+      },
+      "check": {
+        "op": "quiz",
+        "result": "correct"
+      }
+    },
+    {
+      "id": "signature",
+      "kind": "observe",
+      "title": "Sharps that come with a key",
+      "body": "The key of D always uses **F♯** and **C♯**, never plain F or C. That list of sharps or flats is the **key signature**. Written music shows it once at the start of each line, so you do not have to mark every F♯.",
+      "introduces": [
+        "key-signature"
+      ],
+      "widgets": [
+        {
+          "id": "hz",
+          "type": "readout",
+          "props": {
+            "fields": [
+              "hz"
+            ]
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz"
+          }
+        },
+        {
+          "id": "kb",
+          "type": "keyboard",
+          "props": {
+            "startNote": 60,
+            "octaves": 1,
+            "labels": "names",
+            "key": "D major",
+            "root": 62
+          }
+        }
+      ],
+      "highlight": [
+        "widget:kb"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        }
+      ],
+      "quiz": {
+        "question": "How many sharps are in the key signature of D?",
+        "choices": [
+          "One",
+          "Two",
+          "Three"
+        ],
+        "answer": 1,
+        "feedback": {
+          "correct": "Right: F♯ and C♯. The key of G has just one, F♯.",
+          "incorrect": "Read the body again: which two notes are always sharp in D?"
+        }
+      },
+      "check": {
+        "op": "quiz",
+        "result": "correct"
+      }
+    },
+    {
+      "id": "spell-f",
+      "kind": "predict",
+      "title": "Predict: one key, two names",
+      "body": "The key of F has one flat in its key signature. Its notes are F, G, A, then the black key between A and B, then C, D and E. Every letter is used once.",
+      "widgets": [
+        {
+          "id": "hz",
+          "type": "readout",
+          "props": {
+            "fields": [
+              "hz"
+            ]
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz"
+          }
+        },
+        {
+          "id": "kb",
+          "type": "keyboard",
+          "props": {
+            "startNote": 60,
+            "octaves": 1,
+            "labels": "none",
+            "key": "F major",
+            "root": 65
+          }
+        }
+      ],
+      "highlight": [
+        "widget:kb",
+        "key.70"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        }
+      ],
+      "quiz": {
+        "question": "In the key of F, what is the black key between A and B called?",
+        "choices": [
+          "A♯",
+          "B♭"
+        ],
+        "answer": 1,
+        "feedback": {
+          "correct": "Right: B♭. A♯ would use the letter A twice and leave out B.",
+          "incorrect": "It sounds the same, but A♯ would use A twice and skip the letter B. In F it is B♭."
+        }
+      },
+      "check": {
+        "op": "quiz",
+        "result": "correct"
+      },
+      "reveal": "Same key on the keyboard, different name. Which name to use depends on the key you are in."
+    },
+    {
+      "id": "transpose-e",
+      "kind": "apply",
+      "title": "Transpose it yourself",
+      "body": "No labels now. Transpose the tune so it starts on the outlined **E**. Keep the shape: up two semitones, up two more, then back to E. Count every key, black and white.",
+      "widgets": [
+        {
+          "id": "hz",
+          "type": "readout",
+          "props": {
+            "fields": [
+              "hz"
+            ]
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz"
+          }
+        },
+        {
+          "id": "kb",
+          "type": "keyboard",
+          "props": {
+            "startNote": 60,
+            "octaves": 1,
+            "labels": "none",
+            "key": "E major",
+            "root": 64
+          }
+        }
+      ],
+      "highlight": [
+        "widget:kb",
+        "keys"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        }
+      ],
+      "check": {
+        "op": "notesPlayed",
+        "notes": [
+          64,
+          66,
+          68,
+          64
+        ],
+        "ordered": true
+      },
+      "hints": [
+        {
+          "afterS": 25,
+          "text": "Both jumps land on black keys this time."
+        },
+        {
+          "afterS": 50,
+          "text": "On a computer: C, G, H, then C again."
+        }
+      ],
+      "reveal": "E, F♯, G♯, E. In the key of E both of those are sharps, so they are spelled F♯ and G♯."
+    },
+    {
+      "id": "play",
+      "kind": "play",
+      "title": "Free play: any home note",
+      "body": "Pick any home note and play the tune from there: up two semitones, up two, back home. Try a white key and a black key, then press **finish** when you are done.",
+      "widgets": [
+        {
+          "id": "hz",
+          "type": "readout",
+          "props": {
+            "fields": [
+              "hz"
+            ]
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz"
+          }
+        },
+        {
+          "id": "kb",
+          "type": "keyboard",
+          "props": {
+            "startNote": 60,
+            "octaves": 1,
+            "labels": "names",
+            "key": "C major"
+          }
+        }
+      ],
+      "highlight": [
+        "widget:kb",
+        "keys"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        }
+      ],
+      "check": {
+        "op": "noteOn",
+        "count": 1
+      },
+      "hints": [
+        {
+          "afterS": 20,
+          "text": "No keyboard connected? The Z to M keys on your computer play notes."
+        }
+      ],
+      "advance": "manual",
+      "timerS": 120
+    }
+  ],
+  "finish": {
+    "set": [
+      {
+        "target": "track.A.param.follow",
+        "value": 1
+      }
+    ]
+  }
+}
