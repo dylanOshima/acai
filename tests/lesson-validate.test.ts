@@ -391,3 +391,27 @@ describe('validateLesson concept rules (spec §4.1)', () => {
     expect(validateLesson(l, { ...opts, widgetSchemas: schemas })).toEqual([]);
   });
 });
+
+describe('keyboard highlightPcs', async () => {
+  const { default: keyboard } = await import('../widgets/keyboard');
+  const kbLesson = (highlightPcs: unknown): Lesson => ({
+    ...validLesson(),
+    steps: [{ id: 'a', kind: 'hear', title: 'Keys', body: 'Play the keys.', grant: ['widget.keyboard'],
+      widgets: [{ id: 'kb', type: 'keyboard', props: { highlightPcs } }] }],
+  });
+  const opts = {
+    featureIds: new Set([...featureIds, 'widget.keyboard']),
+    widgetSchemas: { ...widgetSchemas, keyboard: keyboard.props },
+    isValidTarget, course,
+  };
+
+  it('accepts a number array', () => {
+    expect(validateLesson(kbLesson([0, 4, 7]), opts)).toEqual([]);
+  });
+  it('accepts a comma string', () => {
+    expect(validateLesson(kbLesson('0,4,7'), opts)).toEqual([]);
+  });
+  it('rejects non-numeric entries', () => {
+    expect(validateLesson(kbLesson(['x']), opts)).not.toEqual([]);
+  });
+});
