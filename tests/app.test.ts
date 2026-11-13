@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { OfflineAudioContext } from 'node-web-audio-api';
 import lab from '../plugins/lab';
 import { BINDINGS_KEY, createApp, type App } from '../src/app';
+import { loadLibrary, type Library } from '../src/lesson/library';
+import type { Lesson } from '../src/lesson/types';
 import { createPluginRegistry } from '../src/engine/plugins';
 import { PROFILE_KEY } from '../src/midi-input/device';
 import type { MidiAccessLike, MidiInputLike } from '../src/midi-input/device';
@@ -84,7 +86,7 @@ type Rig = {
   keyDown(key: string): void; keyUp(key: string): void;
 };
 
-async function rig(opts: { stored?: Record<string, string>; noProfile?: boolean; requestAccess?: (() => Promise<MidiAccessLike>) | null } = {}): Promise<Rig> {
+async function rig(opts: { stored?: Record<string, string>; noProfile?: boolean; requestAccess?: (() => Promise<MidiAccessLike>) | null; library?: Library } = {}): Promise<Rig> {
   const root = document.createElement('div');
   const input = fakeInput();
   const access = fakeAccess(input);
@@ -104,6 +106,7 @@ async function rig(opts: { stored?: Record<string, string>; noProfile?: boolean;
     now: () => wall,
     registry: createPluginRegistry(spies(log, counters)),
     tickMs: 0,
+    ...(opts.library ? { library: opts.library } : {}),
     labScheduler: (cb) => { cb(); return () => {}; },
     keyTarget,
     sinks: [(a) => { seen.push(a); }],
@@ -202,6 +205,36 @@ describe('app wiring (v2)', () => {
     expect(drone(r.log, 0)).toBe('release');
     expect(r.app.capabilities().has('widget.oscilloscope')).toBe(false);
     expect(r.root.querySelector('.lesson-panel')?.hasAttribute('hidden')).toBe(true);
+  });
+
+  it('snapshot modifiers store the track params into A/B and compare recalls them', async () => {
+    const base = loadLibrary();
+    const step = (id: string, modifiers: Lesson['steps'][number]['modifiers']): Lesson['steps'][number] =>
+      ({ id, kind: 'hear', title: id, body: id, modifiers });
+    const lesson: Lesson = {
+      protocol: 1, id: 'ab', unit: 'u01', title: 'AB', objective: 'o', concepts: [], prerequisites: [],
+      competence: 'explore', unlocks: [],
+      steps: [
+        step('a', [{ type: 'set', target: 'track.A.param.freq', value: 200 }, { type: 'snapshot', slot: 'A' }]),
+        step('b', [{ type: 'set', target: 'track.A.param.freq', value: 400 }, { type: 'snapshot', slot: 'B' }]),
+        step('cmpA', [{ type: 'snapshot', slot: 'A', compare: true }]),
+        step('cmpB', [{ type: 'snapshot', slot: 'B', compare: true }]),
+      ],
+    };
+    const library = loadLibrary({
+      courseJson: { ...base.course, stages: [{ id: 'I', title: 'x', units: [{ id: 'u01', title: 'y', lessons: ['ab'] }] }] },
+      lessonJson: { ab: lesson },
+    });
+    expect(library.lessons.ab.errors).toEqual([]);
+    const r = await rig({ library });
+    r.app.dispatch({ type: 'lessonStart', lessonId: 'ab' });
+    expect(freqA(r.app)).toBe(200);
+    r.app.dispatch({ type: 'lessonNext' });
+    expect(freqA(r.app)).toBe(400);
+    r.app.dispatch({ type: 'lessonNext' });
+    expect(freqA(r.app)).toBe(200);
+    r.app.dispatch({ type: 'lessonNext' });
+    expect(freqA(r.app)).toBe(400);
   });
 
   it('applies step modifiers: knobAssign with limits, ghost props, and drops them on the next step', async () => {
