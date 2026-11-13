@@ -1,0 +1,285 @@
+{
+  "protocol": 1,
+  "id": "u11-major-minor-modes",
+  "unit": "u11",
+  "title": "Major, Minor & Modes",
+  "objective": "Hear one set of notes change mood as its home note moves: C major and its relative minor A minor, harmonic and melodic minor as small changes to A minor, and the diatonic modes as the white keys recentred on each note.",
+  "concepts": [
+    "relative-key",
+    "harmonic-minor",
+    "melodic-minor",
+    "mode",
+    "ionian",
+    "dorian",
+    "phrygian",
+    "lydian",
+    "mixolydian",
+    "aeolian",
+    "locrian"
+  ],
+  "prerequisites": [
+    "u07-notes-tuning-octaves"
+  ],
+  "competence": "understand",
+  "setup": {
+    "selectTrack": "A",
+    "instrument": {
+      "track": "A",
+      "id": "lab",
+      "params": {
+        "wave": 0,
+        "follow": 1,
+        "freq": 440,
+        "amp": 0.5,
+        "phase": 0
+      }
+    },
+    "transport": "stopped"
+  },
+  "scope": [
+    "view.track",
+    "view.learn",
+    "view.map",
+    "view.sound",
+    "track.select",
+    "instrument.lab",
+    "param.lab.follow",
+    "widget.readout",
+    "widget.keyboard"
+  ],
+  "unlocks": [],
+  "steps": [
+    {
+      "id": "hear-c",
+      "kind": "hear",
+      "title": "White keys from C",
+      "body": "Play the white keys one at a time, from **C** up to the next **C**. The teal outline marks every C.\nListen to the last C. Does it feel like arriving home?",
+      "widgets": [
+        { "id": "note", "type": "readout", "props": { "fields": ["note"] }, "bind": { "frequencyHz": "track.A.sounding.hz" } },
+        { "id": "keys", "type": "keyboard", "props": { "startNote": 57, "octaves": 2, "labels": "names", "root": 0, "key": "C major" } }
+      ],
+      "highlight": ["keys", "widget:keys", "widget:note"],
+      "modifiers": [
+        { "type": "set", "target": "track.A.param.follow", "value": 1 },
+        { "type": "drone", "track": "A", "on": false }
+      ],
+      "check": { "op": "notesPlayed", "pitchClasses": [0, 2, 4, 5, 7, 9, 11, 0], "ordered": true },
+      "hints": [
+        { "afterS": 20, "text": "C is the white key just left of the two black keys." },
+        { "afterS": 40, "text": "On a computer keyboard, press Z X C V B N M, then Z again for C." }
+      ],
+      "reveal": "Seven different notes, and C feels like home. This bright sound is **C major**."
+    },
+    {
+      "id": "predict-a",
+      "kind": "predict",
+      "title": "Predict: home on A",
+      "body": "Next you will play the very same white keys, but start and end on **A**. No new notes, only a new home note. Guess first.",
+      "highlight": ["widget:keys"],
+      "modifiers": [
+        { "type": "set", "target": "track.A.param.follow", "value": 1 },
+        { "type": "drone", "track": "A", "on": false }
+      ],
+      "quiz": {
+        "question": "Same white keys, home on A. How will it sound?",
+        "choices": ["Just like C major", "Darker, more serious", "Out of tune"]
+      }
+    },
+    {
+      "id": "play-a",
+      "kind": "modify",
+      "title": "White keys from A",
+      "body": "Now the outline marks every **A**. Play the white keys one at a time, from **A** up to the next **A**. Listen to the mood.",
+      "introduces": ["relative-key"],
+      "widgets": [
+        { "id": "note", "type": "readout", "props": { "fields": ["note"] }, "bind": { "frequencyHz": "track.A.sounding.hz" } },
+        { "id": "keys", "type": "keyboard", "props": { "startNote": 57, "octaves": 2, "labels": "names", "root": 9, "key": "A minor" } }
+      ],
+      "highlight": ["keys", "widget:keys", "widget:note"],
+      "modifiers": [
+        { "type": "set", "target": "track.A.param.follow", "value": 1 },
+        { "type": "drone", "track": "A", "on": false }
+      ],
+      "check": { "op": "notesPlayed", "pitchClasses": [9, 11, 0, 2, 4, 5, 7, 9], "ordered": true },
+      "hints": [
+        { "afterS": 20, "text": "A is the white key between G and B." },
+        { "afterS": 40, "text": "On a computer keyboard, press N M, then . (period) and Z X C V B N." }
+      ],
+      "reveal": "Same notes, new home, darker mood: this is **A minor**. A major and a minor that share every note are a **relative key** pair: A minor is the relative minor of C major."
+    },
+    {
+      "id": "find-relative",
+      "kind": "apply",
+      "title": "Find a relative minor",
+      "body": "From C, count three keys down, black and white: B, A♯, **A**. That is how far the relative minor sits below its major.\n**G major** uses the white keys with **F♯** instead of F. Count down three keys from G.",
+      "widgets": [
+        { "id": "note", "type": "readout", "props": { "fields": ["note"] }, "bind": { "frequencyHz": "track.A.sounding.hz" } },
+        { "id": "keys", "type": "keyboard", "props": { "startNote": 57, "octaves": 2, "labels": "names", "root": 7, "key": "G major" } }
+      ],
+      "highlight": ["widget:keys"],
+      "modifiers": [
+        { "type": "set", "target": "track.A.param.follow", "value": 1 },
+        { "type": "drone", "track": "A", "on": false }
+      ],
+      "quiz": {
+        "question": "Which note is home for the relative minor of G major?",
+        "choices": ["E", "D", "A", "B"],
+        "answer": 0,
+        "feedback": {
+          "correct": "Right: G, F♯, F, E. E minor uses the same notes as G major, F♯ included.",
+          "incorrect": "Count every key, black and white, going down from G: F♯, F, E."
+        }
+      },
+      "check": { "op": "quiz", "result": "correct" }
+    },
+    {
+      "id": "harmonic",
+      "kind": "modify",
+      "title": "Raise one note",
+      "body": "Play A minor again, from **A** up to **A**, but swap **G** for **G♯**, the black key just below A.\nListen to how strongly G♯ pulls up into A.",
+      "introduces": ["harmonic-minor"],
+      "widgets": [
+        { "id": "note", "type": "readout", "props": { "fields": ["note"] }, "bind": { "frequencyHz": "track.A.sounding.hz" } },
+        { "id": "keys", "type": "keyboard", "props": { "startNote": 57, "octaves": 2, "labels": "names", "root": 9, "key": "A minor" } }
+      ],
+      "highlight": ["keys", "widget:keys", "widget:note"],
+      "modifiers": [
+        { "type": "set", "target": "track.A.param.follow", "value": 1 },
+        { "type": "drone", "track": "A", "on": false }
+      ],
+      "check": { "op": "notesPlayed", "pitchClasses": [9, 11, 0, 2, 4, 5, 8, 9], "ordered": true },
+      "hints": [
+        { "afterS": 20, "text": "Play A B C D E F, then the black key between G and A, then A." },
+        { "afterS": 40, "text": "On a computer keyboard, G♯ is H." }
+      ],
+      "reveal": "Minor with its 7th note raised is **harmonic minor**. G♯ leads strongly home to A. The jump from F up to G♯ is wide, which gives it an exotic sound."
+    },
+    {
+      "id": "predict-melodic",
+      "kind": "predict",
+      "title": "Smooth the jump",
+      "body": "That wide jump from **F** to **G♯** can sound awkward in a tune. Singers and players often smooth it out when they climb up to A.",
+      "highlight": ["widget:keys"],
+      "modifiers": [
+        { "type": "set", "target": "track.A.param.follow", "value": 1 },
+        { "type": "drone", "track": "A", "on": false }
+      ],
+      "quiz": {
+        "question": "Which change makes the climb from F to G♯ smoother?",
+        "choices": ["Raise F to F♯ as well", "Raise C to C♯", "Leave out E"],
+        "answer": 0,
+        "feedback": {
+          "correct": "Right. F♯ sits between F and G♯, so the climb moves one even step at a time.",
+          "incorrect": "Not quite. Look at the gap itself: F♯ would sit halfway between F and G♯."
+        }
+      },
+      "check": { "op": "quiz", "result": "correct" }
+    },
+    {
+      "id": "melodic",
+      "kind": "modify",
+      "title": "Up one way, down another",
+      "body": "Climb from **A** to **A** using **F♯** and **G♯**. Then come back down through plain **G** and **F**.",
+      "introduces": ["melodic-minor"],
+      "widgets": [
+        { "id": "note", "type": "readout", "props": { "fields": ["note"] }, "bind": { "frequencyHz": "track.A.sounding.hz" } },
+        { "id": "keys", "type": "keyboard", "props": { "startNote": 57, "octaves": 2, "labels": "names", "root": 9, "key": "A minor" } }
+      ],
+      "highlight": ["keys", "widget:keys", "widget:note"],
+      "modifiers": [
+        { "type": "set", "target": "track.A.param.follow", "value": 1 },
+        { "type": "drone", "track": "A", "on": false }
+      ],
+      "check": { "op": "notesPlayed", "pitchClasses": [9, 11, 0, 2, 4, 6, 8, 9, 7, 5], "ordered": true },
+      "hints": [
+        { "afterS": 20, "text": "Up: A B C D E F♯ G♯ A. Down: A G F." },
+        { "afterS": 40, "text": "On a computer keyboard, F♯ is G and G♯ is H. Plain G is B and plain F is V." }
+      ],
+      "reveal": "Raising the 6th and 7th notes on the way up is **melodic minor**. On the way down, players usually go back to plain A minor."
+    },
+    {
+      "id": "predict-d",
+      "kind": "predict",
+      "title": "Predict: home on D",
+      "body": "Back to the white keys only. This time **D** will be home. You already know two moods from these keys: C major and A minor.",
+      "highlight": ["widget:keys"],
+      "modifiers": [
+        { "type": "set", "target": "track.A.param.follow", "value": 1 },
+        { "type": "drone", "track": "A", "on": false }
+      ],
+      "quiz": {
+        "question": "White keys, home on D. What will you hear?",
+        "choices": ["The same as C major", "The same as A minor", "A new mood of its own"]
+      }
+    },
+    {
+      "id": "dorian",
+      "kind": "modify",
+      "title": "White keys from D",
+      "body": "The outline now marks every **D**. Play the white keys one at a time, from **D** up to the next **D**. Is it more like C major or A minor?",
+      "introduces": ["mode", "dorian"],
+      "widgets": [
+        { "id": "note", "type": "readout", "props": { "fields": ["note"] }, "bind": { "frequencyHz": "track.A.sounding.hz" } },
+        { "id": "keys", "type": "keyboard", "props": { "startNote": 57, "octaves": 2, "labels": "names", "root": 2, "key": "C major" } }
+      ],
+      "highlight": ["keys", "widget:keys", "widget:note"],
+      "modifiers": [
+        { "type": "set", "target": "track.A.param.follow", "value": 1 },
+        { "type": "drone", "track": "A", "on": false }
+      ],
+      "check": { "op": "notesPlayed", "pitchClasses": [2, 4, 5, 7, 9, 11, 0, 2], "ordered": true },
+      "hints": [
+        { "afterS": 20, "text": "D is the white key between the two black keys." },
+        { "afterS": 40, "text": "On a computer keyboard, press X C V B N M, then . (period) and Z X." }
+      ],
+      "reveal": "Minor-ish, but brighter, thanks to its B. One set of notes heard around a new home note is a **mode**. This one is **Dorian**."
+    },
+    {
+      "id": "mixolydian",
+      "kind": "observe",
+      "title": "A mode on every key",
+      "body": "Each white key can be home, so these notes give seven modes: **Ionian** on C, Dorian on D, **Phrygian** on E, **Lydian** on F, **Mixolydian** on G, **Aeolian** on A, **Locrian** on B.\nIonian is C major; Aeolian is A minor. Play Mixolydian: **G** up to **G**.",
+      "introduces": ["ionian", "phrygian", "lydian", "mixolydian", "aeolian", "locrian"],
+      "widgets": [
+        { "id": "note", "type": "readout", "props": { "fields": ["note"] }, "bind": { "frequencyHz": "track.A.sounding.hz" } },
+        { "id": "keys", "type": "keyboard", "props": { "startNote": 57, "octaves": 2, "labels": "names", "root": 7, "key": "C major" } }
+      ],
+      "highlight": ["keys", "widget:keys", "widget:note"],
+      "modifiers": [
+        { "type": "set", "target": "track.A.param.follow", "value": 1 },
+        { "type": "drone", "track": "A", "on": false }
+      ],
+      "check": { "op": "notesPlayed", "pitchClasses": [7, 9, 11, 0, 2, 4, 5, 7], "ordered": true },
+      "hints": [
+        { "afterS": 20, "text": "G is the white key between F and A." },
+        { "afterS": 40, "text": "On a computer keyboard, press B N M, then . (period) and Z X C V B." }
+      ],
+      "reveal": "Mixolydian sounds like C major's bright cousin, with a relaxed F instead of F♯ near the top. Same notes every time; only the home note moved."
+    },
+    {
+      "id": "play",
+      "kind": "play",
+      "title": "Free play: pick a home",
+      "body": "Pick any white key as home and play up to the next one. Try **Phrygian** on E or **Lydian** on F, and listen for each mood. Make up a short tune that keeps returning home.\nPress **Next** when you are done.",
+      "widgets": [
+        { "id": "note", "type": "readout", "props": { "fields": ["note"] }, "bind": { "frequencyHz": "track.A.sounding.hz" } },
+        { "id": "keys", "type": "keyboard", "props": { "startNote": 57, "octaves": 2, "labels": "names" } }
+      ],
+      "highlight": ["keys", "widget:keys", "widget:note"],
+      "modifiers": [
+        { "type": "set", "target": "track.A.param.follow", "value": 1 },
+        { "type": "drone", "track": "A", "on": false }
+      ],
+      "check": { "op": "noteOn", "count": 1 },
+      "hints": [
+        { "afterS": 20, "text": "No keyboard connected? The Z, X, C, V keys on your computer play notes." }
+      ],
+      "advance": "manual",
+      "timerS": 120
+    }
+  ],
+  "finish": {
+    "keep": ["track.A.param.follow"],
+    "set": [{ "target": "track.A.param.follow", "value": 1 }]
+  }
+}
