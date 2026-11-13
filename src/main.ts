@@ -5,6 +5,9 @@ import { createApp, type App } from './app';
 import { BINDABLE_ACTIONS, knobLabels } from './control-map/control-map';
 import { createSession } from './session/session';
 import { render } from './ui/render';
+import { createFileActions } from './app-export';
+import { createPluginRegistry } from './engine/plugins';
+import { browserDownload, browserPickFile, mountFileControls, type FileControls } from './ui/file-controls';
 
 const root = document.getElementById('app');
 if (root) {
@@ -45,7 +48,13 @@ if (root) {
       } catch {
         storage = undefined; // storage blocked: run without persistence
       }
-      app = createApp({ root, ctx, storage, scheduleRender: (draw) => requestAnimationFrame(draw) });
+      const registry = createPluginRegistry();
+      let controls: FileControls | null = null;
+      const files = createFileActions({ download: browserDownload, registry, onStatus: (s) => controls?.update(s) });
+      app = createApp({ root, ctx, storage, registry, sinks: [files.sink], scheduleRender: (draw) => requestAnimationFrame(draw) });
+      const bar = document.createElement('div');
+      root.before(bar);
+      controls = mountFileControls(bar, app, files, browserPickFile);
       app.start().catch(fail);
     } catch (e) {
       fail(e);
