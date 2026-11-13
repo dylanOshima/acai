@@ -12,6 +12,8 @@ export type LiveState = {
   step: number;
   /** lesson answers keyed by step id */
   answers: Record<string, number>;
+  /** lesson-local values (e.g. the circle widget's selected key), keyed by name */
+  vars?: Record<string, number | string>;
   /** keys currently held, oldest first, with the track each note-on went to */
   held?: { note: number; track: number }[];
   /** the last note-ons, oldest first */
@@ -88,6 +90,7 @@ export function resolve(path: string, state: SessionState, live: LiveState): Pat
     case 'metronome':
       return p.length === 2 && p[1] === 'on' ? num(live.metronome ?? false) : undefined;
     case 'lesson':
+      if (p[1] === 'var' && p.length === 3 && ID.test(p[2])) return live.vars?.[p[2]];
       return p[1] === 'answer' && p.length === 3 && ID.test(p[2]) ? live.answers[p[2]] : undefined;
     default:
       return undefined;
@@ -95,7 +98,7 @@ export function resolve(path: string, state: SessionState, live: LiveState): Pat
 }
 
 /** The v2 setTarget action for a writable path; undefined for read-only or malformed paths. */
-export function toAction(path: string, value: number): Action | undefined {
+export function toAction(path: string, value: number | string): Action | undefined {
   const p = path.split('.');
   const ok = (() => {
     switch (p[0]) {
@@ -110,6 +113,8 @@ export function toAction(path: string, value: number): Action | undefined {
         return p.length === 2 && (p[1] === 'tempo' || p[1] === 'playing');
       case 'pattern':
         return p.length === 2 && p[1] === 'bars';
+      case 'lesson':
+        return p.length === 3 && p[1] === 'var' && ID.test(p[2]);
       default:
         return false;
     }

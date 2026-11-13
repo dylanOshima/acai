@@ -41,6 +41,7 @@ const WRITABLE_TARGETS = [
   /^selected\.track$/,
   /^transport\.(tempo|playing|bar|step)$/,
   /^pattern\.bars$/,
+  new RegExp(`^lesson\\.var\\.${ID}$`),
 ];
 const READONLY_TARGETS = [
   new RegExp(`^pattern\\.lane\\.${T}$`),

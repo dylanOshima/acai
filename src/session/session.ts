@@ -190,8 +190,8 @@ export function recordInto(s: SessionState, events: StepEvent[], bars?: number):
   return { ...next, project, lastNote: events[events.length - 1].note };
 }
 
-function setTarget(s: SessionState, path: string, value: number, catalog: Catalog): SessionState {
-  if (!Number.isFinite(value)) return s;
+function setTarget(s: SessionState, path: string, value: number | string, catalog: Catalog): SessionState {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return s;
   const parts = path.split('.');
   const writeParam = (track: number, id: string): SessionState => {
     const slot = s.project.tracks[track].instrument;

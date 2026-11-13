@@ -90,7 +90,7 @@ export type Action =
   | { type: 'chooseEffect'; value: number }
   | { type: 'setEffectParam'; param: string; value: number }
   // generic target write, e.g. a lesson modifier or widget bind
-  | { type: 'setTarget'; path: string; value: number }
+  | { type: 'setTarget'; path: string; value: number | string }
   | { type: 'toggleExploreAll' }
   // lessons
   | { type: 'lessonStart'; lessonId: string }

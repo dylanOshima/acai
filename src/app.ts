@@ -575,7 +575,8 @@ export function createApp(options: AppOptions): App {
         stopAllPending = true;
         break;
       case 'setTarget':
-        writeTarget(action.path, action.value);
+        if (action.path.startsWith('lesson.var.')) lab.setVar(action.path.slice('lesson.var.'.length), action.value);
+        else if (typeof action.value === 'number') writeTarget(action.path, action.value);
         break;
       case 'setInstrumentParam': {
         // A limited param's knob range rescales to the limit.
