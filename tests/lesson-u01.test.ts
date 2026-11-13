@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { loadLibrary } from '../src/lesson/library';
 import { initialLessonState, reduceLesson, type LessonEffect, type LessonEvent, type LessonState } from '../src/lesson/runtime';
 import type { Lesson } from '../src/lesson/types';
+import { createLabState } from '../src/lab-state/lab-state';
+import { createProject, createSession, reduce } from '../src/session/session';
 
 const U01 = 'u01-sound-as-a-wave';
 
@@ -24,10 +26,7 @@ describe('bundled lesson library', () => {
     expect(lib.lessons[U01]?.lesson).toBeTruthy();
   });
 
-  // Expected to fail until T070 rewrites U01 to introduce its concepts (lessons spec §4.1):
-  // the current U01 uses terms such as "cycle", "Hz" and a full readout before introducing them.
-  // T070: flip this to `it` once U01 passes.
-  it.fails('every bundled lesson passes the concept rules (T070)', () => {
+  it('every bundled lesson passes the concept rules', () => {
     for (const entry of Object.values(lib.lessons))
       expect({ id: entry.id, conceptErrors: entry.conceptErrors }).toEqual({ id: entry.id, conceptErrors: [] });
   });
@@ -182,5 +181,34 @@ describe('u01 walk-through', () => {
     // lesson exit restores the snapshot taken at start
     expect(h.state.lessonId).toBeNull();
     expect(h.values).toEqual(h.initial);
+  });
+
+  it('step 11 binds the scope and readout to sounding.hz so a key moves the wave', () => {
+    const step = lesson.steps[10];
+    expect(step.id).toBe('play');
+    expect(step.body.toLowerCase()).toContain('play keys');
+    const catalog = {
+      instruments: [{ id: 'lab', params: [
+        { id: 'freq', label: 'f', min: 20, max: 2000, default: 220 },
+        { id: 'follow', label: 'follow', min: 0, max: 1, default: 0 },
+      ] as never }],
+      effects: [],
+    };
+    const lab = createLabState({ session: createSession(createProject(catalog)), scheduler: () => () => {} });
+    for (const m of step.modifiers ?? [])
+      if (m.type === 'set') lab.setSession(reduce(lab.session(), { type: 'setTarget', path: m.target, value: m.value as number }, catalog));
+    const scope = step.widgets!.find((w) => w.type === 'oscilloscope')!;
+    const readout = step.widgets!.find((w) => w.type === 'readout')!;
+    expect(scope.bind!.frequencyHz).toBe('track.A.sounding.hz');
+    expect(readout.bind!.frequencyHz).toBe('track.A.sounding.hz');
+    expect(lab.get(scope.bind!.frequencyHz)).toBeNull();
+    lab.noteOn(69);
+    expect(lab.get(scope.bind!.frequencyHz)).toBeCloseTo(440, 6);
+    expect(lab.get(readout.bind!.frequencyHz)).toBeCloseTo(440, 6);
+  });
+
+  it('keeps FOLLOW on at completion and has no concept errors', () => {
+    expect(lesson.finish).toEqual({ keep: ['track.A.param.follow'], set: [{ target: 'track.A.param.follow', value: 1 }] });
+    expect(loadLibrary().lessons[U01].conceptErrors).toEqual([]);
   });
 });
