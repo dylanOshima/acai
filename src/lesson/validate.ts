@@ -120,7 +120,7 @@ export function validateCourse(course: Course, opts: CourseValidateOptions): str
       if (!isObj(u)) { e.push(`${up}: expected an object`); return; }
       str(e, u, up, 'id'); str(e, u, up, 'title'); str(e, u, up, 'milestone', false);
       if (isStr(u.id)) { if (unitIds.has(u.id)) e.push(`${up}.id: duplicate unit id ${q(u.id)}`); unitIds.add(u.id); }
-      strArray(e, u.lessons, `${up}.lessons`, true).forEach((l, li) => {
+      strArray(e, u.lessons, `${up}.lessons`, false).forEach((l, li) => {
         if (lessonIds.has(l)) e.push(`${up}.lessons[${li}]: lesson ${q(l)} is listed more than once`);
         lessonIds.add(l);
       });
@@ -131,7 +131,7 @@ export function validateCourse(course: Course, opts: CourseValidateOptions): str
 
 /** All lesson ids listed in a course, in order. */
 export const courseLessonIds = (course: Course): string[] =>
-  course.stages.flatMap((s) => s.units.flatMap((u) => u.lessons));
+  course.stages.flatMap((s) => s.units.flatMap((u) => u.lessons ?? []));
 
 // ---- lesson ----
 

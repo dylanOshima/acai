@@ -13,7 +13,7 @@ describe('bundled lesson library', () => {
     expect(lib.course.stages).toHaveLength(5);
     const units = lib.course.stages.flatMap((s) => s.units);
     expect(units.map((u) => u.id)).toEqual(Array.from({ length: 22 }, (_, i) => `u${String(i + 1).padStart(2, '0')}`));
-    expect(units.filter((u) => u.lessons.length > 0).map((u) => u.id)).toEqual(['u01']);
+    expect(units.filter((u) => (u.lessons ?? []).length > 0).map((u) => u.id)).toEqual(['u01']);
     expect(lib.course.baseline).toEqual(['view.track', 'view.learn', 'view.map', 'track.select', 'instrument.lab']);
   });
 

@@ -63,6 +63,29 @@ export function defaultWidgetSchemas(): WidgetSchemas {
 
 const EMPTY_COURSE: Course = { protocol: 1, baseline: [], stages: [] };
 
+/**
+ * Fills each unit that lists no lessons with the lesson files whose `unit` matches, ordered by id.
+ * Units with an explicit (non-empty) list keep it.
+ */
+function withUnitLessons(course: Course, rawLessons: Record<string, unknown>): Course {
+  const byUnit = new Map<string, string[]>();
+  for (const [file, raw] of Object.entries(rawLessons)) {
+    const lesson = raw as Lesson | null;
+    if (typeof lesson?.unit !== 'string') continue;
+    const id = typeof lesson.id === 'string' ? lesson.id : file;
+    byUnit.set(lesson.unit, [...(byUnit.get(lesson.unit) ?? []), id]);
+  }
+  return {
+    ...course,
+    stages: course.stages.map((s) => ({
+      ...s,
+      units: Array.isArray(s.units)
+        ? s.units.map((u) => (u.lessons?.length ? u : { ...u, lessons: [...(byUnit.get(u.id) ?? [])].sort() }))
+        : s.units,
+    })),
+  };
+}
+
 export function loadLibrary(opts: LibraryOptions = {}): Library {
   const files = opts.courseJson !== undefined && opts.lessonJson !== undefined ? null : bundled();
   const rawCourse = opts.courseJson ?? files?.course;
@@ -79,7 +102,7 @@ export function loadLibrary(opts: LibraryOptions = {}): Library {
     courseErrors = validateCourse(rawCourse as Course, { featureIds });
     // Keep a partly invalid course browsable as long as its stage list is usable.
     const usable = typeof rawCourse === 'object' && rawCourse !== null && Array.isArray((rawCourse as Course).stages);
-    course = usable ? (rawCourse as Course) : EMPTY_COURSE;
+    course = usable ? withUnitLessons(rawCourse as Course, rawLessons) : EMPTY_COURSE;
   }
 
   const unitOf = new Map<string, string>();

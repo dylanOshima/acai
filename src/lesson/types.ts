@@ -5,7 +5,8 @@ export type TrackId = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H';
 export interface Unit {
   id: string;
   title: string;
-  lessons: string[]; // [] = "coming soon"
+  /** Explicit lesson ids; missing or [] = take every bundled lesson whose `unit` matches. */
+  lessons?: string[];
   milestone?: string;
 }
 
