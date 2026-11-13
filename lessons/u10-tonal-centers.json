@@ -11,7 +11,7 @@
     "resolution"
   ],
   "prerequisites": [
-    "u04-harmonics-and-timbre"
+    "u09-building-scales"
   ],
   "competence": "understand",
   "setup": {
