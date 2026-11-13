@@ -1,0 +1,83 @@
+{
+  "protocol": 1,
+  "baseline": ["view.track", "view.learn", "view.map", "track.select", "instrument.lab"],
+  "stages": [
+    {
+      "id": "I",
+      "title": "The Physics of Sound",
+      "units": [
+        { "id": "u01", "title": "Sound as a Wave", "lessons": ["u01-sound-as-a-wave"] },
+        { "id": "u02", "title": "Frequency & Pitch", "lessons": [] },
+        { "id": "u03", "title": "Amplitude & Envelopes", "lessons": [] },
+        { "id": "u04", "title": "Harmonics & Timbre", "lessons": [] },
+        {
+          "id": "u05",
+          "title": "Filters & Sound Shaping",
+          "lessons": [],
+          "milestone": "Make three recognizably different synthetic instrument patches and explain their waveforms, envelopes, and spectra."
+        }
+      ]
+    },
+    {
+      "id": "II",
+      "title": "Notes, Intervals, Scales & Rhythm",
+      "units": [
+        { "id": "u06", "title": "Rhythm & Time", "lessons": [] },
+        { "id": "u07", "title": "Notes, Tuning & Octaves", "lessons": [] },
+        { "id": "u08", "title": "Musical Intervals", "lessons": [] },
+        { "id": "u09", "title": "Building Scales", "lessons": [] },
+        {
+          "id": "u10",
+          "title": "Tonal Centers & Scale Degrees",
+          "lessons": [],
+          "milestone": "Construct major, natural minor, and pentatonic scales from interval patterns and improvise a short melody."
+        }
+      ]
+    },
+    {
+      "id": "III",
+      "title": "Musical Relationships",
+      "units": [
+        { "id": "u11", "title": "Major, Minor & Modes", "lessons": [] },
+        { "id": "u12", "title": "Keys & Transposition", "lessons": [] },
+        { "id": "u13", "title": "Circle of Fifths", "lessons": [] },
+        {
+          "id": "u14",
+          "title": "Melody & Phrasing",
+          "lessons": [],
+          "milestone": "Create a melody, transpose it into three keys, and make a modal or motivic variation."
+        }
+      ]
+    },
+    {
+      "id": "IV",
+      "title": "Harmony",
+      "units": [
+        { "id": "u15", "title": "Constructing Chords", "lessons": [] },
+        { "id": "u16", "title": "Seventh & Extended Chords", "lessons": [] },
+        { "id": "u17", "title": "Inversions & Voice Leading", "lessons": [] },
+        { "id": "u18", "title": "Functional Harmony", "lessons": [] },
+        {
+          "id": "u19",
+          "title": "Chord Progressions & Harmonic Rhythm",
+          "lessons": [],
+          "milestone": "Compose a 16-bar melody-plus-accompaniment with intentional harmonic motion."
+        }
+      ]
+    },
+    {
+      "id": "V",
+      "title": "Composition & Transformation",
+      "units": [
+        { "id": "u20", "title": "Chromatic Harmony & Modulation", "lessons": [] },
+        { "id": "u21", "title": "Negative Harmony & Symmetry", "lessons": [] },
+        {
+          "id": "u22",
+          "title": "Reharmonization & Composition",
+          "lessons": [],
+          "milestone": "Finish an original piece and explain its harmony and deliberate transformations."
+        }
+      ]
+    }
+  ]
+}
