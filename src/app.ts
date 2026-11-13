@@ -136,6 +136,8 @@ export type App = {
   lesson(): LessonState;
   /** RMS of the live output (master, or one track letter): a diagnostic for "is anything sounding". */
   level(track?: string): number;
+  /** A lab-state path's live value (what widget binds and lesson checks read): a diagnostic. */
+  read(path: string): unknown;
   /** One scheduler lookahead window (called by the timer unless tickMs is 0). */
   tick(): void;
   /** One animation frame: transport position, lesson tick, widget frames. */
@@ -1074,6 +1076,7 @@ export function createApp(options: AppOptions): App {
       for (const v of buf) sum += v * v;
       return Math.sqrt(sum / buf.length);
     },
+    read: (path) => lab.get(path),
     tick: () => scheduler?.tick(),
     frame,
     flush: () => autosaver?.flush(),

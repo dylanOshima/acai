@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "e2e": "node tests/e2e/lessons.e2e.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

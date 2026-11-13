@@ -7,22 +7,20 @@
 //                      of a visible widget (or the active notes of a visible keyboard widget).
 //   3. lifecycle:      exiting at every step, and completing, leaves no drone held, every param
 //                      at its start value (or the `finish` value), and keys still play.
-import { evaluate } from '../../src/lesson/conditions';
 import { autoHighlight } from '../../src/lesson/highlight';
 import type { Library } from '../../src/lesson/library';
 import { canAdvance } from '../../src/lesson/runtime';
-import type { Condition, Lesson, Step, WidgetInstance } from '../../src/lesson/types';
+import { FRAME_MS, describe, fmt, rangeFor, solveStep, type SolveDriver } from '../../src/lesson/solve';
+import type { Lesson, WidgetInstance } from '../../src/lesson/types';
 import { createPluginRegistry, discoverPlugins } from '../../src/engine/plugins';
-import { resolve, toAction } from '../../src/lab-state/paths';
+import { resolve } from '../../src/lab-state/paths';
 import type { ControlName } from '../../src/model';
 import { PROGRESS_KEY, createProgress, serializeProgress } from '../../src/progress/progress';
-import { MAX_TEMPO, MIN_TEMPO, TRACK_LETTERS } from '../../src/session/session';
-import { ftom, pc } from '../../src/theory/theory';
+import { TRACK_LETTERS } from '../../src/session/session';
 import type { InstrumentPlugin, Plugin } from '../../src/types';
 import { discoverWidgets, type LabApi, type WidgetRegistry } from '../../src/widgets/registry';
 import { rig, type Counters, type Log, type Rig } from './app-rig';
 
-const FRAME_MS = 16;
 const KEY_NOTES = [60, 67];
 
 /** A props value a widget received (mount or update), keyed by its instance id. */
@@ -145,225 +143,28 @@ function baseline(w: Walk): Baseline {
   };
 }
 
-// ---- messages ----
-
-const fmt = (v: unknown) => (typeof v === 'number' ? String(Math.round(v * 1e4) / 1e4) : JSON.stringify(v));
-
-function describe(c: Condition): string {
-  switch (c.op) {
-    case 'between': return `between ${c.target} ${c.min}..${c.max}`;
-    case 'equals': return `equals ${c.target} = ${fmt(c.value)}${c.tolerance !== undefined ? ` ±${c.tolerance}` : ''}`;
-    case 'changed': return `changed ${c.target}`;
-    case 'changedBy': return `changedBy ${c.target}${c.ratio !== undefined ? ` ratio ${c.ratio}` : ''}${c.delta !== undefined ? ` delta ${c.delta}` : ''}`;
-    case 'holdFor': return `holdFor ${c.s}s (${describe(c.cond)})`;
-    case 'all': return `all(${c.conds.map(describe).join(', ')})`;
-    case 'any': return `any(${c.conds.map(describe).join(', ')})`;
-    case 'not': return `not(${describe(c.cond)})`;
-    default: return JSON.stringify(c);
-  }
-}
-
 function stepTag(lesson: Lesson, i: number): string {
   const s = lesson.steps[i];
   return `${lesson.id} step ${i + 1}/${lesson.steps.length} "${s?.id}" (${s?.kind})`;
 }
 
-// ---- solver ----
+// ---- solver (src/lesson/solve.ts) through the rig's fake MPK ----
 
-type Plan = { waitMs: number; held: number[]; notes: string[] };
-
-function rangeFor(w: Walk, target: string, step: Step): [number, number] {
-  for (const m of step.modifiers ?? []) if (m.type === 'limit' && m.target === target) return [m.min, m.max];
-  const m = /^track\.([A-H])\.param\.([A-Za-z0-9_-]+)$/.exec(target) ?? /^selected\.param\.([A-Za-z0-9_-]+)$/.exec(target);
-  if (m) {
-    const s = w.r.app.getState();
-    const track = m.length === 3 ? TRACK_LETTERS.indexOf(m[1]) : s.selectedTrack;
-    const id = m.length === 3 ? m[2] : m[1];
-    const inst = s.project.tracks[track]?.instrument.id;
-    const p = discoverPlugins().find((x) => x.id === inst)?.params.find((q) => q.id === id);
-    if (p) return [p.min, p.max];
-  }
-  if (target === 'transport.tempo') return [MIN_TEMPO, MAX_TEMPO];
-  return [0, 1];
-}
-
-const knobFor = (step: Step, target: string) =>
-  (step.modifiers ?? []).find((m): m is Extract<NonNullable<Step['modifiers']>[number], { type: 'knobAssign' }> => m.type === 'knobAssign' && m.target === target);
-
-function keyNote(midi: number) {
-  return Math.max(0, Math.min(127, Math.round(midi)));
-}
-
-function tapNote(w: Walk, n: number): void {
-  w.r.noteOn(n);
-  w.r.noteOff(n);
-}
-
-/** Does `c` hold for value `v` at `target` (other paths read live)? */
-function holdsWith(w: Walk, c: Condition, target: string, v: unknown): boolean {
-  const ls = w.r.app.lesson();
-  return evaluate(c, {
-    get: (p) => (p === target ? v : read(w, p)),
-    entryValues: ls.entryValues,
-    log: ls.log,
-    quiz: { answered: false, correct: false },
-    now: 0,
-    enteredAt: 0,
-    holdState: {},
-  }).pass;
-}
-
-/** Live evaluation, with holdFor treated as its inner condition and elapsed as true. */
-function holdsNow(w: Walk, c: Condition): boolean {
-  const strip = (x: Condition): Condition => {
-    switch (x.op) {
-      case 'holdFor': return strip(x.cond);
-      case 'elapsed': return { op: 'elapsed', s: 0 };
-      case 'all': return { op: 'all', conds: x.conds.map(strip) };
-      case 'any': return { op: 'any', conds: x.conds.map(strip) };
-      case 'not': return { op: 'not', cond: strip(x.cond) };
-      default: return x;
-    }
+function driver(w: Walk): SolveDriver {
+  const { r } = w;
+  return {
+    getState: () => r.app.getState(),
+    lesson: () => r.app.lesson(),
+    dispatch: (a) => r.app.dispatch(a),
+    read: (p) => read(w, p),
+    noteOn: (n) => r.noteOn(n),
+    noteOff: (n) => r.noteOff(n),
+    knob: (n, v) => r.knob(`knob.${n}` as ControlName, v),
+    answer: (choice) => {
+      if (choice < 4) r.tap(`pad.b${choice + 1}` as ControlName);
+      else r.app.dispatch({ type: 'lessonAnswer', choice });
+    },
   };
-  const ls = w.r.app.lesson();
-  return evaluate(strip(c), {
-    get: (p) => read(w, p),
-    entryValues: ls.entryValues,
-    log: ls.log,
-    quiz: { answered: ls.quizAnswer !== null, correct: ls.quizAnswer !== null },
-    now: 0,
-    enteredAt: 0,
-    holdState: {},
-  }).pass;
-}
-
-/** Write a value to `target` so that `pred` holds: by its assigned knob, a held key, or setTarget. */
-function solveValue(w: Walk, step: Step, plan: Plan, target: string, pred: Condition, ideal: (lo: number, hi: number, entry: number) => unknown): void {
-  const sounding = /^(?:track\.[A-H]|selected)\.sounding\.(hz|note)$/.exec(target);
-  const entryRaw = w.r.app.lesson().entryValues[target] ?? read(w, target);
-  const entry = typeof entryRaw === 'number' ? entryRaw : 0;
-  if (sounding) {
-    // sounding.* follows the held key (follow = 1): hold the note it should read.
-    const want = ideal(0, 127, entry);
-    if (typeof want !== 'number') return;
-    const n = keyNote(sounding[1] === 'hz' ? ftom(want) : want);
-    w.r.noteOn(n);
-    plan.held.push(n);
-    return;
-  }
-  const knob = knobFor(step, target);
-  const [lo, hi] = rangeFor(w, target, step);
-  const want = ideal(lo, hi, entry);
-  if (typeof want !== 'number') {
-    if (typeof want === 'string' && toAction(target, want)) w.r.app.dispatch({ type: 'setTarget', path: target, value: want });
-    return;
-  }
-  const byDistance = (vs: number[]) => vs.sort((a, b) => Math.abs(a - want) - Math.abs(b - want));
-  if (knob) {
-    const ks = Array.from({ length: 128 }, (_, k) => k);
-    const val = (k: number) => lo + (k / 127) * (hi - lo);
-    const pick = ks.filter((k) => holdsWith(w, pred, target, val(k))).sort((a, b) => Math.abs(val(a) - want) - Math.abs(val(b) - want))[0];
-    if (pick === undefined) {
-      plan.notes.push(`K${knob.knob} (→ ${target}, range ${fmt(lo)}..${fmt(hi)}) has no position where ${describe(pred)} holds`);
-      return;
-    }
-    w.r.knob(`knob.${knob.knob}` as ControlName, pick / 127);
-    return;
-  }
-  if (!toAction(target, 0)) {
-    plan.notes.push(`${target} is read-only and no knob is assigned to it: the solver cannot change it`);
-    return;
-  }
-  const samples = Array.from({ length: 257 }, (_, k) => lo + (k / 256) * (hi - lo));
-  const pick = [want, ...byDistance(samples)].find((v) => holdsWith(w, pred, target, v));
-  if (pick === undefined) plan.notes.push(`no value of ${target} in ${fmt(lo)}..${fmt(hi)} satisfies ${describe(pred)}`);
-  w.r.app.dispatch({ type: 'setTarget', path: target, value: pick ?? want });
-}
-
-const farthest = (lo: number, hi: number, e: number) => (Math.abs(lo - e) > Math.abs(hi - e) ? lo : hi);
-
-function toggleSteps(w: Walk, track: string, steps: number[], exact: boolean): void {
-  const t = TRACK_LETTERS.indexOf(track);
-  if (exact) w.r.app.dispatch({ type: 'clearLane', track: t });
-  const s = w.r.app.getState();
-  const lane = s.project.patterns[s.project.current].lanes[t] ?? [];
-  for (const step of new Set(steps)) if (!lane.some((e) => e.step === step)) w.r.app.dispatch({ type: 'toggleStep', track: t, step });
-}
-
-function solve(w: Walk, step: Step, c: Condition, plan: Plan): void {
-  switch (c.op) {
-    case 'between':
-      return solveValue(w, step, plan, c.target, c, (lo, hi) => Math.min(hi, Math.max(lo, (c.min + c.max) / 2)));
-    case 'equals':
-      return solveValue(w, step, plan, c.target, c, () => c.value);
-    case 'changed':
-    case 'changedBy':
-      return solveValue(w, step, plan, c.target, c, farthest);
-    case 'not': {
-      const inner = c.cond;
-      if ('target' in inner && typeof inner.target === 'string') {
-        solveValue(w, step, plan, inner.target, c, (lo, hi) => farthest(lo, hi, (read(w, inner.target) as number) ?? 0));
-      }
-      return;
-    }
-    case 'noteOn':
-      for (let k = 0; k < (c.count ?? 1); k++) tapNote(w, c.note ?? 60);
-      return;
-    case 'notesPlayed': {
-      const seq = c.notes ?? (c.pitchClasses ?? []).map((p) => 60 + pc(p));
-      const extra = Math.max(0, (c.count ?? 0) - new Set(c.notes ? seq : seq.map(pc)).size);
-      for (const n of seq) tapNote(w, n);
-      for (let k = 0, n = 60; k < extra; n++) {
-        if (seq.some((s) => (c.notes ? s === n : pc(s) === pc(n)))) continue;
-        tapNote(w, n);
-        k++;
-      }
-      return;
-    }
-    case 'interval':
-      if (c.simultaneous) {
-        w.r.noteOn(60);
-        w.r.noteOn(60 + c.semitones);
-        plan.held.push(60, 60 + c.semitones);
-      } else {
-        tapNote(w, 60);
-        tapNote(w, 60 + c.semitones);
-      }
-      return;
-    case 'pitchClasses':
-      for (const p of new Set(c.set.map(pc))) tapNote(w, 60 + p);
-      return;
-    case 'quiz':
-      return; // answered before solving
-    case 'stepsOn':
-      return toggleSteps(w, c.track, c.steps, c.exact ?? false);
-    case 'rhythm':
-      return toggleSteps(w, c.track, c.steps, false);
-    case 'elapsed':
-      plan.waitMs = Math.max(plan.waitMs, c.s * 1000 + FRAME_MS);
-      return;
-    case 'holdFor':
-      solve(w, step, c.cond, plan);
-      plan.waitMs = Math.max(plan.waitMs, c.s * 1000 + FRAME_MS);
-      return;
-    case 'all':
-      for (const x of c.conds) solve(w, step, x, plan);
-      return;
-    case 'any':
-      if (c.conds.some((x) => holdsNow(w, x))) return;
-      for (const x of c.conds) {
-        solve(w, step, x, plan);
-        if (holdsNow(w, x)) return;
-      }
-      return;
-  }
-}
-
-function answerQuiz(w: Walk, step: Step): void {
-  if (!step.quiz) return;
-  const choice = step.quiz.answer ?? 0;
-  if (choice < 4) w.r.tap(`pad.b${choice + 1}` as ControlName);
-  else w.r.app.dispatch({ type: 'lessonAnswer', choice });
 }
 
 /** Solve step i and press Next (B8). Returns a failure message, or null when the lesson moved on. */
@@ -371,9 +172,7 @@ function solveAndAdvance(w: Walk, i: number): string | null {
   const { r, lesson } = w;
   const step = lesson.steps[i];
   const tag = stepTag(lesson, i);
-  const plan: Plan = { waitMs: 0, held: [], notes: [] };
-  answerQuiz(w, step);
-  if (step.check) solve(w, step, step.check, plan);
+  const plan = solveStep(driver(w), step);
   frame(w);
   if (plan.waitMs) {
     frame(w, plan.waitMs);
@@ -448,7 +247,7 @@ function checkResponsiveness(w: Walk, i: number): string[] {
   const out: string[] = [];
   for (const m of step.modifiers ?? []) {
     if (m.type !== 'knobAssign') continue;
-    const [lo, hi] = rangeFor(w, m.target, step);
+    const [lo, hi] = rangeFor(driver(w), m.target, step);
     const cur = read(w, m.target);
     const v = typeof cur === 'number' && Math.abs(cur - lo) > Math.abs(cur - hi) ? 0 : 1;
     if (!responds(w, i, () => r.knob(`knob.${m.knob}` as ControlName, v))) {
