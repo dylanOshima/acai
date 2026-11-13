@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createProject } from '../src/session/session';
 import {
   AUTOSAVE_KEY,
+  PROJECT_FILE_VERSION,
   ProjectFormatError,
   createAutosaver,
   parseProject,
@@ -9,7 +10,7 @@ import {
   serializeProject,
   type KeyValueStorage,
 } from '../src/session/storage';
-import type { Clip, Project } from '../src/types';
+import type { Project, StepEvent } from '../src/model';
 
 const memoryStorage = (): KeyValueStorage & { data: Map<string, string> } => {
   const data = new Map<string, string>();
@@ -22,29 +23,28 @@ const memoryStorage = (): KeyValueStorage & { data: Map<string, string> } => {
   };
 };
 
-const clip = (over: Partial<Clip> = {}): Clip => ({
-  length: 2,
-  events: [{ t: 0.25, dur: 0.5, note: 60, vel: 100 }],
-  volume: 0.8,
-  sync: true,
-  quantize: 16,
-  lengthScale: 2,
-  transpose: -3,
-  ...over,
-});
+const step = (over: Partial<StepEvent> = {}): StepEvent => ({ step: 4, note: 60, vel: 100, len: 2, ...over });
 
 const populated = (): Project => {
   const p = createProject();
   p.tempo = 96;
-  p.tracks[0].clips[0] = clip();
+  p.current = 3;
+  p.patterns[0].lanes[0] = [step()];
+  p.patterns[3].bars = 2;
+  p.patterns[3].lanes[5] = [step({ step: 17, note: 64 }), step({ step: 20, vel: 40, len: 1 })];
+  p.tracks[1].mute = true;
   p.tracks[2].instrument = { id: 'pad', params: { cutoff: 0.4 } };
   p.tracks[2].effects[1] = { id: 'delay', params: { mix: 0.5 } };
   p.tracks[7].volume = 0.25;
+  p.tracks[7].solo = true;
   return p;
 };
 
+/** Parse a serialized v2 project into a plain object so a test can corrupt one field. */
+const asJson = (p: Project = populated()): Record<string, any> => JSON.parse(serializeProject(p));
+
 describe('serializeProject / parseProject', () => {
-  it('round-trips a project exactly', () => {
+  it('round-trips a populated project exactly', () => {
     const p = populated();
     expect(parseProject(serializeProject(p))).toEqual(p);
   });
@@ -54,9 +54,9 @@ describe('serializeProject / parseProject', () => {
     expect(parseProject(serializeProject(p))).toEqual(p);
   });
 
-  it('writes version 1 at the top level', () => {
-    const json = JSON.parse(serializeProject(createProject()));
-    expect(json.version).toBe(1);
+  it('writes version 2 at the top level', () => {
+    expect(PROJECT_FILE_VERSION).toBe(2);
+    expect(asJson(createProject()).version).toBe(2);
   });
 
   it('rejects text that is not JSON', () => {
@@ -71,33 +71,28 @@ describe('serializeProject / parseProject', () => {
   });
 
   it('rejects a missing or invalid version', () => {
-    const { version: _v, ...noVersion } = JSON.parse(serializeProject(createProject()));
+    const { version: _v, ...noVersion } = asJson();
     expect(() => parseProject(JSON.stringify(noVersion))).toThrow(/corrupt.*version/i);
     expect(() => parseProject(JSON.stringify({ ...noVersion, version: 0 }))).toThrow(/corrupt.*version/i);
-    expect(() => parseProject(JSON.stringify({ ...noVersion, version: '1' }))).toThrow(/corrupt.*version/i);
+    expect(() => parseProject(JSON.stringify({ ...noVersion, version: '2' }))).toThrow(/corrupt.*version/i);
   });
 
-  it('rejects a project with the wrong number of tracks', () => {
-    const json = JSON.parse(serializeProject(createProject()));
-    json.tracks = json.tracks.slice(0, 7);
-    expect(() => parseProject(JSON.stringify(json))).toThrow(/corrupt.*tracks/i);
+  it('refuses a version 1 file with a message about the older format', () => {
+    const v1 = { version: 1, tempo: 120, tracks: [] };
+    let caught: unknown;
+    try {
+      parseProject(JSON.stringify(v1));
+    } catch (e) {
+      caught = e;
+    }
+    expect(caught).toBeInstanceOf(ProjectFormatError);
+    expect((caught as Error).message).toMatch(/older format/);
+    expect((caught as Error).message).toMatch(/version 1/);
   });
 
-  it('rejects a clip with a field of the wrong type', () => {
-    const json = JSON.parse(serializeProject(populated()));
-    json.tracks[0].clips[0].volume = 'loud';
-    expect(() => parseProject(JSON.stringify(json))).toThrow(/corrupt.*volume/i);
-  });
-
-  it('rejects a clip with an out-of-set quantize value', () => {
-    const json = JSON.parse(serializeProject(populated()));
-    json.tracks[0].clips[0].quantize = 4;
-    expect(() => parseProject(JSON.stringify(json))).toThrow(/corrupt.*quantize/i);
-  });
-
-  it('rejects a newer version with a descriptive error', () => {
-    const json = JSON.parse(serializeProject(populated()));
-    json.version = 2;
+  it('refuses a newer version with a descriptive error', () => {
+    const json = asJson();
+    json.version = 3;
     let caught: unknown;
     try {
       parseProject(JSON.stringify(json));
@@ -105,12 +100,54 @@ describe('serializeProject / parseProject', () => {
       caught = e;
     }
     expect(caught).toBeInstanceOf(ProjectFormatError);
-    expect((caught as Error).message).toMatch(/newer version \(2\)/);
-    expect((caught as Error).message).toMatch(/version 1/);
+    expect((caught as Error).message).toMatch(/newer version \(3\)/);
+    expect((caught as Error).message).toMatch(/version 2/);
   });
 
   it('reports a newer version even when the rest of the shape is unknown', () => {
     expect(() => parseProject(JSON.stringify({ version: 9, somethingElse: true }))).toThrow(/newer version \(9\)/);
+  });
+
+  it('rejects a project with the wrong number of tracks', () => {
+    const json = asJson();
+    json.tracks = json.tracks.slice(0, 7);
+    expect(() => parseProject(JSON.stringify(json))).toThrow(/corrupt.*tracks/i);
+  });
+
+  it('rejects a track with a non-boolean mute flag', () => {
+    const json = asJson();
+    json.tracks[0].mute = 'yes';
+    expect(() => parseProject(JSON.stringify(json))).toThrow(/corrupt.*mute/i);
+  });
+
+  it('rejects a track with the wrong number of effect slots', () => {
+    const json = asJson();
+    json.tracks[0].effects = [null];
+    expect(() => parseProject(JSON.stringify(json))).toThrow(/corrupt.*effects/i);
+  });
+
+  it('rejects a wrong number of patterns', () => {
+    const json = asJson();
+    json.patterns = json.patterns.slice(0, 4);
+    expect(() => parseProject(JSON.stringify(json))).toThrow(/corrupt.*patterns/i);
+  });
+
+  it('rejects a pattern with the wrong number of lanes', () => {
+    const json = asJson();
+    json.patterns[0].lanes = json.patterns[0].lanes.slice(0, 3);
+    expect(() => parseProject(JSON.stringify(json))).toThrow(/corrupt.*lanes/i);
+  });
+
+  it('rejects a step event with a field of the wrong type', () => {
+    const json = asJson();
+    json.patterns[0].lanes[0][0].vel = 'loud';
+    expect(() => parseProject(JSON.stringify(json))).toThrow(/corrupt.*vel/i);
+  });
+
+  it('rejects a current pattern index outside the pattern list', () => {
+    const json = asJson();
+    json.current = 8;
+    expect(() => parseProject(JSON.stringify(json))).toThrow(/corrupt.*current/i);
   });
 });
 
@@ -126,9 +163,19 @@ describe('restoreProject', () => {
     expect(restoreProject(store)).toEqual(p);
   });
 
+  it('uses the acai.project.v2 autosave key', () => {
+    expect(AUTOSAVE_KEY).toBe('acai.project.v2');
+  });
+
+  it('ignores a v1 project saved under the old key', () => {
+    const store = memoryStorage();
+    store.setItem('acai.project', JSON.stringify({ version: 1, tempo: 120, tracks: [] }));
+    expect(restoreProject(store)).toBeNull();
+  });
+
   it('throws a ProjectFormatError for corrupt stored data', () => {
     const store = memoryStorage();
-    store.setItem(AUTOSAVE_KEY, '{"version":1,');
+    store.setItem(AUTOSAVE_KEY, '{"version":2,');
     expect(() => restoreProject(store)).toThrow(ProjectFormatError);
   });
 
@@ -136,6 +183,12 @@ describe('restoreProject', () => {
     const store = memoryStorage();
     store.setItem(AUTOSAVE_KEY, JSON.stringify({ ...createProject(), version: 5 }));
     expect(() => restoreProject(store)).toThrow(/newer version \(5\)/);
+  });
+
+  it('throws for a v1 project stored under the v2 key', () => {
+    const store = memoryStorage();
+    store.setItem(AUTOSAVE_KEY, JSON.stringify({ version: 1, tempo: 120, tracks: [] }));
+    expect(() => restoreProject(store)).toThrow(/older format/);
   });
 });
 
@@ -173,6 +226,18 @@ describe('createAutosaver', () => {
     vi.advanceTimersByTime(1);
     expect(setItem).toHaveBeenCalledTimes(1);
     expect(parseProject(store.data.get(AUTOSAVE_KEY)!)).toEqual(latest);
+  });
+
+  it('restarts the debounce window on each schedule', () => {
+    const store = memoryStorage();
+    const saver = createAutosaver(store, { delayMs: 500 });
+    saver.schedule(createProject());
+    vi.advanceTimersByTime(400);
+    saver.schedule(createProject());
+    vi.advanceTimersByTime(400);
+    expect(store.data.has(AUTOSAVE_KEY)).toBe(false);
+    vi.advanceTimersByTime(100);
+    expect(store.data.has(AUTOSAVE_KEY)).toBe(true);
   });
 
   it('flush writes a pending project immediately', () => {
