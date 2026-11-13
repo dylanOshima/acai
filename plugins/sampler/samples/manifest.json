@@ -1,0 +1,6 @@
+{
+  "samples": [
+    { "file": "pluck-c3.wav", "note": 48 },
+    { "file": "pluck-c5.wav", "note": 72 }
+  ]
+}
