@@ -11,7 +11,8 @@ export function learnList(course: Course, lessons: LessonIndex, completed: reado
   const out: LearnUnit[] = [];
   for (const stage of course.stages) {
     for (const unit of stage.units) {
-      const items: LearnLesson[] = unit.lessons.map((id) => {
+      const ids = unit.lessons ?? [];
+      const items: LearnLesson[] = ids.map((id) => {
         const l = lessons[id];
         if (!l) return { id, title: id, state: 'error', error: 'not found' };
         if ('error' in l) return { id, title: id, state: 'error', error: l.error };
@@ -19,7 +20,7 @@ export function learnList(course: Course, lessons: LessonIndex, completed: reado
         const ready = l.prerequisites.every((p) => done.has(p));
         return { id, title: l.title, state: ready ? 'available' : 'locked' };
       });
-      out.push({ id: unit.id, title: unit.title, stage: stage.title, comingSoon: unit.lessons.length === 0, lessons: items });
+      out.push({ id: unit.id, title: unit.title, stage: stage.title, comingSoon: ids.length === 0, lessons: items });
     }
   }
   return out;
