@@ -631,6 +631,10 @@ export function createApp(options: AppOptions): App {
           // bindings stay in memory
         }
         break;
+      case 'note':
+        if (action.on) screenInput?.noteOn(action.note, action.velocity);
+        else screenInput?.noteOff(action.note);
+        break;
       case 'rerunSetup':
         runSetup(true);
         break;
