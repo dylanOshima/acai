@@ -1,5 +1,6 @@
 // Spectrum widget (spec §6, contract C): computed partials from lab describe() or measured FFT bins.
 import type { WidgetModule, WidgetContext, WidgetInstance } from '../../src/widgets/registry';
+import { fitCanvas } from '../../src/ui/fit-canvas';
 import type { ThemeTokens } from '../../src/ui/theme';
 import { describe } from '../../plugins/lab/index';
 
@@ -60,9 +61,6 @@ export function fundamentalLabel(hz: number): string {
   return `fundamental ${Math.round(hz)} Hz`;
 }
 
-const WIDTH = 480;
-const HEIGHT = 200;
-
 function mount(el: HTMLElement, ctx: WidgetContext): WidgetInstance {
   let props = { ...ctx.props };
   const theme: ThemeTokens = ctx.theme;
@@ -71,12 +69,11 @@ function mount(el: HTMLElement, ctx: WidgetContext): WidgetInstance {
   const tag = document.createElement('span');
   tag.className = 'spec-tag';
   const canvas = document.createElement('canvas');
-  canvas.width = WIDTH;
-  canvas.height = HEIGHT;
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', 'Spectrum plot, frequency in Hz against level in dB');
   root.append(tag, canvas);
   el.appendChild(root);
+  const fit = fitCanvas(canvas, root, { onResize: () => draw() });
 
   const scale = (): Scale => (props.scale === 'log' ? 'log' : 'linear');
   const maxHz = () => Math.max(num(props.maxHz, 4000), MIN_HZ * 2);
@@ -97,8 +94,9 @@ function mount(el: HTMLElement, ctx: WidgetContext): WidgetInstance {
 
   function draw(): void {
     tag.textContent = silent() ? 'play a key' : tagText(props.mode);
-    const g = canvas.getContext('2d') as CanvasRenderingContext2D | null;
+    const g = fit.context();
     if (!g) return;
+    const { w: WIDTH, h: HEIGHT } = fit.size();
     const padL = 36, padB = 18, padT = 8, padR = 8;
     const w = WIDTH - padL - padR, h = HEIGHT - padT - padB;
     const mh = maxHz();
@@ -135,7 +133,7 @@ function mount(el: HTMLElement, ctx: WidgetContext): WidgetInstance {
   return {
     update(next) { props = { ...props, ...next }; draw(); },
     frame() { if (props.mode === 'measured') draw(); },
-    destroy() { root.remove(); },
+    destroy() { fit.disconnect(); root.remove(); },
   };
 }
 

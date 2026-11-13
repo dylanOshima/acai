@@ -24,6 +24,13 @@ describe('screen-input', () => {
     tap('z');
     expect(out).toEqual([{ kind: 'noteOn', note: 60, velocity: 100 }, { kind: 'noteOff', note: 60 }]);
   });
+  it('Shift+H is reserved for the lesson card toggle and plays no note; h still plays', () => {
+    const out = setup();
+    key('keydown', 'H', { shiftKey: true }); key('keyup', 'H', { shiftKey: true });
+    expect(out).toEqual([]);
+    tap('h');
+    expect(out[0]).toMatchObject({ kind: 'noteOn', note: 68 });
+  });
   it('. shifts up an octave, , shifts down', () => {
     const out = setup();
     tap('.'); tap('z');

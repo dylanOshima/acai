@@ -87,6 +87,7 @@ export function createScreenInput(opts: ScreenInputOptions): ScreenInput {
 
   function onDown(e: KeyboardEvent) {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return;
+    if (e.key === 'H') return; // Shift+H toggles the lesson card (render.ts), not a note
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (heldNotes.has(k) || heldOther.has(k)) return;
     if (k in NOTE_KEYS) {

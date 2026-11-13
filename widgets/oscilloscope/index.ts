@@ -1,5 +1,6 @@
 // Oscilloscope widget (spec §6): time-domain plot, computed from lab describe() or measured from the analyser.
 import type { WidgetModule, WidgetContext, WidgetInstance } from '../../src/widgets/registry';
+import { fitCanvas } from '../../src/ui/fit-canvas';
 import { drawTrace, type ThemeTokens } from '../../src/ui/theme';
 import { describe } from '../../plugins/lab/index';
 
@@ -78,9 +79,6 @@ export function tagText(mode: unknown): string {
   return mode === 'measured' ? 'MEASURED' : 'COMPUTED';
 }
 
-const WIDTH = 480;
-const HEIGHT = 200;
-
 function mount(el: HTMLElement, ctx: WidgetContext): WidgetInstance {
   let props = { ...ctx.props };
   const theme: ThemeTokens = ctx.theme;
@@ -89,12 +87,11 @@ function mount(el: HTMLElement, ctx: WidgetContext): WidgetInstance {
   const tag = document.createElement('span');
   tag.className = 'osc-tag';
   const canvas = document.createElement('canvas');
-  canvas.width = WIDTH;
-  canvas.height = HEIGHT;
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', 'Oscilloscope time-domain plot');
   root.append(tag, canvas);
   el.appendChild(root);
+  const fit = fitCanvas(canvas, root, { onResize: () => draw() });
 
   let frozenPoints: ScopePoint[] | null = null;
 
@@ -127,8 +124,9 @@ function mount(el: HTMLElement, ctx: WidgetContext): WidgetInstance {
 
   function draw(): void {
     tag.textContent = silent() ? 'play a key' : tagText(props.mode);
-    const g = canvas.getContext('2d') as CanvasRenderingContext2D | null;
+    const g = fit.context();
     if (!g) return;
+    const { w: WIDTH, h: HEIGHT } = fit.size();
     const windowMs = num(props.windowMs, 10);
     const padL = 36, padB = 18, padT = 8, padR = 8;
     const w = WIDTH - padL - padR, h = HEIGHT - padT - padB;
@@ -180,7 +178,7 @@ function mount(el: HTMLElement, ctx: WidgetContext): WidgetInstance {
   return {
     update(next) { props = { ...props, ...next }; setFrozen(); draw(); },
     frame() { if (props.mode === 'measured' && !props.frozen) draw(); },
-    destroy() { root.remove(); },
+    destroy() { fit.disconnect(); root.remove(); },
   };
 }
 
