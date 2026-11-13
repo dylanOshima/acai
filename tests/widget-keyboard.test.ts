@@ -68,6 +68,12 @@ describe('keyboard widget', () => {
     expect(labelOf(el, 56)).toBe('');
   });
 
+  it('labels=degrees with a key labels by that key\'s notes (A minor: A..G = 1..7)', () => {
+    const { el } = mountKb({ labels: 'degrees', root: 9, key: 'A minor' });
+    expect([57, 59, 60, 62, 64, 65, 67].map((n) => labelOf(el, n))).toEqual(['1', '2', '3', '4', '5', '6', '7']);
+    expect(labelOf(el, 58)).toBe('');
+  });
+
   it('labels=names spells key-aware', () => {
     const { el } = mountKb({ labels: 'names', key: 'F major' });
     expect(labelOf(el, 58)).toBe('Bb');

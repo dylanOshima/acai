@@ -90,6 +90,7 @@ const keyboard: WidgetModule = {
       const root = rootPc(props, key);
       const active = activeNow();
       const interactive = props.interactive !== false;
+      const keyGiven = typeof props.key === 'string' && props.key !== '';
       let keySafe = key;
       try { parseKey(key); } catch { keySafe = 'C major'; }
 
@@ -136,7 +137,11 @@ const keyboard: WidgetModule = {
           // A white key outside the key (B in F major) reads "B", not the odd respelling "Cb".
           if (!black && text.length > 1 && degreeOf(n, keySafe) === null) text = WHITE_NAMES[pc(n)];
         }
-        else if (labels === 'degrees') { const i = MAJOR_OFFSETS.indexOf(off); text = i < 0 ? '' : String(i + 1); }
+        else if (labels === 'degrees') {
+          // An explicit key labels by that key's own notes (major or natural minor); otherwise the major pattern from the root.
+          if (keyGiven) { const d = degreeOf(n, keySafe); text = d === null ? '' : String(d); }
+          else { const i = MAJOR_OFFSETS.indexOf(off); text = i < 0 ? '' : String(i + 1); }
+        }
         else if (labels === 'intervals') text = SHORT_INTERVALS[off];
         if (text) {
           const lab = doc.createElement('span');
