@@ -1,0 +1,886 @@
+{
+  "protocol": 1,
+  "id": "u04-harmonics-and-timbre",
+  "unit": "u04",
+  "title": "Harmonics & Timbre",
+  "objective": "Build sounds from sine waves and explain how harmonics, rolloff and wave shape change timbre while the pitch stays the same.",
+  "concepts": [
+    "harmonic",
+    "spectrum",
+    "rolloff",
+    "timbre",
+    "waveform",
+    "triangle-wave",
+    "square-wave",
+    "sawtooth-wave",
+    "noise"
+  ],
+  "prerequisites": [
+    "u01-sound-as-a-wave"
+  ],
+  "competence": "understand",
+  "setup": {
+    "selectTrack": "A",
+    "instrument": {
+      "track": "A",
+      "id": "lab",
+      "params": {
+        "wave": 0,
+        "follow": 0,
+        "freq": 220,
+        "amp": 0.5,
+        "phase": 0,
+        "harmonics": 1,
+        "rolloff": 1,
+        "cutoff": 20000,
+        "reso": 0,
+        "ftype": 0
+      }
+    },
+    "transport": "stopped"
+  },
+  "scope": [
+    "view.track",
+    "view.learn",
+    "view.map",
+    "view.sound",
+    "track.select",
+    "instrument.lab",
+    "widget.oscilloscope",
+    "widget.spectrum"
+  ],
+  "unlocks": [
+    "param.lab.wave",
+    "param.lab.harmonics",
+    "param.lab.rolloff",
+    "widget.spectrum"
+  ],
+  "steps": [
+    {
+      "id": "hear-sine",
+      "kind": "hear",
+      "title": "Hear one sine wave",
+      "body": "Listen to a plain **sine wave** at 220 Hz. It is the simplest sound there is: one smooth wave at one frequency.\nIn this lesson you will stack more sine waves on top of it and hear what changes.",
+      "widgets": [
+        {
+          "id": "scope",
+          "type": "oscilloscope",
+          "props": {
+            "mode": "computed",
+            "windowMs": 10,
+            "showPeriod": false
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz",
+            "amplitude": "track.A.param.amp",
+            "phaseRad": "track.A.param.phase",
+            "wave": "track.A.param.wave",
+            "harmonics": "track.A.param.harmonics",
+            "rolloff": "track.A.param.rolloff"
+          }
+        }
+      ],
+      "highlight": [
+        "widget:scope"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.wave",
+          "value": 0
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.freq",
+          "value": 220
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.harmonics",
+          "value": 1
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.rolloff",
+          "value": 1
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": true
+        }
+      ]
+    },
+    {
+      "id": "predict-stack",
+      "kind": "predict",
+      "title": "Predict: stack sine waves",
+      "body": "Next you will add quieter sine waves at 2×, 3×, 4× … the first frequency: 440 Hz, 660 Hz, 880 Hz and up. Make a guess first.",
+      "highlight": [
+        "widget:scope"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.harmonics",
+          "value": 1
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": true
+        }
+      ],
+      "quiz": {
+        "question": "When you add them, what happens to the pitch?",
+        "choices": [
+          "It jumps up to the highest sine wave",
+          "It stays at 220 Hz, but the sound changes character",
+          "You hear each sine wave as a separate tone"
+        ]
+      },
+      "check": {
+        "op": "quiz",
+        "result": "answered"
+      }
+    },
+    {
+      "id": "add-harmonics",
+      "kind": "modify",
+      "title": "Add sine waves",
+      "body": "Turn **K5 HARMONICS** up. Each notch adds one more sine wave at the next whole-number multiple of 220 Hz.\nWatch the shape of the wave change, and listen: does the pitch move?",
+      "introduces": [
+        "harmonic"
+      ],
+      "grant": [
+        "param.lab.harmonics"
+      ],
+      "highlight": [
+        "knob.5",
+        "param.lab.harmonics",
+        "widget:scope"
+      ],
+      "modifiers": [
+        {
+          "type": "knobAssign",
+          "knob": 5,
+          "target": "track.A.param.harmonics"
+        },
+        {
+          "type": "limit",
+          "target": "track.A.param.harmonics",
+          "min": 1,
+          "max": 16
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.harmonics",
+          "value": 1
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.rolloff",
+          "value": 1
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": true
+        }
+      ],
+      "check": {
+        "op": "changedBy",
+        "target": "track.A.param.harmonics",
+        "delta": 4
+      },
+      "hints": [
+        {
+          "afterS": 20,
+          "text": "K5 is the fifth knob from the left."
+        },
+        {
+          "afterS": 45,
+          "text": "Turn it further: past 5 sine waves."
+        }
+      ],
+      "reveal": "Each added sine wave is a **harmonic**: harmonic 1 is 220 Hz, harmonic 2 is 440 Hz, harmonic 3 is 660 Hz. The shape and the sound changed, but the pitch stayed at 220 Hz."
+    },
+    {
+      "id": "see-spectrum",
+      "kind": "observe",
+      "title": "See the harmonics",
+      "body": "The new graph is a **spectrum**. Each spike is one harmonic: left to right is frequency, up is strength.\nTurn **K5** and watch spikes appear and vanish. The **COMPUTED** tag means it is worked out from the knob settings, not measured from the audio.",
+      "introduces": [
+        "spectrum"
+      ],
+      "widgets": [
+        {
+          "id": "scope",
+          "type": "oscilloscope",
+          "props": {
+            "mode": "computed",
+            "windowMs": 10,
+            "showPeriod": false
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz",
+            "amplitude": "track.A.param.amp",
+            "phaseRad": "track.A.param.phase",
+            "wave": "track.A.param.wave",
+            "harmonics": "track.A.param.harmonics",
+            "rolloff": "track.A.param.rolloff"
+          }
+        },
+        {
+          "id": "spec",
+          "type": "spectrum",
+          "props": {
+            "mode": "computed",
+            "scale": "linear",
+            "maxHz": 4000
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz",
+            "amplitude": "track.A.param.amp",
+            "wave": "track.A.param.wave",
+            "harmonics": "track.A.param.harmonics",
+            "rolloff": "track.A.param.rolloff"
+          }
+        }
+      ],
+      "grant": [
+        "widget.spectrum"
+      ],
+      "highlight": [
+        "widget:spec",
+        "knob.5"
+      ],
+      "modifiers": [
+        {
+          "type": "knobAssign",
+          "knob": 5,
+          "target": "track.A.param.harmonics"
+        },
+        {
+          "type": "limit",
+          "target": "track.A.param.harmonics",
+          "min": 1,
+          "max": 16
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.harmonics",
+          "value": 4
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": true
+        }
+      ],
+      "check": {
+        "op": "changedBy",
+        "target": "track.A.param.harmonics",
+        "delta": 3
+      },
+      "hints": [
+        {
+          "afterS": 25,
+          "text": "Turn K5 a long way up or down and count the spikes."
+        }
+      ],
+      "reveal": "Any repeating wave can be built by adding sine waves like these. The spectrum shows the recipe; the scope shows the shape it makes."
+    },
+    {
+      "id": "predict-rolloff",
+      "kind": "predict",
+      "title": "Predict: rolloff",
+      "body": "**K6 ROLLOFF** sets how fast the higher harmonics get weaker. More **rolloff** means the high ones fade sooner. Guess before you turn it.",
+      "introduces": [
+        "rolloff"
+      ],
+      "highlight": [
+        "widget:spec"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.harmonics",
+          "value": 12
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.rolloff",
+          "value": 1
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": true
+        }
+      ],
+      "quiz": {
+        "question": "With more rolloff, how will the sound change?",
+        "choices": [
+          "Brighter and buzzier",
+          "Softer and more mellow",
+          "Higher in pitch"
+        ]
+      },
+      "check": {
+        "op": "quiz",
+        "result": "answered"
+      }
+    },
+    {
+      "id": "turn-rolloff",
+      "kind": "modify",
+      "title": "Turn the rolloff",
+      "body": "Turn **K6 ROLLOFF** up. Watch the high spikes shrink, and listen as the sound gets more mellow. The spikes stay in the same places.",
+      "grant": [
+        "param.lab.rolloff"
+      ],
+      "highlight": [
+        "knob.6",
+        "param.lab.rolloff",
+        "widget:spec"
+      ],
+      "modifiers": [
+        {
+          "type": "knobAssign",
+          "knob": 6,
+          "target": "track.A.param.rolloff"
+        },
+        {
+          "type": "limit",
+          "target": "track.A.param.rolloff",
+          "min": 0.5,
+          "max": 3
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.harmonics",
+          "value": 12
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.rolloff",
+          "value": 1
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": true
+        }
+      ],
+      "check": {
+        "op": "changedBy",
+        "target": "track.A.param.rolloff",
+        "delta": 1
+      },
+      "hints": [
+        {
+          "afterS": 20,
+          "text": "K6 is the sixth knob from the left."
+        },
+        {
+          "afterS": 45,
+          "text": "Turn it most of the way up."
+        }
+      ],
+      "introduces": [
+        "timbre"
+      ],
+      "reveal": "Weak high harmonics sound mellow; strong ones sound bright and buzzy. The pitch never moved. That character, separate from pitch and loudness, is the sound's **timbre**."
+    },
+    {
+      "id": "four-waves",
+      "kind": "observe",
+      "title": "Four classic waves",
+      "body": "Turn **K7 WAVE** to step through four shapes: sine, **triangle wave**, **square wave** and **sawtooth wave**.\nCompare each **waveform** on the scope with its spectrum. Stop on the sawtooth, the last one.",
+      "introduces": [
+        "waveform",
+        "triangle-wave",
+        "square-wave",
+        "sawtooth-wave"
+      ],
+      "grant": [
+        "param.lab.wave"
+      ],
+      "highlight": [
+        "knob.7",
+        "param.lab.wave",
+        "widget:spec"
+      ],
+      "modifiers": [
+        {
+          "type": "knobAssign",
+          "knob": 7,
+          "target": "track.A.param.wave"
+        },
+        {
+          "type": "limit",
+          "target": "track.A.param.wave",
+          "min": 0,
+          "max": 3
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.wave",
+          "value": 0
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.harmonics",
+          "value": 1
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.rolloff",
+          "value": 1
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": true
+        }
+      ],
+      "check": {
+        "op": "equals",
+        "target": "track.A.param.wave",
+        "value": 3
+      },
+      "hints": [
+        {
+          "afterS": 20,
+          "text": "K7 is the seventh knob from the left."
+        },
+        {
+          "afterS": 45,
+          "text": "Turn it all the way up to reach the sawtooth."
+        }
+      ],
+      "reveal": "Triangle and square waves have only odd harmonics (1, 3, 5 …); the sawtooth has every harmonic. Square and sawtooth harmonics weaken as 1/n, triangle ones much faster, as 1/n²."
+    },
+    {
+      "id": "check-waves",
+      "kind": "predict",
+      "title": "Check yourself",
+      "body": "This is the triangle wave again. Listen, then answer from what the spectrum showed.",
+      "highlight": [
+        "widget:spec"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.wave",
+          "value": 1
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": true
+        }
+      ],
+      "quiz": {
+        "question": "Triangle and square waves both have only odd harmonics. Why does the triangle sound more mellow?",
+        "choices": [
+          "Its high harmonics are much weaker",
+          "It has a lower frequency",
+          "It has fewer cycles in the window"
+        ],
+        "answer": 0,
+        "feedback": {
+          "correct": "Right: same odd harmonics, but the triangle's fade much faster, so its timbre is softer.",
+          "incorrect": "Not quite. Both are at 220 Hz. Compare the heights of the high spikes."
+        }
+      },
+      "check": {
+        "op": "quiz",
+        "result": "correct"
+      }
+    },
+    {
+      "id": "noise",
+      "kind": "observe",
+      "title": "Noise",
+      "body": "Now **noise**: a random signal that never repeats. It has no neat spikes to work out, so this spectrum is **MEASURED** from the real audio.\nThe energy is spread across many frequencies, and there is no clear pitch.",
+      "introduces": [
+        "noise"
+      ],
+      "widgets": [
+        {
+          "id": "scope",
+          "type": "oscilloscope",
+          "props": {
+            "mode": "measured",
+            "windowMs": 10,
+            "track": "A"
+          }
+        },
+        {
+          "id": "spec",
+          "type": "spectrum",
+          "props": {
+            "mode": "measured",
+            "scale": "linear",
+            "maxHz": 4000,
+            "track": "A"
+          }
+        }
+      ],
+      "highlight": [
+        "widget:spec"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.cutoff",
+          "value": 20000
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.reso",
+          "value": 0
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.ftype",
+          "value": 0
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.wave",
+          "value": 4
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": true
+        }
+      ]
+    },
+    {
+      "id": "tallest-spike",
+      "kind": "predict",
+      "title": "Tallest spike, same pitch?",
+      "body": "A square wave at 220 Hz again, but its lowest harmonic has been turned down. In this **MEASURED** spectrum the tallest spike is now at 660 Hz.\nListen closely before you answer.",
+      "widgets": [
+        {
+          "id": "scope",
+          "type": "oscilloscope",
+          "props": {
+            "mode": "measured",
+            "windowMs": 10,
+            "track": "A"
+          }
+        },
+        {
+          "id": "spec",
+          "type": "spectrum",
+          "props": {
+            "mode": "measured",
+            "scale": "linear",
+            "maxHz": 2000,
+            "track": "A"
+          }
+        }
+      ],
+      "highlight": [
+        "widget:spec"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.wave",
+          "value": 2
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.ftype",
+          "value": 1
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.cutoff",
+          "value": 660
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.reso",
+          "value": 6
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": true
+        }
+      ],
+      "quiz": {
+        "question": "Which pitch do you hear?",
+        "choices": [
+          "About 220 Hz, the same as before",
+          "About 660 Hz, the tallest spike"
+        ],
+        "answer": 0,
+        "feedback": {
+          "correct": "Right. The ear follows the 220 Hz spacing of the harmonics, so the pitch stays at 220 Hz. The tallest spike does not set the pitch.",
+          "incorrect": "Listen again: the pitch is still 220 Hz. The ear follows the spacing of the harmonics; the tallest spike does not set the pitch."
+        }
+      },
+      "check": {
+        "op": "quiz",
+        "result": "answered"
+      }
+    },
+    {
+      "id": "make-bright",
+      "kind": "apply",
+      "title": "Make it bright",
+      "body": "Back to the sine wave. Build the brightest sound you can: **K5 HARMONICS** to 12 or more, and **K6 ROLLOFF** down to 0.7 or less. Hold it there for a second.",
+      "widgets": [
+        {
+          "id": "scope",
+          "type": "oscilloscope",
+          "props": {
+            "mode": "computed",
+            "windowMs": 10,
+            "showPeriod": false
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz",
+            "amplitude": "track.A.param.amp",
+            "phaseRad": "track.A.param.phase",
+            "wave": "track.A.param.wave",
+            "harmonics": "track.A.param.harmonics",
+            "rolloff": "track.A.param.rolloff"
+          }
+        },
+        {
+          "id": "spec",
+          "type": "spectrum",
+          "props": {
+            "mode": "computed",
+            "scale": "linear",
+            "maxHz": 4000
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz",
+            "amplitude": "track.A.param.amp",
+            "wave": "track.A.param.wave",
+            "harmonics": "track.A.param.harmonics",
+            "rolloff": "track.A.param.rolloff"
+          }
+        }
+      ],
+      "highlight": [
+        "knob.5",
+        "knob.6",
+        "widget:spec"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.cutoff",
+          "value": 20000
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.reso",
+          "value": 0
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.ftype",
+          "value": 0
+        },
+        {
+          "type": "knobAssign",
+          "knob": 5,
+          "target": "track.A.param.harmonics"
+        },
+        {
+          "type": "limit",
+          "target": "track.A.param.harmonics",
+          "min": 1,
+          "max": 16
+        },
+        {
+          "type": "knobAssign",
+          "knob": 6,
+          "target": "track.A.param.rolloff"
+        },
+        {
+          "type": "limit",
+          "target": "track.A.param.rolloff",
+          "min": 0.5,
+          "max": 3
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.wave",
+          "value": 0
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.harmonics",
+          "value": 1
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.rolloff",
+          "value": 1.5
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": true
+        }
+      ],
+      "check": {
+        "op": "holdFor",
+        "s": 1,
+        "cond": {
+          "op": "all",
+          "conds": [
+            {
+              "op": "between",
+              "target": "track.A.param.harmonics",
+              "min": 12,
+              "max": 16
+            },
+            {
+              "op": "between",
+              "target": "track.A.param.rolloff",
+              "min": 0.5,
+              "max": 0.7
+            }
+          ]
+        }
+      },
+      "hints": [
+        {
+          "afterS": 30,
+          "text": "K5 nearly all the way up; K6 nearly all the way down."
+        }
+      ],
+      "reveal": "Many strong harmonics: a bright, buzzy timbre, still at a 220 Hz pitch."
+    },
+    {
+      "id": "play",
+      "kind": "play",
+      "title": "Free play",
+      "body": "**FOLLOW** is on: the sound follows the keys. Play notes on your MIDI keyboard, or Z, X, C, V on your computer.\nChange the shape with **K7 WAVE**; on the sine, shape it with **K5** and **K6**. Watch the spikes move with each note. Press **Next** when you are done.",
+      "widgets": [
+        {
+          "id": "scope",
+          "type": "oscilloscope",
+          "props": {
+            "mode": "computed",
+            "windowMs": 10,
+            "showPeriod": false
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz",
+            "amplitude": "track.A.param.amp",
+            "phaseRad": "track.A.param.phase",
+            "wave": "track.A.param.wave",
+            "harmonics": "track.A.param.harmonics",
+            "rolloff": "track.A.param.rolloff"
+          }
+        },
+        {
+          "id": "spec",
+          "type": "spectrum",
+          "props": {
+            "mode": "computed",
+            "scale": "linear",
+            "maxHz": 4000
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz",
+            "amplitude": "track.A.param.amp",
+            "wave": "track.A.param.wave",
+            "harmonics": "track.A.param.harmonics",
+            "rolloff": "track.A.param.rolloff"
+          }
+        }
+      ],
+      "highlight": [
+        "widget:spec",
+        "knob.7"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        },
+        {
+          "type": "knobAssign",
+          "knob": 5,
+          "target": "track.A.param.harmonics"
+        },
+        {
+          "type": "limit",
+          "target": "track.A.param.harmonics",
+          "min": 1,
+          "max": 16
+        },
+        {
+          "type": "knobAssign",
+          "knob": 6,
+          "target": "track.A.param.rolloff"
+        },
+        {
+          "type": "limit",
+          "target": "track.A.param.rolloff",
+          "min": 0.5,
+          "max": 3
+        },
+        {
+          "type": "knobAssign",
+          "knob": 7,
+          "target": "track.A.param.wave"
+        },
+        {
+          "type": "limit",
+          "target": "track.A.param.wave",
+          "min": 0,
+          "max": 3
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": false
+        }
+      ],
+      "check": {
+        "op": "noteOn",
+        "count": 1
+      },
+      "hints": [
+        {
+          "afterS": 20,
+          "text": "No keyboard connected? The Z, X, C, V keys on your computer play notes."
+        }
+      ],
+      "advance": "manual",
+      "timerS": 120
+    }
+  ],
+  "finish": {
+    "keep": [
+      "track.A.param.follow",
+      "track.A.param.wave",
+      "track.A.param.harmonics",
+      "track.A.param.rolloff"
+    ],
+    "set": [
+      {
+        "target": "track.A.param.follow",
+        "value": 1
+      }
+    ]
+  }
+}

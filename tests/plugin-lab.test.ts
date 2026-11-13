@@ -93,6 +93,24 @@ suite('lab plugin', () => {
     expect(peakOf(x.subarray(Math.round(SR * 0.6)))).toBeLessThan(1e-3);
   });
 
+  it('switching a sounding drone between a tone and noise switches the sound', async () => {
+    const base = { follow: 0, freq: 220, amp: 1, attack: 0.001, sustain: 1, release: 0.01 };
+    const toNoise = await render({ ...base, wave: 1 }, (inst) => {
+      inst.hold(true, 0);
+      inst.setParam('wave', 4, 0.2);
+    }, 0.6);
+    const from = Math.round(SR * 0.3), to = Math.round(SR * 0.6);
+    expect(amplitudeAt(toNoise, 220, 0, Math.round(SR * 0.2))).toBeGreaterThan(0.1);
+    expect(amplitudeAt(toNoise, 220, from, to)).toBeLessThan(0.02);
+    expect(peakOf(toNoise.subarray(from, to))).toBeGreaterThan(0.05);
+
+    const toTone = await render({ ...base, wave: 4 }, (inst) => {
+      inst.hold(true, 0);
+      inst.setParam('wave', 3, 0.2);
+    }, 0.6);
+    expect(amplitudeAt(toTone, 220, from, to)).toBeGreaterThan(0.1);
+  });
+
   it('release starts from the current level (no jump)', async () => {
     const x = await render({ wave: 0, follow: 0, freq: 200, attack: 0.5, sustain: 1, release: 0.2 }, (inst) => {
       inst.hold(true, 0);
