@@ -1,0 +1,110 @@
+/* Phosphor Terminal theme (spec §1). Tokens live on :root; components read them. */
+
+:root {
+  --bg: #020706;
+  --panel: #061010;
+  --chip: #0a1614;
+  --line: #123430;
+  --teal: #4fd1b9;
+  --teal2: #2a7d70;
+  --txt: #9fe8da;
+  --dim: #3f7f74;
+  --font-mono: "SF Mono", ui-monospace, Menlo, Consolas, "Liberation Mono", monospace;
+  --glow: 0 0 4px rgba(79, 209, 185, 0.55);
+  --glow-strong: 0 0 6px var(--teal), 0 0 14px var(--teal2);
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--txt);
+  font-family: var(--font-mono);
+}
+
+/* Glow on all text inside the phosphor surface. */
+.phosphor,
+.phosphor * {
+  text-shadow: var(--glow);
+}
+
+.phosphor {
+  position: relative;
+  background: var(--bg);
+  color: var(--txt);
+  font-family: var(--font-mono);
+  overflow: hidden;
+}
+
+/* Scanlines + vignette overlay. Apply `.scanlines` to any positioned container. */
+.scanlines::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+  background:
+    repeating-linear-gradient(rgba(0, 0, 0, 0) 0 2px, rgba(0, 0, 0, 0.32) 2px 3px),
+    radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.55) 100%);
+  animation: scanline-roll 8s linear infinite;
+}
+
+@keyframes scanline-roll {
+  from { background-position: 0 0, 0 0; }
+  to { background-position: 0 3px, 0 0; }
+}
+
+/* Slow brightness flicker for the glow. */
+.phosphor.glow-flicker {
+  animation: glow-flicker 5s steps(2, end) infinite;
+}
+
+@keyframes glow-flicker {
+  0%, 92%, 100% { opacity: 1; }
+  93% { opacity: 0.94; }
+  96% { opacity: 0.98; }
+}
+
+/* Outlined controls: thin phosphor outline, transparent fill. */
+.phosphor button,
+.phosphor input,
+.phosphor select,
+.phosphor .chip,
+.phosphor .panel {
+  background: transparent;
+  color: var(--txt);
+  border: 1px solid var(--teal2);
+  border-radius: 2px;
+  font-family: var(--font-mono);
+}
+
+.phosphor button:hover,
+.phosphor button:focus-visible {
+  border-color: var(--teal);
+  color: var(--teal);
+  outline: none;
+}
+
+.phosphor button[aria-pressed="true"],
+.phosphor .on {
+  background: var(--teal2);
+  color: var(--txt);
+}
+
+.phosphor .dim {
+  color: var(--dim);
+}
+
+/* Reduced motion: no glow flicker, frozen scanlines, no transitions. */
+@media (prefers-reduced-motion: reduce) {
+  .scanlines::after,
+  .phosphor.glow-flicker {
+    animation: none;
+  }
+
+  .phosphor *,
+  .phosphor *::before,
+  .phosphor *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
