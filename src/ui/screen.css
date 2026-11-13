@@ -15,8 +15,8 @@
 .screen .explore-all { padding: 2px 8px; cursor: pointer; }
 
 .screen .main { display: grid; grid-template-columns: 170px 1fr 240px; gap: 10px; flex: 1; min-height: 0; }
-.screen.no-lesson:not(.side-open) .main { grid-template-columns: 170px 1fr; }
-.screen.no-lesson:not(.side-open) .side { display: none; }
+.screen:not(.side-open) .main { grid-template-columns: 170px 1fr; }
+.screen:not(.side-open) .side, .screen .side[hidden] { display: none; }
 
 .screen .tracks { display: flex; flex-direction: column; gap: 3px; }
 .screen .trk { display: flex; align-items: center; gap: 6px; padding: 4px 6px; background: var(--panel); border: 1px solid transparent; border-radius: 2px; }
@@ -30,13 +30,34 @@
 .screen .mini i { height: 5px; background: var(--line); }
 .screen .mini i.on { background: var(--teal); }
 
-.screen .centre { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.screen .widget-host { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; }
-.screen .widget { background: var(--panel); border: 1px solid var(--line); padding: 8px; position: relative; min-height: 120px; }
+/* Centre: prompt + widgets, with the lesson card overlaid top-right in the same grid cell
+   (spec §3.3) so the centre grows to fit whichever is taller and nothing is clipped. */
+.screen .centre { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; align-content: start; gap: 8px; min-width: 0; position: relative; }
+.screen .start-prompt-slot { grid-column: 1; grid-row: 1; }
+.screen .widget-host { grid-column: 1; grid-row: 2; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; min-width: 0; }
+.screen .widget { background: var(--panel); border: 1px solid var(--line); padding: 8px; position: relative; min-height: 120px; min-width: 0; }
+.screen .widget canvas { display: block; width: 100%; min-width: 240px; min-height: 120px; }
 .screen .widget-error { color: var(--teal); padding: 8px; }
 .screen .start-prompt { border: 1px dashed var(--teal2); padding: 32px; text-align: center; color: var(--teal); letter-spacing: .1em; }
 
 .screen .side { display: flex; flex-direction: column; min-height: 0; }
+
+/* Lesson card over the centre widget area (spec §3.3). */
+.screen .lesson-card {
+  grid-column: 1; grid-row: 1 / span 2; justify-self: end; align-self: start; z-index: 5;
+  width: min(420px, 100%); max-width: 420px; box-sizing: border-box; max-height: 70vh;
+  background: rgba(6, 16, 16, .92); border: 1px solid var(--teal2); box-shadow: var(--glow-strong);
+  padding: 12px 14px;
+}
+.screen .lesson-card .ls-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.screen .lesson-card .ls-t { font-size: 15px; }
+.screen .lesson-card .ls-b { font-size: 14px; line-height: 1.5; }
+.screen .lesson-card .ls-collapse { padding: 0 8px; cursor: pointer; line-height: 1.4; }
+.screen .lesson-card.collapsed { width: auto; max-width: 420px; padding: 0; overflow: visible; }
+.screen .ls-pill { display: flex; align-items: center; gap: 10px; padding: 5px 12px; cursor: pointer; border-radius: 999px; background: transparent; border: none; max-width: 420px; }
+.screen .ls-pill-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: uppercase; letter-spacing: .04em; }
+.screen .ls-pill-n { color: var(--dim); }
+.screen .lesson-card.collapsed { border-radius: 999px; }
 .screen .lesson { background: var(--panel); border: 1px solid var(--line); padding: 10px; display: flex; flex-direction: column; gap: 6px; overflow: auto; }
 .screen .lesson[hidden] { display: none; }
 .screen .ls-k { font-size: 9px; letter-spacing: .12em; color: var(--dim); text-transform: uppercase; }

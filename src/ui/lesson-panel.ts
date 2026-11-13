@@ -1,5 +1,6 @@
-// Right lesson panel: title, body, quiz, hints, reveal, back/next, progress dots.
-// Always clickable regardless of input source.
+// Lesson card (spec §3.3): title, body, quiz, hints, reveal, back/next, progress dots, shown
+// over the centre widget area. Collapses to a pill (step title + n/m). Always clickable
+// regardless of input source.
 import { button, el } from './dom';
 import type { ScreenHandlers, LessonView } from './screen-types';
 import { richText } from './rich-text';
@@ -10,17 +11,42 @@ function rich(cls: string, text: string): HTMLElement {
   return d;
 }
 
-export function renderLessonPanel(panel: HTMLElement, v: LessonView | null | undefined, h: ScreenHandlers): void {
+export type LessonCardOptions = {
+  collapsed?: boolean;
+  /** Collapse / expand the card for the current step. */
+  onToggle?: () => void;
+};
+
+export function renderLessonPanel(
+  panel: HTMLElement,
+  v: LessonView | null | undefined,
+  h: ScreenHandlers,
+  opts: LessonCardOptions = {},
+): void {
   const step = v?.lesson.steps[v.state.stepIndex];
   if (!v || !step) {
     panel.hidden = true;
+    panel.classList.remove('collapsed');
     panel.replaceChildren();
     return;
   }
   panel.hidden = false;
   const { lesson, state } = v;
+  const nm = `${state.stepIndex + 1}/${lesson.steps.length}`;
+  panel.classList.toggle('collapsed', !!opts.collapsed);
+  if (opts.collapsed) {
+    const pill = button('ls-pill', '', () => opts.onToggle?.(), { 'aria-expanded': 'false', title: 'Show lesson (Shift+H)' });
+    pill.append(el('span', 'ls-pill-t', step.title), el('span', 'ls-pill-n', nm));
+    panel.replaceChildren(pill);
+    return;
+  }
+  const head = el('div', 'ls-head');
+  head.append(
+    el('div', 'ls-k', `${lesson.title} ·${nm}`),
+    button('ls-collapse', '–', () => opts.onToggle?.(), { 'aria-expanded': 'true', 'aria-label': 'Hide lesson (Shift+H)', title: 'Hide lesson (Shift+H)' }),
+  );
   const kids: HTMLElement[] = [
-    el('div', 'ls-k', `${lesson.title} ·${state.stepIndex + 1}/${lesson.steps.length}`),
+    head,
     el('div', 'ls-t', step.title),
     rich('ls-b', step.body),
   ];

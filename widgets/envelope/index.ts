@@ -1,5 +1,6 @@
 // Envelope widget (spec §6, contract B): ADSR over time from bound params, note-on/off regions, live marker.
 import type { WidgetModule, WidgetContext, WidgetInstance } from '../../src/widgets/registry';
+import { fitCanvas } from '../../src/ui/fit-canvas';
 import { drawTrace, type ThemeTokens } from '../../src/ui/theme';
 
 export type EnvPoint = { t: number; v: number }; // t in seconds, v in 0..1
@@ -49,9 +50,6 @@ function paramsOf(props: Record<string, unknown>): EnvParams {
   };
 }
 
-const WIDTH = 480;
-const HEIGHT = 200;
-
 function mount(el: HTMLElement, ctx: WidgetContext): WidgetInstance {
   let props = { ...ctx.props };
   const theme: ThemeTokens = ctx.theme;
@@ -61,12 +59,11 @@ function mount(el: HTMLElement, ctx: WidgetContext): WidgetInstance {
   tag.className = 'env-tag';
   tag.textContent = 'COMPUTED';
   const canvas = document.createElement('canvas');
-  canvas.width = WIDTH;
-  canvas.height = HEIGHT;
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', 'ADSR envelope plot');
   root.append(tag, canvas);
   el.appendChild(root);
+  const fit = fitCanvas(canvas, root, { onResize: () => draw(lastNow) });
 
   let noteOnAt: number | null = null; // ms timestamp from frame()
   let lastNow = 0;
@@ -77,8 +74,9 @@ function mount(el: HTMLElement, ctx: WidgetContext): WidgetInstance {
   };
 
   function draw(now?: number): void {
-    const g = canvas.getContext('2d') as CanvasRenderingContext2D | null;
+    const g = fit.context();
     if (!g) return;
+    const { w: WIDTH, h: HEIGHT } = fit.size();
     const p = paramsOf(props);
     const off = noteOffTime(p);
     const end = Math.max(off + Math.max(p.release, 0), 0.001);
@@ -128,7 +126,7 @@ function mount(el: HTMLElement, ctx: WidgetContext): WidgetInstance {
       }
       draw(now);
     },
-    destroy() { root.remove(); },
+    destroy() { fit.disconnect(); root.remove(); },
   };
 }
 

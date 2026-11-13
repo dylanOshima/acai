@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import env, { envelopePoints, levelAt } from '../widgets/envelope';
 import { DEFAULT_TOKENS } from '../src/ui/theme';
+import { installResizeObserver, expectCanvasFollowsResize } from './helpers/resize-observer';
 import type { LabApi } from '../src/widgets/registry';
 
 const lab: LabApi = {
@@ -44,5 +45,23 @@ describe('envelope widget', () => {
     inst.update({ attack: 0.2 });
     expect(el.querySelector('canvas')).toBeTruthy();
     inst.destroy();
+  });
+  describe('canvas sizing', () => {
+    let restore: () => void = () => {};
+    afterEach(() => restore());
+    it('sizes the canvas to the container on a ResizeObserver callback (DPR aware, min 240x120)', () => {
+      restore = installResizeObserver(2);
+      const el = document.createElement('div');
+      const inst = env.mount(el, { props: { ...p }, lab, dispatch: () => {}, theme: DEFAULT_TOKENS });
+      expectCanvasFollowsResize(el, inst, 2);
+    });
+    it('still mounts without ResizeObserver', () => {
+      restore = installResizeObserver(1);
+      (globalThis as { ResizeObserver?: unknown }).ResizeObserver = undefined;
+      const el = document.createElement('div');
+      const inst = env.mount(el, { props: { ...p }, lab, dispatch: () => {}, theme: DEFAULT_TOKENS });
+      expect(el.querySelector('canvas')!.width).toBeGreaterThanOrEqual(240);
+      inst.destroy();
+    });
   });
 });

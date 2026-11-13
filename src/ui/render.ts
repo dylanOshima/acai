@@ -64,11 +64,13 @@ export function createScreen(
   const centre = el('div', 'centre');
   const prompt = el('div', 'start-prompt-slot');
   const widgetHost = el('div', 'widget-host');
-  centre.append(prompt, widgetHost);
+  // In a lesson the panel is a card over the centre widget area (spec §3.3); the side
+  // column only holds the LEARN list.
+  const lessonPanel = el('div', 'lesson lesson-panel lesson-card');
+  centre.append(prompt, widgetHost, lessonPanel);
   const side = el('div', 'side');
-  const lessonPanel = el('div', 'lesson lesson-panel');
   const learnPanel = el('div', 'lesson learn-panel');
-  side.append(lessonPanel, learnPanel);
+  side.append(learnPanel);
   main.append(tracks, centre, side);
   const strips = createStrips(handlers);
   const mpkMap = createMpkMap(handlers);
@@ -78,6 +80,34 @@ export function createScreen(
 
   let layout: MountedLayout | null = null;
   let layoutKey = '';
+  let lastModel: ScreenModel | null = null;
+  // Collapsed lesson card, per lesson step ("<lessonId>#<stepIndex>").
+  const collapsed = new Set<string>();
+  const stepKey = (m: ScreenModel | null) => (m?.lesson ? `${m.lesson.lesson.id}#${m.lesson.state.stepIndex}` : null);
+  const renderLesson = (m: ScreenModel) => {
+    const k = stepKey(m);
+    renderLessonPanel(lessonPanel, m.lesson, handlers, {
+      collapsed: k !== null && collapsed.has(k),
+      onToggle: toggleCollapsed,
+    });
+  };
+  function toggleCollapsed(): void {
+    const k = stepKey(lastModel);
+    if (k === null || !lastModel) return;
+    if (collapsed.has(k)) collapsed.delete(k);
+    else collapsed.add(k);
+    renderLesson(lastModel);
+  }
+  const win = root.ownerDocument.defaultView;
+  // Shift+H toggles the card (plain h is a note key in screen-input).
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== 'H' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    const t = e.target as { tagName?: string; isContentEditable?: boolean } | null;
+    const tag = t?.tagName?.toUpperCase();
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || t?.isContentEditable) return;
+    toggleCollapsed();
+  };
+  win?.addEventListener('keydown', onKey);
 
   const mountWidgets = (specs: WidgetSpec[]) => {
     const key = JSON.stringify(specs);
@@ -91,6 +121,7 @@ export function createScreen(
   return {
     widgetHost,
     update(m) {
+      lastModel = m;
       const hl = new Set(m.highlight ?? []);
       const bar = shownBar(m);
       const hasLesson = !!m.lesson;
@@ -107,12 +138,14 @@ export function createScreen(
         w.classList.toggle('hl', hl.has(`widget:${w.dataset.widget}`));
       }
 
-      renderLessonPanel(lessonPanel, m.lesson, handlers);
+      renderLesson(m);
       const showLearn = !hasLesson && m.session.view === 'learn' && !!m.learn;
       learnPanel.hidden = !showLearn;
       if (showLearn) renderLearnList(learnPanel, m.learn!, m.learnSelection ?? null, handlers);
       else learnPanel.replaceChildren();
-      frame.classList.toggle('side-open', hasLesson || showLearn);
+      side.hidden = !showLearn;
+      frame.classList.toggle('side-open', showLearn);
+      frame.classList.toggle('in-lesson', hasLesson);
 
       strips.update(m, bar, hl);
       mpkMap.update(m, hl);
@@ -120,6 +153,7 @@ export function createScreen(
     },
     frame(now) { layout?.frame(now); },
     destroy() {
+      win?.removeEventListener('keydown', onKey);
       layout?.destroy();
       layout = null;
       layoutKey = '';

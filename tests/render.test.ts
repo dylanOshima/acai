@@ -232,6 +232,69 @@ describe('lesson panel', () => {
   });
 });
 
+describe('lesson card (spec §3.3)', () => {
+  const state0: LessonState = { ...initialLessonState(), lessonId: lesson.id, stepIndex: 0 };
+  const key = (k: string, shiftKey = k !== k.toLowerCase()) =>
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: k, shiftKey, bubbles: true }));
+
+  it('renders the card inside the centre and hides the side column in a lesson', () => {
+    screen = make();
+    screen.update(model({ lesson: { lesson, state: state0, canAdvance: false } }));
+    const card = q('.lesson-card');
+    expect(card).toBeTruthy();
+    expect(card.hidden).toBe(false);
+    expect(q('.centre').contains(card)).toBe(true);
+    expect(q('.side').hidden).toBe(true);
+    expect(root.querySelector('.screen')!.classList.contains('side-open')).toBe(false);
+  });
+
+  it('keeps the side column for the LEARN list', () => {
+    session.view = 'learn';
+    screen = make();
+    screen.update(model({ lesson: null, learn: learnList(course, { 'u01-sound-as-a-wave': lesson }, []) }));
+    expect(q('.side').hidden).toBe(false);
+    expect(q('.side').contains(q('.learn-panel'))).toBe(true);
+    expect(q('.lesson-card').hidden).toBe(true);
+  });
+
+  it('collapse button shrinks the card to a pill with the step title and n/m; the pill expands it', () => {
+    screen = make();
+    screen.update(model({ lesson: { lesson, state: state0, canAdvance: false } }));
+    q('.ls-collapse').click();
+    const card = q('.lesson-card');
+    expect(card.classList.contains('collapsed')).toBe(true);
+    const pill = q('.ls-pill');
+    expect(pill.textContent).toContain(lesson.steps[0].title);
+    expect(pill.textContent).toContain(`1/${lesson.steps.length}`);
+    expect(q('.ls-b')).toBeNull();
+    pill.click();
+    expect(card.classList.contains('collapsed')).toBe(false);
+    expect(q('.ls-b')).toBeTruthy();
+  });
+
+  it("key 'H' toggles the card, and the collapsed state is per step", () => {
+    screen = make();
+    screen.update(model({ lesson: { lesson, state: state0, canAdvance: false } }));
+    key('H');
+    expect(q('.lesson-card').classList.contains('collapsed')).toBe(true);
+    screen.update(model({ lesson: { lesson, state: { ...state0, stepIndex: 1 }, canAdvance: false } }));
+    expect(q('.lesson-card').classList.contains('collapsed')).toBe(false);
+    screen.update(model({ lesson: { lesson, state: state0, canAdvance: false } }));
+    expect(q('.lesson-card').classList.contains('collapsed')).toBe(true);
+    key('H');
+    expect(q('.lesson-card').classList.contains('collapsed')).toBe(false);
+    key('h'); // plain h is a note key, not the toggle
+    expect(q('.lesson-card').classList.contains('collapsed')).toBe(false);
+  });
+
+  it("ignores 'H' without a lesson", () => {
+    screen = make();
+    screen.update(model({ lesson: null }));
+    key('H');
+    expect(q('.lesson-card').hidden).toBe(true);
+  });
+});
+
 describe('LEARN list', () => {
   const lessons = { 'u01-sound-as-a-wave': lesson, 'u01-b': { error: 'bad json' } };
 
