@@ -452,3 +452,16 @@ describe('app wiring (v2)', () => {
   });
 });
 
+describe('view tabs with MPK as the source', () => {
+  it('clicking LEARN switches view; a locked tab stays put', async () => {
+    const r = await rig();
+    expect(r.root.querySelector('.tb-source')?.textContent).toBe('MPK');
+    expect(r.app.getState().view).toBe('track');
+    (r.root.querySelector('.view-tab[data-view="learn"]') as HTMLButtonElement).click();
+    expect(r.app.getState().view).toBe('learn');
+    expect(r.root.querySelector('.view-tab.active')?.getAttribute('data-view')).toBe('learn');
+    (r.root.querySelector('.view-tab[data-view="step"]') as HTMLButtonElement).click();
+    expect(r.app.getState().view).toBe('learn');
+  });
+});
+

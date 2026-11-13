@@ -307,6 +307,20 @@ describe('step row', () => {
     qa('.steps .st')[6].click();
     expect(step).toHaveBeenCalledTimes(1);
   });
+
+  it('view tabs stay clickable with MPK as the source; locked tabs stay disabled', () => {
+    const view = vi.fn();
+    screen = make({ view });
+    screen.update(model({ source: 'mpk', caps: { has: (c: string) => c !== 'view.step' } }));
+    const learn = q('.view-tab[data-view="learn"]') as HTMLButtonElement;
+    expect(learn.disabled).toBe(false);
+    learn.click();
+    expect(view).toHaveBeenCalledWith('learn');
+    const step = q('.view-tab[data-view="step"]') as HTMLButtonElement;
+    expect(step.disabled).toBe(true);
+    step.click();
+    expect(view).not.toHaveBeenCalledWith('step');
+  });
 });
 
 describe('knob strip', () => {
