@@ -12,7 +12,7 @@
     "key-signature"
   ],
   "prerequisites": [
-    "u08-intervals"
+    "u11-major-minor-modes"
   ],
   "competence": "apply",
   "setup": {
