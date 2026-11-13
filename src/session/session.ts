@@ -265,7 +265,7 @@ export function reduce(state: SessionState, action: Action, catalog: Catalog = n
       };
     }
     case 'loadProject':
-      return createSession(action.project);
+      return action.project ? createSession(action.project) : state;
     default:
       return state;
   }

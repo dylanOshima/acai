@@ -14,6 +14,8 @@ export type FileActionsOptions = {
   download: DownloadSink;
   registry: PluginRegistry;
   OfflineAudioContext?: OfflineCtor;
+  /** Opens a file picker and resolves with the file text, or null if cancelled. Used by a `loadProject` action that carries no project. */
+  pickFile?: () => Promise<string | null>;
   /** Called whenever the status changes, so the UI can redraw its banner. */
   onStatus?: (s: FileStatus) => void;
 };
@@ -42,6 +44,17 @@ export function createFileActions(opts: FileActionsOptions): FileActions {
           opts.download('project.acai.json', enc.encode(serializeProject(app.getState().project)), 'application/json');
           set('ok', 'Project saved');
           break;
+        case 'loadProject':
+          // A project-carrying action is the result of a load (see loadText); only a bare one asks for a file.
+          if (!action.project && opts.pickFile) {
+            void opts.pickFile().then(
+              (text) => {
+                if (text !== null) files.loadText(app, text);
+              },
+              (e) => fail('Load', e),
+            );
+          }
+          break;
         case 'exportMidi': {
           const s = app.getState();
           opts.download('scene.mid', exportMidi(s.project, s.currentScene), 'audio/midi');
@@ -68,7 +81,7 @@ export function createFileActions(opts: FileActionsOptions): FileActions {
     }
   };
 
-  return {
+  const files: FileActions = {
     sink,
     status: () => current,
     loadText(app, text) {
@@ -80,4 +93,5 @@ export function createFileActions(opts: FileActionsOptions): FileActions {
       }
     },
   };
+  return files;
 }

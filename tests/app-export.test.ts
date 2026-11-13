@@ -17,13 +17,14 @@ const clip: Clip = {
 };
 const ascii = (b: Uint8Array, o: number, n: number) => String.fromCharCode(...b.slice(o, o + n));
 
-async function rig() {
+async function rig(pickFile?: () => Promise<string | null>) {
   const registry = createPluginRegistry([fm4]);
   const downloads: { name: string; bytes: Uint8Array; mime: string }[] = [];
   const files = createFileActions({
     download: (name, bytes, mime) => downloads.push({ name, bytes, mime }),
     registry,
     OfflineAudioContext: OfflineAudioContext as unknown as OfflineCtor,
+    ...(pickFile ? { pickFile } : {}),
   });
   const root = document.createElement('div');
   const app = createApp({
@@ -94,5 +95,39 @@ describe('app export and files', () => {
     host.querySelectorAll('button')[2]!.click();
     expect(downloads[0]!.name).toMatch(/\.acai\.json$/);
     app.dispose();
+  });
+
+  it('a bare loadProject action opens the picker and replaces the project', async () => {
+    const { app, files } = await rig();
+    const other = { ...app.getState().project, tempo: 77 };
+    const r = await rig(async () => serializeProject(other));
+    r.app.dispatch({ type: 'loadProject' });
+    await new Promise((res) => setTimeout(res, 0));
+    expect(r.app.getState().project.tempo).toBe(77);
+    expect(r.files.status().kind).toBe('ok');
+    app.dispose();
+    r.app.dispose();
+    expect(files.status().kind).toBe('idle');
+  });
+
+  it('a bare loadProject action with corrupt bytes keeps state and sets an error', async () => {
+    const r = await rig(async () => '{not json');
+    const before = r.app.getState();
+    r.app.dispatch({ type: 'loadProject' });
+    await new Promise((res) => setTimeout(res, 0));
+    expect(r.app.getState().project).toBe(before.project);
+    expect(r.files.status().kind).toBe('error');
+    expect(r.files.status().message).toMatch(/Load failed/);
+    r.app.dispose();
+  });
+
+  it('a cancelled picker changes nothing', async () => {
+    const r = await rig(async () => null);
+    const before = r.app.getState();
+    r.app.dispatch({ type: 'loadProject' });
+    await new Promise((res) => setTimeout(res, 0));
+    expect(r.app.getState().project).toBe(before.project);
+    expect(r.files.status().kind).toBe('idle');
+    r.app.dispose();
   });
 });

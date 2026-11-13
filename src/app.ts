@@ -260,6 +260,7 @@ export function createApp(options: AppOptions): App {
         stopAllPending = true;
         break;
       case 'loadProject': {
+        if (!action.project) break; // picker request, handled by the file sink
         recording = null;
         pass = null;
         pressStarted = null;
