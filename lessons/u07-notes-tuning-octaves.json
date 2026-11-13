@@ -1,0 +1,793 @@
+{
+  "protocol": 1,
+  "id": "u07-notes-tuning-octaves",
+  "unit": "u07",
+  "title": "Notes, Tuning & Octaves",
+  "objective": "Name keys by letter and octave, group them into pitch classes, read MIDI numbers, see 12-TET as a choice of equal 2^(1/12) steps, and tell cents (a measurement) from pitch bend (a smooth move).",
+  "concepts": [
+    "note-name",
+    "pitch-class",
+    "midi-number",
+    "equal-temperament",
+    "pitch-bend",
+    "cent"
+  ],
+  "prerequisites": [
+    "u02-frequency-and-pitch"
+  ],
+  "competence": "understand",
+  "setup": {
+    "selectTrack": "A",
+    "instrument": {
+      "track": "A",
+      "id": "lab",
+      "params": {
+        "wave": 0,
+        "follow": 1,
+        "freq": 440,
+        "amp": 0.5,
+        "phase": 0
+      }
+    },
+    "transport": "stopped"
+  },
+  "scope": [
+    "view.track",
+    "view.learn",
+    "view.map",
+    "view.sound",
+    "track.select",
+    "instrument.lab",
+    "param.lab.freq",
+    "param.lab.follow",
+    "widget.readout",
+    "widget.keyboard"
+  ],
+  "unlocks": [
+    "widget.keyboard",
+    "widget.readout"
+  ],
+  "steps": [
+    {
+      "id": "hear-keys",
+      "kind": "hear",
+      "title": "Many keys, many numbers",
+      "body": "Play a few keys, one at a time, and watch the readout. Each key has its own fixed frequency.\nReading numbers is slow, though. How could musicians tell the keys apart quickly?",
+      "widgets": [
+        {
+          "id": "numbers",
+          "type": "readout",
+          "props": {
+            "fields": [
+              "hz"
+            ]
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz"
+          }
+        },
+        {
+          "id": "keys",
+          "type": "keyboard",
+          "props": {
+            "startNote": 48,
+            "octaves": 2,
+            "labels": "none"
+          }
+        }
+      ],
+      "grant": [
+        "widget.keyboard"
+      ],
+      "highlight": [
+        "keys",
+        "widget:keys",
+        "widget:numbers"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": false
+        }
+      ],
+      "check": {
+        "op": "notesPlayed",
+        "count": 3
+      },
+      "hints": [
+        {
+          "afterS": 20,
+          "text": "No keyboard connected? The Z, X, C, V keys on your computer play notes."
+        }
+      ],
+      "reveal": "They give every key a short name. You will learn those names next."
+    },
+    {
+      "id": "names",
+      "kind": "observe",
+      "title": "Letters on the keys",
+      "body": "The white keys use the letters **A B C D E F G**, then the letters start again. A black key borrows a neighbour's letter with a ♯ sign (shown as #), such as C♯.\nThis is the **note name**. Find a key named **A** and play it.",
+      "introduces": [
+        "note-name"
+      ],
+      "widgets": [
+        {
+          "id": "numbers",
+          "type": "readout",
+          "props": {
+            "fields": [
+              "note",
+              "hz"
+            ]
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz"
+          }
+        },
+        {
+          "id": "keys",
+          "type": "keyboard",
+          "props": {
+            "startNote": 48,
+            "octaves": 2,
+            "labels": "names"
+          }
+        }
+      ],
+      "highlight": [
+        "keys",
+        "widget:keys",
+        "widget:numbers"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": false
+        }
+      ],
+      "check": {
+        "op": "pitchClasses",
+        "set": [
+          9
+        ]
+      },
+      "hints": [
+        {
+          "afterS": 20,
+          "text": "A is the white key between G and B."
+        },
+        {
+          "afterS": 40,
+          "text": "On a computer keyboard, press N."
+        }
+      ],
+      "reveal": "The readout adds a number after the letter, such as **A4**. That number says which octave the key is in."
+    },
+    {
+      "id": "predict-two-as",
+      "kind": "predict",
+      "title": "Predict: two A keys",
+      "body": "There is more than one key named A. Next you will play **A3** and **A4**. Guess first: how will they sound side by side?",
+      "highlight": [
+        "widget:keys"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": false
+        }
+      ],
+      "quiz": {
+        "question": "How will A3 sound next to A4?",
+        "choices": [
+          "Like the same note, only lower",
+          "Like a completely different note",
+          "Exactly the same"
+        ]
+      }
+    },
+    {
+      "id": "two-as",
+      "kind": "modify",
+      "title": "Play A3 and A4",
+      "body": "Play **A3**, the left A in the picture, then **A4**, the right A. Read the frequency each time and listen to how alike they sound.",
+      "highlight": [
+        "keys",
+        "key.57",
+        "key.69",
+        "widget:numbers"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": false
+        }
+      ],
+      "check": {
+        "op": "notesPlayed",
+        "notes": [
+          57,
+          69
+        ]
+      },
+      "hints": [
+        {
+          "afterS": 20,
+          "text": "A3 is the left A on the picture, A4 the right one."
+        },
+        {
+          "afterS": 40,
+          "text": "On a computer keyboard, press , (comma) then N for A3, and . (period) then N for A4."
+        }
+      ],
+      "reveal": "220 Hz and 440 Hz: a 2:1 ratio, one octave apart. Same letter, same character; the number counts octaves."
+    },
+    {
+      "id": "pitch-class",
+      "kind": "observe",
+      "title": "Every C key",
+      "body": "Every key with a teal outline is a **C**. Together, all the Cs in every octave make one **pitch class**: same letter, any height.\nPlay two different outlined keys.",
+      "introduces": [
+        "pitch-class"
+      ],
+      "widgets": [
+        {
+          "id": "numbers",
+          "type": "readout",
+          "props": {
+            "fields": [
+              "note",
+              "hz"
+            ]
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz"
+          }
+        },
+        {
+          "id": "keys",
+          "type": "keyboard",
+          "props": {
+            "startNote": 48,
+            "octaves": 2,
+            "labels": "names",
+            "root": 0
+          }
+        }
+      ],
+      "highlight": [
+        "keys",
+        "widget:keys"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": false
+        }
+      ],
+      "check": {
+        "op": "any",
+        "conds": [
+          {
+            "op": "notesPlayed",
+            "notes": [
+              48,
+              60
+            ]
+          },
+          {
+            "op": "notesPlayed",
+            "notes": [
+              60,
+              72
+            ]
+          },
+          {
+            "op": "notesPlayed",
+            "notes": [
+              48,
+              72
+            ]
+          }
+        ]
+      },
+      "hints": [
+        {
+          "afterS": 20,
+          "text": "C is the white key just left of the two black keys."
+        },
+        {
+          "afterS": 40,
+          "text": "On a computer keyboard, press Z, then , (comma) and Z again."
+        }
+      ],
+      "reveal": "C3, C4 and C5 differ in height, but all belong to the pitch class C."
+    },
+    {
+      "id": "midi-number",
+      "kind": "observe",
+      "title": "Keys as numbers",
+      "body": "Inside the app, each key is also a whole number: its **MIDI number**. C4 is 60 and A4 is 69.\nPlay three keys next to each other, black or white, from left to right. Watch the number.",
+      "introduces": [
+        "midi-number"
+      ],
+      "widgets": [
+        {
+          "id": "numbers",
+          "type": "readout",
+          "props": {
+            "fields": [
+              "note",
+              "midi"
+            ]
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz"
+          }
+        },
+        {
+          "id": "keys",
+          "type": "keyboard",
+          "props": {
+            "startNote": 48,
+            "octaves": 2,
+            "labels": "names"
+          }
+        }
+      ],
+      "highlight": [
+        "keys",
+        "widget:numbers"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": false
+        }
+      ],
+      "check": {
+        "op": "notesPlayed",
+        "count": 3
+      },
+      "hints": [
+        {
+          "afterS": 20,
+          "text": "Try Z, S, X on a computer keyboard: C4, C♯4, D4."
+        }
+      ],
+      "reveal": "Each next key adds 1. Twelve keys up, one octave, adds 12: A3 is 57, A4 is 69."
+    },
+    {
+      "id": "predict-step",
+      "kind": "predict",
+      "title": "Twelve equal steps",
+      "body": "One octave holds 12 key steps, and it doubles the frequency. Most keyboards make all 12 steps the same size to your ear. Think back to octaves: musical distance follows ratios.",
+      "highlight": [
+        "widget:keys"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": false
+        }
+      ],
+      "quiz": {
+        "question": "What does one key step up do to the frequency?",
+        "choices": [
+          "Adds the same number of Hz every time",
+          "Multiplies it by the same amount every time"
+        ],
+        "answer": 1,
+        "feedback": {
+          "correct": "Right. Equal-sounding steps are equal ratios, just like octaves.",
+          "incorrect": "Not quite. An octave doubles, whatever note you start on. Equal-sounding steps are equal ratios, not equal Hz."
+        }
+      },
+      "check": {
+        "op": "quiz",
+        "result": "correct"
+      }
+    },
+    {
+      "id": "equal-steps",
+      "kind": "apply",
+      "title": "Measure one step",
+      "body": "Play **A4**, then the black key just to its right, **A♯4**. Read both frequencies.",
+      "widgets": [
+        {
+          "id": "numbers",
+          "type": "readout",
+          "props": {
+            "fields": [
+              "note",
+              "hz"
+            ]
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz"
+          }
+        },
+        {
+          "id": "keys",
+          "type": "keyboard",
+          "props": {
+            "startNote": 48,
+            "octaves": 2,
+            "labels": "names"
+          }
+        }
+      ],
+      "highlight": [
+        "keys",
+        "key.69",
+        "key.70",
+        "widget:numbers"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": false
+        }
+      ],
+      "check": {
+        "op": "notesPlayed",
+        "notes": [
+          69,
+          70
+        ],
+        "ordered": true
+      },
+      "hints": [
+        {
+          "afterS": 20,
+          "text": "On a computer keyboard, press N, then J."
+        }
+      ],
+      "introduces": [
+        "equal-temperament"
+      ],
+      "reveal": "440 → 466.16 Hz is × 1.0595, which is 2^(1/12). Twelve of those make exactly × 2. This tuning is **equal temperament** (12-TET). It is a choice, not a law of nature: other tunings use slightly different ratios."
+    },
+    {
+      "id": "slide",
+      "kind": "modify",
+      "title": "Slide between keys",
+      "body": "The keys are off now, and a tone holds at **A4**. Turn **K2 FREQ** slowly. Listen: the tone glides smoothly instead of jumping from key to key.",
+      "widgets": [
+        {
+          "id": "numbers",
+          "type": "readout",
+          "props": {
+            "fields": [
+              "note",
+              "hz"
+            ]
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz"
+          }
+        },
+        {
+          "id": "keys",
+          "type": "keyboard",
+          "props": {
+            "startNote": 48,
+            "octaves": 2,
+            "labels": "names",
+            "interactive": false
+          }
+        }
+      ],
+      "grant": [
+        "param.lab.freq"
+      ],
+      "highlight": [
+        "knob.2",
+        "param.lab.freq",
+        "widget:numbers"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 0
+        },
+        {
+          "type": "knobAssign",
+          "knob": 2,
+          "target": "track.A.param.freq"
+        },
+        {
+          "type": "limit",
+          "target": "track.A.param.freq",
+          "min": 415,
+          "max": 466
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.freq",
+          "value": 440
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": true
+        }
+      ],
+      "check": {
+        "op": "changedBy",
+        "target": "track.A.param.freq",
+        "ratio": 1.03
+      },
+      "hints": [
+        {
+          "afterS": 20,
+          "text": "K2 is the second knob from the left."
+        },
+        {
+          "afterS": 40,
+          "text": "Turn it a little further, past 453 Hz or below 427 Hz."
+        }
+      ],
+      "introduces": [
+        "pitch-bend"
+      ],
+      "reveal": "A smooth slide away from the fixed key frequencies is a **pitch bend**. Many keyboards have a wheel just for this."
+    },
+    {
+      "id": "cents",
+      "kind": "apply",
+      "title": "How far from A4?",
+      "body": "To measure small distances like that, we use **cents**: 100 cents from one key to the next, 1200 in an octave.\nTurn **K2** until the readout shows **A4** and about **+25 ¢**, a quarter of the way to A♯4. Hold it for a second.",
+      "introduces": [
+        "cent"
+      ],
+      "widgets": [
+        {
+          "id": "numbers",
+          "type": "readout",
+          "props": {
+            "fields": [
+              "note",
+              "cents",
+              "hz"
+            ]
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz"
+          }
+        },
+        {
+          "id": "keys",
+          "type": "keyboard",
+          "props": {
+            "startNote": 48,
+            "octaves": 2,
+            "labels": "names",
+            "interactive": false
+          }
+        }
+      ],
+      "highlight": [
+        "knob.2",
+        "widget:numbers"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 0
+        },
+        {
+          "type": "knobAssign",
+          "knob": 2,
+          "target": "track.A.param.freq"
+        },
+        {
+          "type": "limit",
+          "target": "track.A.param.freq",
+          "min": 415,
+          "max": 466
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.freq",
+          "value": 440
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": true
+        }
+      ],
+      "check": {
+        "op": "holdFor",
+        "s": 1,
+        "cond": {
+          "op": "between",
+          "target": "track.A.param.freq",
+          "min": 444.7,
+          "max": 448.1
+        }
+      },
+      "hints": [
+        {
+          "afterS": 20,
+          "text": "Turn K2 up just a little from 440 Hz."
+        },
+        {
+          "afterS": 45,
+          "text": "Stop between +19 ¢ and +32 ¢ (about 445 to 448 Hz)."
+        }
+      ],
+      "reveal": "About 446 Hz is A4 +25 ¢. Cents count ratios too: every 100 cents is one more × 2^(1/12)."
+    },
+    {
+      "id": "measure-or-move",
+      "kind": "explain",
+      "title": "Measure or move?",
+      "body": "You turned K2 to bend the pitch, and the readout told you how far in cents. Pressing the A4 key would jump back to exactly 440 Hz, 0 ¢.",
+      "highlight": [
+        "widget:numbers"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 0
+        },
+        {
+          "type": "knobAssign",
+          "knob": 2,
+          "target": "track.A.param.freq"
+        },
+        {
+          "type": "limit",
+          "target": "track.A.param.freq",
+          "min": 415,
+          "max": 466
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": true
+        }
+      ],
+      "quiz": {
+        "question": "Which is a measurement, and which is a movement?",
+        "choices": [
+          "Cents measure; a pitch bend moves",
+          "A pitch bend measures; cents move"
+        ],
+        "answer": 0,
+        "feedback": {
+          "correct": "Right. A cent is a unit, like a centimetre. A pitch bend is something you do to the sound.",
+          "incorrect": "Not quite. The readout shows cents; K2 did the bending."
+        }
+      },
+      "check": {
+        "op": "quiz",
+        "result": "correct"
+      }
+    },
+    {
+      "id": "play",
+      "kind": "play",
+      "title": "Free play",
+      "body": "The keys are back on. Play anywhere and read each key's note name, MIDI number and frequency. Try to find every C.\nPress **Next** when you are done.",
+      "widgets": [
+        {
+          "id": "numbers",
+          "type": "readout",
+          "props": {
+            "fields": [
+              "note",
+              "midi",
+              "hz"
+            ]
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz"
+          }
+        },
+        {
+          "id": "keys",
+          "type": "keyboard",
+          "props": {
+            "startNote": 48,
+            "octaves": 2,
+            "labels": "names"
+          }
+        }
+      ],
+      "highlight": [
+        "keys",
+        "widget:keys",
+        "widget:numbers"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": false
+        }
+      ],
+      "check": {
+        "op": "noteOn",
+        "count": 1
+      },
+      "hints": [
+        {
+          "afterS": 20,
+          "text": "No keyboard connected? The Z, X, C, V keys on your computer play notes."
+        }
+      ],
+      "advance": "manual",
+      "timerS": 120
+    }
+  ],
+  "finish": {
+    "keep": [
+      "track.A.param.follow"
+    ],
+    "set": [
+      {
+        "target": "track.A.param.follow",
+        "value": 1
+      }
+    ]
+  }
+}
