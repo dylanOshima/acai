@@ -15,7 +15,10 @@ export type Progress = {
   version: number;
   unlocked: string[];
   completed: string[];
+  /** Step index where each unfinished lesson was left. */
   started: Record<string, number>;
+  /** Step count of the lesson when `started` was recorded (a changed length restarts it). */
+  startedSteps: Record<string, number>;
   answers: Record<string, Record<string, number>>;
   snapshots: Record<string, Record<string, number>>;
   notebook: NotebookEntry[];
@@ -27,6 +30,7 @@ export function createProgress(): Progress {
     unlocked: [],
     completed: [],
     started: {},
+    startedSteps: {},
     answers: {},
     snapshots: {},
     notebook: [],
@@ -53,6 +57,34 @@ export function complete(
     completed: union(progress.completed, [lessonId]),
     unlocked: union(progress.unlocked, unlocks),
   };
+}
+
+/** Remember the step a lesson is at (and its length, to detect a changed lesson). */
+export function recordStep(progress: Progress, lessonId: string, stepIndex: number, steps: number): Progress {
+  return {
+    ...progress,
+    started: { ...progress.started, [lessonId]: stepIndex },
+    startedSteps: { ...progress.startedSteps, [lessonId]: steps },
+  };
+}
+
+/** Forget a lesson's saved step (it was completed). */
+export function clearStep(progress: Progress, lessonId: string): Progress {
+  const { [lessonId]: _s, ...started } = progress.started;
+  const { [lessonId]: _n, ...startedSteps } = progress.startedSteps;
+  return { ...progress, started, startedSteps };
+}
+
+/**
+ * Step index to resume a lesson of `steps` steps at: the saved step, or 0 when nothing is saved,
+ * it is out of range, or the lesson changed length since it was saved.
+ */
+export function resumeStep(progress: Progress, lessonId: string, steps: number): number {
+  const at = progress.started[lessonId];
+  if (at === undefined || !Number.isInteger(at) || at < 0 || at >= steps) return 0;
+  const was = progress.startedSteps[lessonId];
+  if (was !== undefined && was !== steps) return 0;
+  return at;
 }
 
 export function recordAnswer(
@@ -140,6 +172,7 @@ export function parseProgress(text: string): Progress {
     unlocked: stringArray(raw.unlocked),
     completed: stringArray(raw.completed),
     started: numberRecord(raw.started),
+    startedSteps: numberRecord(raw.startedSteps),
     answers: nestedNumberRecord(raw.answers),
     snapshots: nestedNumberRecord(raw.snapshots),
     notebook: notebookEntries(raw.notebook),

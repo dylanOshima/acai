@@ -239,6 +239,40 @@ describe('lesson runtime', () => {
     expect(f.state.lessonId).toBeNull();
   });
 
+  it('completion restores the snapshot, then re-applies finish.keep final values, then finish.set', () => {
+    const fin: Lesson = {
+      ...lesson,
+      finish: { keep: ['track.A.param.freq'], set: [{ target: 'track.A.param.follow', value: 1 }] },
+    };
+    const lab = makeLab({ 'track.A.param.freq': 330, 'track.A.param.amp': 0.9, 'track.A.param.follow': 0 });
+    let r = reduceLesson(initialLessonState(), { type: 'start', lesson: fin, now: 0, lab }, fin);
+    while (r.state.stepIndex < 4) r = reduceLesson({ ...r.state, passed: true }, { type: 'next', now: 0, lab }, fin);
+    lab.values['track.A.param.freq'] = 660; // the learner's final value
+    lab.values['track.A.param.amp'] = 0.2;
+    const f = reduceLesson(r.state, { type: 'next', now: 1, lab }, fin);
+    const restore = f.effects.find((x) => x.type === 'restore');
+    const sets = restore && restore.type === 'restore' ? restore.plan.sets : [];
+    const final = Object.fromEntries(sets.map((s) => [s.path, s.value])); // later sets win
+    expect(final['track.A.param.amp']).toBe(0.9); // restored
+    expect(final['track.A.param.freq']).toBe(660); // kept
+    expect(final['track.A.param.follow']).toBe(1); // set
+    expect(sets.at(-1)).toEqual({ path: 'track.A.param.follow', value: 1 });
+  });
+
+  it('start can resume at a saved step, applying the sets of the earlier steps', () => {
+    const lab = makeLab({ 'track.A.param.freq': 440 });
+    const r = run(initialLessonState(), { type: 'start', lesson, now: 5, lab, at: 3 });
+    expect(r.state.stepIndex).toBe(3);
+    expect(r.state.snapshot['track.A.param.freq']).toBe(440);
+    const apply = applyOf(r.effects);
+    const sets = apply && apply.type === 'apply' ? apply.plan.sets : [];
+    expect(sets).toContainEqual({ path: 'selected.track', value: 'A' }); // setup
+    expect(sets).toContainEqual({ path: 'track.A.param.freq', value: 220 }); // step 2 set
+    expect(sets).toContainEqual({ path: 'track.A.param.wave', value: 0 }); // step 3 preset
+    // out of range restarts from step 1
+    expect(run(initialLessonState(), { type: 'start', lesson, now: 5, lab, at: 9 }).state.stepIndex).toBe(0);
+  });
+
   it('grants accumulate across steps', () => {
     const base = ['view.learn'];
     expect(lessonScope(lesson, 0, base)).toEqual(['view.track', 'view.sound']);

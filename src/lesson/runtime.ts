@@ -24,7 +24,8 @@ export interface LessonState {
 }
 
 export type LessonEvent =
-  | { type: 'start'; lesson: Lesson; now: number; lab: LabReader }
+  /** `at`: resume at this step index (out of range = step 0). */
+  | { type: 'start'; lesson: Lesson; now: number; lab: LabReader; at?: number }
   | { type: 'next'; now: number; lab: LabReader }
   | { type: 'back'; now: number; lab: LabReader }
   | { type: 'answer'; choice: number; now: number; lab: LabReader }
@@ -232,19 +233,27 @@ function restorePlan(state: LessonState): RestorePlan {
   return { sets: Object.entries(state.snapshot).map(([path, value]) => ({ path, value })) };
 }
 
-function finish(state: LessonState, lesson: Lesson): LessonResult {
+/** Completion restore: the start snapshot, then the kept final values, then `finish.set` (later sets win). */
+function finishPlan(state: LessonState, lesson: Lesson, lab: LabReader): RestorePlan {
+  const sets = restorePlan(state).sets;
+  for (const path of lesson.finish?.keep ?? []) sets.push({ path, value: lab.get(path) });
+  for (const s of lesson.finish?.set ?? []) sets.push({ path: s.target, value: s.value });
+  return { sets };
+}
+
+function finish(state: LessonState, lesson: Lesson, lab: LabReader): LessonResult {
   return {
     state: initialLessonState(),
     effects: [
       { type: 'complete', complete: lesson.id, unlocks: [...lesson.unlocks] },
-      { type: 'restore', plan: restorePlan(state) },
+      { type: 'restore', plan: finishPlan(state, lesson, lab) },
     ],
   };
 }
 
 function goNext(state: LessonState, lesson: Lesson, now: number, lab: LabReader): LessonResult {
   if (!canAdvance(state, lesson)) return { state, effects: [] };
-  if (state.stepIndex >= lesson.steps.length - 1) return finish(state, lesson);
+  if (state.stepIndex >= lesson.steps.length - 1) return finish(state, lesson, lab);
   return enterStep(lesson, state.stepIndex + 1, now, lab, state);
 }
 
@@ -278,7 +287,10 @@ export function reduceLesson(state: LessonState, event: LessonEvent, lesson?: Le
     if (l.steps.length === 0) return { state, effects: [] };
     const snapshot: Record<string, unknown> = {};
     for (const p of touchedPaths(l)) snapshot[p] = event.lab.get(p);
-    return enterStep(l, 0, event.now, event.lab, { ...initialLessonState(), snapshot }, setupSets(l));
+    const at = event.at !== undefined && Number.isInteger(event.at) && event.at > 0 && event.at < l.steps.length ? event.at : 0;
+    // Resuming: the earlier steps' sets put the lab where that step expects it.
+    const earlier = l.steps.slice(0, at).flatMap((s) => modifiersFor(s).sets);
+    return enterStep(l, at, event.now, event.lab, { ...initialLessonState(), snapshot }, [...setupSets(l), ...earlier]);
   }
   if (!lesson || state.lessonId !== lesson.id) return { state, effects: [] };
   const step = lesson.steps[state.stepIndex];

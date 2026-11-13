@@ -42,7 +42,17 @@ import { createMidiDevice, type DeviceStatus, type MidiAccessLike, type MidiDevi
 import { factoryProfileFor } from './midi-input/factory';
 import type { DecodeResult } from './midi-input/profile';
 import { STEPS_PER_BAR, VIEWS, type Action, type Param, type StepEvent, type View } from './model';
-import { complete, createProgress, loadProgress, recordAnswer, saveProgress, type Progress } from './progress/progress';
+import {
+  clearStep,
+  complete,
+  createProgress,
+  loadProgress,
+  recordAnswer,
+  recordStep,
+  resumeStep,
+  saveProgress,
+  type Progress,
+} from './progress/progress';
 import {
   commitQueuedPattern,
   createSession,
@@ -187,6 +197,8 @@ export function createApp(options: AppOptions): App {
   let mods: Mods = noMods();
   /** view at lesson start, restored on exit */
   let lessonView: View | null = null;
+  /** One-line notice after a lesson was exited mid-way; cleared when a lesson starts. */
+  let lessonNotice: string | null = null;
   /** Lesson A/B snapshots of the selected track's params (cleared when the lesson ends). */
   let snapshots: Partial<Record<'A' | 'B', { track: number; params: Record<string, number> }>> = {};
 
@@ -416,7 +428,7 @@ export function createApp(options: AppOptions): App {
         lessonView = null;
         break;
       case 'complete':
-        progress = complete(progress, e.complete, e.unlocks);
+        progress = clearStep(complete(progress, e.complete, e.unlocks), e.complete);
         persistProgress();
         break;
     }
@@ -429,10 +441,19 @@ export function createApp(options: AppOptions): App {
     lessonState = r.state;
     for (const e of r.effects) applyEffect(e);
     const id = lessonState.lessonId;
-    if (id && (before.lessonId !== id || before.stepIndex !== lessonState.stepIndex)) {
-      progress = { ...progress, started: { ...progress.started, [id]: lessonState.stepIndex } };
+    const now = activeLesson();
+    if (id && now && (before.lessonId !== id || before.stepIndex !== lessonState.stepIndex)) {
+      progress = recordStep(progress, id, lessonState.stepIndex, now.steps.length);
       persistProgress();
     }
+  }
+
+  /** Exit mid-lesson: restore, stop drones, keep the saved step, and say how to come back. */
+  function pauseLesson(): void {
+    if (!lessonState.lessonId) return;
+    const n = lessonState.stepIndex + 1;
+    runLesson({ type: 'exit' });
+    lessonNotice = `Lesson paused at step ${n} · the tone stopped · resume from LEARN`;
   }
 
   function startLesson(id: string): void {
@@ -443,7 +464,9 @@ export function createApp(options: AppOptions): App {
     if (!state.exploreAll && !lesson.prerequisites.every((p) => done.has(p))) return;
     if (lessonState.lessonId) runLesson({ type: 'exit' });
     const view = state.view;
-    runLesson({ type: 'start', lesson, now: nowMs(), lab: labReader }, lesson);
+    const at = resumeStep(progress, id, lesson.steps.length);
+    lessonNotice = null;
+    runLesson({ type: 'start', lesson, now: nowMs(), lab: labReader, at }, lesson);
     if (lessonState.lessonId) lessonView = view;
     learnSelection = id;
   }
@@ -580,7 +603,7 @@ export function createApp(options: AppOptions): App {
         break;
       }
       case 'lessonExit':
-        runLesson({ type: 'exit' });
+        pauseLesson();
         break;
       case 'learnScroll': {
         const ids = courseLessonIds.filter(startable);
@@ -829,11 +852,21 @@ export function createApp(options: AppOptions): App {
       pads: { labels: pads, ...(padsNL ? { notLearned: padsNL } : {}) },
       highlight: lesson ? (lesson.steps[lessonState.stepIndex]?.highlight ?? []) : [],
       lesson: lesson ? { lesson, state: lessonState, canAdvance: canAdvance(lessonState, lesson) } : null,
-      learn: learnList(library.course, lessonIndex, progress.completed),
+      learn: learnList(library.course, lessonIndex, progress.completed, resumeSteps()),
       learnSelection,
       widgets: lesson ? lessonWidgets(lesson) : defaultWidgets(c),
       mpk: { visible: mpkMapVisible, activity: activity.snapshot(), transport: transportLabels(c), now: nowMs() },
     };
+  }
+
+  /** Saved resume step per startable course lesson (0 = start from step 1). */
+  function resumeSteps(): Record<string, number> {
+    const out: Record<string, number> = {};
+    for (const id of courseLessonIds) {
+      const l = startable(id) ? library.lessons[id].lesson : null;
+      if (l) out[id] = resumeStep(progress, id, l.steps.length);
+    }
+    return out;
   }
 
   function status(): AppStatus {
@@ -857,6 +890,7 @@ export function createApp(options: AppOptions): App {
     }
     if (s.failedPlugins.length) items.push(['banner plugins', `Plugins that failed to load: ${s.failedPlugins.join(', ')}`]);
     for (const w of s.warnings) items.push(['banner warning', w]);
+    if (lessonNotice) items.push(['banner lesson-paused', lessonNotice]);
     bannerHost.replaceChildren(
       ...items.map(([cls, text]) => {
         const el = doc.createElement('div');
