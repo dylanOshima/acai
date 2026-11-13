@@ -17,7 +17,7 @@
     "consonance"
   ],
   "prerequisites": [
-    "u03-amplitude-and-envelopes"
+    "u07-notes-tuning-octaves"
   ],
   "competence": "understand",
   "setup": {
