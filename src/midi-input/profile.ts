@@ -173,7 +173,7 @@ export type DecodeResult =
   | { kind: 'noteOff'; note: number }
   | { kind: 'pitchBend'; value: number } // -1..1
   | { kind: 'mod'; value: number } // 0..1
-  | { kind: 'ignored' };
+  | { kind: 'ignored'; raw?: RawMessage }; // raw: a valid message no control/note/wheel claims
 
 const MOD_CC = 1; // MIDI-standard mod wheel controller (not device specific)
 
@@ -209,5 +209,5 @@ export function decode(
     return { kind: 'pitchBend', value: m.value === 8192 ? 0 : (m.value - 8192) / (m.value > 8192 ? 8191 : 8192) };
   }
   if (m.type === 'cc' && m.number === MOD_CC) return { kind: 'mod', value: m.value / 127 };
-  return { kind: 'ignored' };
+  return { kind: 'ignored', raw: m };
 }

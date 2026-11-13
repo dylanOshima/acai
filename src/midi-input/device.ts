@@ -2,7 +2,7 @@
 // MIDI access and storage are injected so tests can fake them. Contains no device-specific numbers.
 import type { ControlName } from '../types';
 import { decode } from './profile';
-import type { DecodeResult, DeviceProfile } from './profile';
+import type { DecodeResult, DeviceProfile, RawMessage } from './profile';
 
 export const PROFILE_KEY = 'acai.midiProfile';
 
@@ -32,6 +32,7 @@ export type MidiDeviceOptions = {
   onStatus?: (s: DeviceStatus) => void;
   onEvent?: (r: DecodeResult) => void; // decoded messages (ignored ones are not forwarded)
   onRaw?: (bytes: Uint8Array) => void; // raw messages while no profile exists or capture is on
+  onUnmapped?: (m: RawMessage) => void; // valid messages the profile does not recognise
 };
 
 export type MidiDevice = {
@@ -93,7 +94,10 @@ export function createMidiDevice(opts: MidiDeviceOptions = {}): MidiDevice {
       return;
     }
     const r = decode(p, bytes, positions);
-    if (r.kind === 'ignored') return;
+    if (r.kind === 'ignored') {
+      if (r.raw) opts.onUnmapped?.(r.raw);
+      return;
+    }
     if (r.kind === 'control' && r.event.type === 'value') positions[r.event.control] = r.event.value;
     opts.onEvent?.(r);
   };

@@ -106,7 +106,8 @@ describe('decode', () => {
   });
 
   it('ignores everything else', () => {
-    expect(decode(profile, cc(0, 99, 5))).toEqual({ kind: 'ignored' });
+    // valid but unclaimed messages carry the raw message so the MPK map can show them
+    expect(decode(profile, cc(0, 99, 5))).toEqual({ kind: 'ignored', raw: { type: 'cc', channel: 0, number: 99, value: 5 } });
     expect(decode(profile, [0xf8])).toEqual({ kind: 'ignored' });
     expect(decode(profile, [])).toEqual({ kind: 'ignored' });
   });

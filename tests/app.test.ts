@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { OfflineAudioContext } from 'node-web-audio-api';
 import lab from '../plugins/lab';
-import { BINDINGS_KEY, createApp, type App } from '../src/app';
+import { BINDINGS_KEY, MPK_MAP_KEY, createApp, type App } from '../src/app';
 import { loadLibrary, type Library } from '../src/lesson/library';
 import type { Lesson } from '../src/lesson/types';
 import { createPluginRegistry } from '../src/engine/plugins';
@@ -320,6 +320,22 @@ describe('app wiring (v2)', () => {
     expect(r.root.querySelector('.banner.disconnected')).toBeNull();
     r.tap('pad.a4');
     expect(r.app.getState().selectedTrack).toBe(3);
+  });
+
+  it('MPK map: shows by default, lights up presses, reports unmapped MIDI, and remembers the toggle', async () => {
+    const r = await rig();
+    const q = (s: string) => r.root.querySelector<HTMLElement>(s)!;
+    expect(q('.mpk-map').hidden).toBe(false);
+    r.input.emit([0x99, 36, 100]); // pad.a1 in the test profile
+    expect(q('.mpk-pad[data-pad="1"]').classList.contains('down')).toBe(true);
+    expect(q('.mpk-last').textContent).toMatch(/^Pad 1 · Bank A/);
+    r.input.emit([0xb0, 5, 64]); // a CC no control is bound to
+    expect(q('.mpk-last').textContent).toContain('CC 5 (ch 1)');
+    q('.tb-source').click();
+    expect(q('.mpk-map').hidden).toBe(true);
+    expect(r.storage.data[MPK_MAP_KEY]).toBe('off');
+    const again = await rig({ stored: { [MPK_MAP_KEY]: 'off' } });
+    expect(again.root.querySelector<HTMLElement>('.mpk-map')!.hidden).toBe(true);
   });
 
   it('without Web MIDI it runs on the on-screen controls with a banner', async () => {

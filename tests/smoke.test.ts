@@ -32,8 +32,10 @@ describe('smoke', () => {
     expect(s.failedPlugins).not.toContain('Lab');
     expect(s.source).toBe('screen');
     expect(root.querySelectorAll('.view-tab').length).toBe(6);
-    expect(root.querySelectorAll('[data-knob]').length).toBe(8);
-    expect(root.querySelectorAll('[data-pad]').length).toBe(16);
+    expect(root.querySelectorAll('.kn[data-knob]').length).toBe(8);
+    expect(root.querySelectorAll('.mpk-knob[data-knob]').length).toBe(8);
+    expect(root.querySelectorAll('.pd[data-pad]').length).toBe(16);
+    expect(root.querySelectorAll('.mpk-pad[data-pad]').length).toBe(8);
     expect(root.querySelector('.start-prompt')).not.toBeNull();
     expect(app.capabilities().has('instrument.lab')).toBe(true);
 

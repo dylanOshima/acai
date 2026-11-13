@@ -69,6 +69,21 @@ describe('midi device shell', () => {
     expect(events[3]).toMatchObject({ kind: 'noteOn', note: 60, velocity: 100 });
   });
 
+  it('reports messages the profile does not recognise to onUnmapped, not onEvent', async () => {
+    const mpk = fakeInput('b', 'MPK Mini Plus');
+    const events: any[] = [];
+    const unmapped: any[] = [];
+    await createMidiDevice({
+      requestAccess: async () => fakeAccess([mpk]),
+      storage: stored(),
+      onEvent: (r) => events.push(r),
+      onUnmapped: (m) => unmapped.push(m),
+    }).start();
+    mpk.emit([0xb0, 21, 64]); // a CC no control is bound to
+    expect(events).toEqual([]);
+    expect(unmapped).toEqual([{ type: 'cc', channel: 0, number: 21, value: 64 }]);
+  });
+
   it('hands raw bytes to onRaw when there is no profile, or in capture mode', async () => {
     const mpk = fakeInput('b', 'MPK');
     const raw: number[][] = [];

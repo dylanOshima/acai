@@ -34,7 +34,13 @@ export function renderTopBar(m: ScreenModel, h: ScreenHandlers, hl: Set<string>)
   }
   top.append(tabs, el('span', 'sp'));
 
-  top.append(el('span', `chip tb-source${screen ? ' is-screen' : ''}`, screen ? 'SCREEN' : 'MPK'));
+  const mapOn = !!m.mpk?.visible;
+  top.append(
+    button(`chip tb-source${screen ? ' is-screen' : ''}${mapOn ? ' map-on' : ''}`, screen ? 'SCREEN' : 'MPK', () => h.toggleMpkMap?.(), {
+      'aria-pressed': String(mapOn),
+      title: mapOn ? 'Hide the MPK map' : 'Show the MPK map',
+    }),
+  );
   const ex = button(`explore-all${hl.has('ui.explore-all') ? ' hl' : ''}`, 'Explore all', () => h.exploreAll?.(!s.exploreAll), {
     'aria-pressed': String(s.exploreAll),
   });

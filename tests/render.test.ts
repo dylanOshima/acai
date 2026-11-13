@@ -16,6 +16,7 @@ import type { Course, Lesson } from '../src/lesson/types';
 import type { WidgetModule, WidgetRegistry } from '../src/widgets/registry';
 import { createLabState } from '../src/lab-state/lab-state';
 import { DEFAULT_TOKENS } from '../src/ui/theme';
+import { createActivity } from '../src/ui/mpk-activity';
 
 const all = { has: () => true };
 const none = { has: () => false };
@@ -402,5 +403,64 @@ describe('pad strip', () => {
     screen.update(model({ source: 'mpk', pads: { labels } }));
     pads[1].dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
     expect(padDown).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('MPK map', () => {
+  const mpk = (feed: (a: ReturnType<typeof createActivity>) => void = () => {}, visible = true, now = 100) => {
+    const a = createActivity();
+    feed(a);
+    return { visible, activity: a.snapshot(), transport: { rew: '◂ view', ff: 'view ▸', play: 'Play', stop: 'Stop', rec: 'Record' }, now };
+  };
+  const qm = (s: string) => root.querySelector<HTMLElement>(s)!;
+
+  it('is hidden and the knob/pad strip shown when toggled off', () => {
+    screen = make();
+    screen.update(model({ mpk: mpk(undefined, false) }));
+    expect(qm('.mpk-map').hidden).toBe(true);
+    expect(qm('.screen').classList.contains('mpk-map-on')).toBe(false);
+  });
+
+  it('labels pads (shown bank + other bank), knobs and transport for the current view', () => {
+    screen = make();
+    screen.update(model({ mpk: mpk() }));
+    expect(qm('.mpk-map').hidden).toBe(false);
+    expect(qm('.screen').classList.contains('mpk-map-on')).toBe(true);
+    expect(qm('.mpk-pad[data-pad="1"] .mpk-lbl').textContent).toBe('P1');
+    expect(qm('.mpk-pad[data-pad="1"] .mpk-alt').textContent).toBe('B: P9');
+    expect(qm('.mpk-knob[data-knob="2"] .mpk-lbl').textContent).toBe('VOL B');
+    expect(qm('.mpk-btn[data-control="ff"] .mpk-lbl').textContent).toBe('view ▸');
+    expect(qm('.mpk-bank').textContent).toBe('BANK A');
+  });
+
+  it('lights up what is pressed and switches to the bank last heard', () => {
+    screen = make();
+    screen.update(model({
+      mpk: mpk((a) => {
+        a.feed({ kind: 'control', event: { control: 'pad.b2', type: 'press' } }, 90);
+        a.feed({ kind: 'noteOn', note: 60, velocity: 100 }, 95);
+      }),
+    }));
+    expect(qm('.mpk-bank').textContent).toBe('BANK B');
+    expect(qm('.mpk-pad[data-pad="2"]').classList.contains('down')).toBe(true);
+    expect(qm('.mpk-pad[data-pad="2"] .mpk-lbl').textContent).toBe('P10');
+    expect(root.querySelectorAll('.mpk-key.down').length).toBe(1);
+    expect(qm('.mpk-last').textContent).toContain('Key C4');
+  });
+
+  it('explains unmapped MIDI with a warning line', () => {
+    screen = make();
+    screen.update(model({ mpk: mpk((a) => a.unmapped({ type: 'note', channel: 9, number: 44, value: 100 }, 99)) }));
+    expect(qm('.mpk-last').textContent).toContain('note 44 (ch 10)');
+    expect(qm('.mpk-last').classList.contains('warn')).toBe(true);
+  });
+
+  it('the MPK/SCREEN chip toggles the map', () => {
+    const toggleMpkMap = vi.fn();
+    screen = make({ toggleMpkMap });
+    screen.update(model({ mpk: mpk() }));
+    expect(qm('.tb-source').getAttribute('aria-pressed')).toBe('true');
+    qm('.tb-source').click();
+    expect(toggleMpkMap).toHaveBeenCalledOnce();
   });
 });

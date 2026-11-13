@@ -12,6 +12,7 @@ import { renderTrackList } from './track-list';
 import { renderLessonPanel } from './lesson-panel';
 import { renderLearnList } from './learn-list';
 import { createStrips } from './strips';
+import { createMpkMap } from './mpk-map';
 import type { Caps, ScreenHandlers, ScreenModel } from './screen-types';
 
 export type * from './screen-types';
@@ -70,6 +71,8 @@ export function createScreen(
   side.append(lessonPanel, learnPanel);
   main.append(tracks, centre, side);
   const strips = createStrips(handlers);
+  const mpkMap = createMpkMap(handlers);
+  strips.root.append(mpkMap.root);
   frame.append(top, main, strips.root);
   root.replaceChildren(frame);
 
@@ -112,6 +115,8 @@ export function createScreen(
       frame.classList.toggle('side-open', hasLesson || showLearn);
 
       strips.update(m, bar, hl);
+      mpkMap.update(m, hl);
+      frame.classList.toggle('mpk-map-on', !!m.mpk?.visible);
     },
     frame(now) { layout?.frame(now); },
     destroy() {

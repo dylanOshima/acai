@@ -6,6 +6,8 @@
 // its effects (apply / restore / complete) are carried out here. Everything with side effects
 // (audio context, MIDI access, storage, clocks, frame loop) is injected so the flow runs in tests.
 import {
+  BINDABLE_ACTIONS,
+  LOCKED_LABEL,
   createControlMap,
   deserializeBindings,
   handleControl,
@@ -56,9 +58,14 @@ import { createAutosaver, restoreProject, type Autosaver, type KeyValueStorage }
 import { createScreen, defaultWidgets, learnList, notLearnedMask, type LessonIndex, type Screen, type ScreenHandlers, type ScreenModel } from './ui/render';
 import { mountSetup, type SetupScreen } from './ui/setup';
 import { themeTokens } from './ui/theme';
+import { createActivity } from './ui/mpk-activity';
+import { HIT_MS } from './ui/mpk-map';
+import type { Caps } from './ui/screen-types';
+import { TRANSPORT_CONTROLS, type ControlName } from './types';
 import { discoverWidgets, type WidgetRegistry, type WidgetSpec } from './widgets/registry';
 
 export const BINDINGS_KEY = 'acai.bindings';
+export const MPK_MAP_KEY = 'acai.ui.mpkMap';
 export const DEFAULT_TICK_MS = 25;
 
 /**
@@ -190,6 +197,26 @@ export function createApp(options: AppOptions): App {
   let timer: ReturnType<typeof setInterval> | null = null;
   let deviceStatus: DeviceStatus = { state: 'disconnected' };
   let everConnected = false;
+  // MPK map: what is being pressed, and whether the map is shown (remembered per browser).
+  const activity = createActivity();
+  let mpkMapVisible = readMpkMapPref();
+  let hitTimer: ReturnType<typeof setTimeout> | null = null;
+  function readMpkMapPref(): boolean {
+    try {
+      return storage?.getItem(MPK_MAP_KEY) !== 'off';
+    } catch {
+      return true;
+    }
+  }
+  function noteActivity(): void {
+    // redraw now, and once more after the hit glow has expired
+    requestDraw();
+    if (hitTimer !== null) clearTimeout(hitTimer);
+    hitTimer = setTimeout(() => {
+      hitTimer = null;
+      requestDraw();
+    }, HIT_MS + 30);
+  }
   let setup: SetupScreen | null = null;
   let disposed = false;
   const appWarnings: string[] = [];
@@ -644,6 +671,8 @@ export function createApp(options: AppOptions): App {
 
   function onInput(r: DecodeResult): void {
     if (setup) return;
+    activity.feed(r, nowMs());
+    noteActivity();
     switch (r.kind) {
       case 'noteOn': {
         liveNoteOn(r.note, r.velocity);
@@ -680,6 +709,7 @@ export function createApp(options: AppOptions): App {
     if (s.state === 'connected') everConnected = true;
     // Input pauses while unplugged: a key held at that moment would never send its note-off.
     if (s.state !== 'connected' && router.source === 'mpk') releaseLiveNotes();
+    if (s.state !== 'connected') activity.reset();
     router.setDeviceStatus(s);
     if (s.state === 'connected' && device && !setup && !device.loadProfile()) runSetup(false);
     requestDraw();
@@ -724,6 +754,15 @@ export function createApp(options: AppOptions): App {
       if (caps().has(`view.${view}`)) dispatch({ type: 'setView', view });
     },
     exploreAll: () => dispatch({ type: 'toggleExploreAll' }),
+    toggleMpkMap: () => {
+      mpkMapVisible = !mpkMapVisible;
+      try {
+        storage?.setItem(MPK_MAP_KEY, mpkMapVisible ? 'on' : 'off');
+      } catch {
+        // preference stays in memory
+      }
+      requestDraw();
+    },
     learnSelect: (id) => {
       learnSelection = id;
       requestDraw();
@@ -748,6 +787,20 @@ export function createApp(options: AppOptions): App {
       }));
     }
     return [];
+  }
+
+  /** What each transport button is bound to (defaults or Map-mode rebinding). */
+  function transportLabels(c: Caps): Partial<Record<ControlName, string>> {
+    const out: Partial<Record<ControlName, string>> = {};
+    for (const t of TRANSPORT_CONTROLS) {
+      const action = controlMap.bindings[t];
+      if (!action) continue;
+      const bindable = BINDABLE_ACTIONS.find((b) => JSON.stringify(b.action) === JSON.stringify(action));
+      const view = action.type === 'prevView' || action.type === 'nextView';
+      const locked = action.type === 'recPress' && !c.has('rec.live');
+      out[t] = locked ? LOCKED_LABEL : view ? (action.type === 'prevView' ? '◂ view' : 'view ▸') : (bindable?.label ?? action.type);
+    }
+    return out;
   }
 
   function model(): ScreenModel {
@@ -777,6 +830,7 @@ export function createApp(options: AppOptions): App {
       learn: learnList(library.course, lessonIndex, progress.completed),
       learnSelection,
       widgets: lesson ? lessonWidgets(lesson) : defaultWidgets(c),
+      mpk: { visible: mpkMapVisible, activity: activity.snapshot(), transport: transportLabels(c), now: nowMs() },
     };
   }
 
@@ -892,6 +946,11 @@ export function createApp(options: AppOptions): App {
       onStatus,
       onEvent: (r) => router.midi(r),
       onRaw: (bytes) => setup?.feed(bytes),
+      onUnmapped: (raw) => {
+        if (setup) return;
+        activity.unmapped(raw, nowMs());
+        noteActivity();
+      },
     });
     await device.start();
     if (deviceStatus.state === 'connected' && !setup && !device.loadProfile()) runSetup(false);

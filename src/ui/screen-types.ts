@@ -4,6 +4,7 @@ import type { SessionState } from '../session/session';
 import type { Lesson } from '../lesson/types';
 import type { LessonState } from '../lesson/runtime';
 import type { WidgetSpec } from '../widgets/registry';
+import type { MpkMapModel } from './mpk-map';
 
 export type Caps = { has(id: string): boolean };
 export type InputSource = 'mpk' | 'screen';
@@ -33,6 +34,8 @@ export type ScreenModel = {
   learnSelection?: string | null;
   /** Widget layout for the centre area; null/empty shows the "Start Unit 1" prompt. */
   widgets: WidgetSpec[] | null;
+  /** MPK map (replaces the knob/pad strip while visible). */
+  mpk?: MpkMapModel;
 };
 
 export type ScreenHandlers = {
@@ -45,6 +48,8 @@ export type ScreenHandlers = {
   view?(view: View): void;
   /** Always clickable. */
   exploreAll?(on: boolean): void;
+  /** Always clickable: the MPK/SCREEN chip shows or hides the MPK map. */
+  toggleMpkMap?(): void;
   learnSelect?(lessonId: string): void;
   lesson?: { answer?(choice: number): void; back?(): void; next?(): void; exit?(): void };
 };
