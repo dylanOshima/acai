@@ -1,217 +1,213 @@
-import { clipView, type ClipView } from '../recorder/view';
+import { STEPS_PER_BAR, type Pattern } from '../model';
+import { stepSeconds } from '../sequencer/sequencer';
 import type { SessionState } from '../session/session';
-import type { Clip } from '../types';
 
-// Lookahead scheduler. No Web Audio dependency: every time comes from the injected clock
-// (seconds, same timeline the sink's `time` arguments are on).
+// Lookahead step scheduler for v2 patterns. No Web Audio dependency: every time comes from the
+// injected clock (seconds, same timeline the sink's `time` arguments are on).
 //
 // Real time:  setInterval(() => scheduler.tick(), 25) with clock = () => ctx.currentTime.
-// Offline:    clock = () => 0; setState(launched state); process(seconds); stop(seconds).
+// Offline:    clock = () => 0; setState(playing state); process(seconds); stop(seconds).
+//
+// The playhead advances one 16th-note step at a time. At each step every audible track's events
+// on that step sound (note on at the step time, note off `len` steps later at the tempo of the
+// step). Track volume is applied by the engine's track gain, so velocities pass through unscaled.
+//
+// Bar lines: a queued pattern (state.queuedPattern) starts at the next bar line and
+// `onPatternSwitch` fires so the session can apply `commitQueuedPattern`. Otherwise, when the
+// playhead reaches the end of the pattern, `onWrap` fires; the callback may synchronously hand
+// over a longer pattern via setState (recording growth through `recordInto(state, [], bars + 1)`),
+// in which case the playhead carries on into the new bar instead of wrapping to step 0.
+// Both callbacks run while scheduling, i.e. up to `lookahead` seconds before `time`.
 
 export type SchedulerSink = {
-  /** vel is the note velocity scaled by the clip volume */
   noteOn(track: number, note: number, vel: number, time: number): void;
   noteOff(track: number, note: number, time: number): void;
 };
+
+export type WrapInfo = {
+  /** audio time of the pattern end (where step 0 would start again) */
+  time: number;
+  pattern: number;
+  /** pattern length in bars at the moment it ended */
+  bars: number;
+};
+
+export type PatternSwitchInfo = { time: number; from: number; to: number };
 
 export type SchedulerOptions = {
   clock: () => number;
   sink: SchedulerSink;
   /** seconds scheduled ahead of the clock on each tick (default 0.1) */
   lookahead?: number;
+  /** the playhead reached the end of the pattern (once per pattern loop) */
+  onWrap?: (info: WrapInfo) => void;
+  /** a queued pattern started at a bar line */
+  onPatternSwitch?: (info: PatternSwitchInfo) => void;
+};
+
+export type Position = {
+  pattern: number;
+  /** absolute step within the pattern */
+  step: number;
+  /** 0-based bar within the pattern */
+  bar: number;
+  /** step within the bar, 0..15 */
+  stepInBar: number;
+  bars: number;
+  /** audio time the step started */
+  time: number;
+  /** step duration in seconds at the tempo it was scheduled with */
+  stepDur: number;
 };
 
 export type Scheduler = {
   /**
-   * Hand over the latest session state. Launches and stops are detected by diffing
-   * `playing` / `clipPlay` against what is running and take effect at the clock's
-   * current time (free clips, stops) or the next transport bar line (synced clips).
+   * Hand over the latest session state. Play starts the transport at the clock's current time
+   * (step 0 of the current pattern); stop releases every note at that time.
    */
   setState(state: SessionState): void;
-  /** Schedule one lookahead window: everything before clock() + lookahead. */
+  /** Schedule one lookahead window: every step before clock() + lookahead. */
   tick(): void;
-  /** Schedule everything before `until` that has not been emitted yet. */
+  /** Schedule every step before `until` that has not been scheduled yet. */
   process(until: number): void;
-  /**
-   * Position (seconds) inside the loop the track is playing at `time` (default: now), or null
-   * when nothing is playing there yet (nothing launched, or a synced clip still waiting for its bar).
-   */
-  loopPosition(track: number, time?: number): number | null;
-  /** Stop all clips and release sounding notes at `time` (default: now). */
+  /** Playhead at `time` (default: now), or null when the transport is not running there. */
+  position(time?: number): Position | null;
+  /** Stop the transport and release sounding notes at `time` (default: now). */
   stop(time?: number): void;
 };
 
-type Voice = {
-  scene: number;
-  sync: boolean; // sync flag the voice was launched with
-  start: number; // clock time of loop position 0
-  cursor: number; // events before this time have been emitted
-};
-
-type Pending = { note: number; on: number; off: number };
-
-type TrackState = {
-  cur: Voice | null;
-  /** replacement waiting for its start time; `cur` stops when it starts */
-  next: Voice | null;
-  /** notes whose noteOn was emitted and noteOff was not */
-  pending: Pending[];
-};
-
-type Out = { time: number; off: boolean; track: number; note: number; vel: number };
+type Pending = { track: number; note: number; on: number; off: number };
 
 const EPS = 1e-9;
+const HISTORY_SECONDS = 2;
 
 export function createScheduler(opts: SchedulerOptions): Scheduler {
   const { clock, sink } = opts;
   const lookahead = opts.lookahead ?? 0.1;
 
   let state: SessionState | null = null;
-  let transportStart: number | null = null;
-  const tracks: TrackState[] = [];
-  const views = new WeakMap<Clip, { tempo: number; view: ClipView }>();
+  let running = false;
+  /** pattern index the playhead is in (may lead the session's `current` until it commits) */
+  let pattern = 0;
+  /** next step to schedule and its audio time */
+  let pos = 0;
+  let nextTime = 0;
+  let pending: Pending[] = [];
+  /** scheduled step markers for position(), oldest first */
+  let history: Position[] = [];
+  /** true until the transport's first step is scheduled (play already committed any queue) */
+  let fresh = false;
 
-  const trackState = (i: number): TrackState => (tracks[i] ??= { cur: null, next: null, pending: [] });
+  const patternOf = (s: SessionState, i: number): Pattern | undefined => s.project.patterns[i];
 
-  function viewOf(clip: Clip, tempo: number): ClipView {
-    const hit = views.get(clip);
-    if (hit && hit.tempo === tempo) return hit.view;
-    const view = clipView(clip, tempo);
-    views.set(clip, { tempo, view });
-    return view;
+  function flushOffs(before: number): void {
+    const due = pending.filter((p) => p.off < before + EPS);
+    if (due.length === 0) return;
+    pending = pending.filter((p) => p.off >= before + EPS);
+    due.sort((a, b) => a.off - b.off || a.track - b.track);
+    for (const p of due) sink.noteOff(p.track, p.note, p.off);
   }
 
-  function flush(out: Out[]): void {
-    out.sort((a, b) => a.time - b.time || Number(b.off) - Number(a.off) || a.track - b.track);
-    for (const e of out) {
-      if (e.off) sink.noteOff(e.track, e.note, e.time);
-      else sink.noteOn(e.track, e.note, e.vel, e.time);
+  /** Apply bar-line logic before scheduling step `pos`: queued switch, then wrap/growth. */
+  function atStep(s: SessionState): void {
+    const pat = patternOf(s, pattern);
+    const total = (pat?.bars ?? 1) * STEPS_PER_BAR;
+    if (!fresh && (pos % STEPS_PER_BAR === 0 || pos >= total)) {
+      const q = s.queuedPattern;
+      if (q !== null && q !== pattern && patternOf(s, q)) {
+        const from = pattern;
+        pattern = q;
+        pos = 0;
+        opts.onPatternSwitch?.({ time: nextTime, from, to: q });
+        return;
+      }
+    }
+    if (pos >= total) {
+      opts.onWrap?.({ time: nextTime, pattern, bars: pat?.bars ?? 1 });
+      // the callback may have handed over a grown pattern
+      const after = state ? patternOf(state, pattern) : undefined;
+      if (pos >= (after?.bars ?? 1) * STEPS_PER_BAR) pos = 0;
     }
   }
 
-  /** First transport bar line at or after `now`. */
-  function nextBar(now: number, tempo: number): number {
-    if (transportStart === null) return now;
-    const bar = 240 / tempo;
-    const k = Math.max(0, Math.ceil((now - transportStart) / bar - EPS));
-    return transportStart + k * bar;
-  }
-
-  /** Release every note still sounding (or not yet begun) at `time`. */
-  function cut(track: number, ts: TrackState, time: number, out: Out[]): void {
-    const keep: Pending[] = [];
-    for (const p of ts.pending) {
-      if (p.off > time) out.push({ time: Math.max(time, p.on), off: true, track, note: p.note, vel: 0 });
-      else keep.push(p);
-    }
-    ts.pending = keep;
-  }
-
-  function emitVoice(track: number, ts: TrackState, v: Voice, to: number, out: Out[]): void {
-    const from = Math.max(v.cursor, v.start);
-    if (!state || to <= from) return;
-    const clip = state.project.tracks[track]?.clips[v.scene];
-    if (!clip) return;
-    const view = viewOf(clip, state.project.tempo);
-    const len = view.loopLength;
-    v.cursor = to;
-    if (!(len > 0)) return;
-    // one loop early guards against float rounding in the division; the half-open
-    // [from, to) test on the exact event time is what prevents duplicates and drops
-    for (let k = Math.max(0, Math.floor((from - v.start) / len) - 1); ; k++) {
-      const base = v.start + k * len;
-      if (base >= to) break;
-      for (const e of view.events) {
-        const time = base + e.t;
-        if (time < from || time >= to) continue;
-        out.push({ time, off: false, track, note: e.note, vel: e.vel * clip.volume });
-        ts.pending.push({ note: e.note, on: time, off: time + e.dur });
+  function scheduleStep(s: SessionState, time: number, dur: number): void {
+    const pat = patternOf(s, pattern);
+    if (!pat) return;
+    const tracks = s.project.tracks;
+    const anySolo = tracks.some((t) => t.solo);
+    for (let i = 0; i < tracks.length; i++) {
+      const t = tracks[i];
+      if (t.mute || (anySolo && !t.solo)) continue;
+      for (const e of pat.lanes[i] ?? []) {
+        if (e.step !== pos) continue;
+        sink.noteOn(i, e.note, e.vel, time);
+        pending.push({ track: i, note: e.note, on: time, off: time + Math.max(1, e.len) * dur });
       }
     }
   }
 
   function process(until: number): void {
-    if (!state) return;
-    const out: Out[] = [];
-    for (let i = 0; i < tracks.length; i++) {
-      const ts = tracks[i];
-      if (!ts) continue;
-      for (;;) {
-        const end = ts.next ? ts.next.start : Infinity;
-        if (ts.cur) emitVoice(i, ts, ts.cur, Math.min(until, end), out);
-        if (!ts.next || ts.next.start >= until) break;
-        cut(i, ts, ts.next.start, out); // replaced clip stops when its replacement starts
-        ts.cur = ts.next;
-        ts.next = null;
-      }
-      const keep: Pending[] = [];
-      for (const p of ts.pending) {
-        if (p.off < until) out.push({ time: p.off, off: true, track: i, note: p.note, vel: 0 });
-        else keep.push(p);
-      }
-      ts.pending = keep;
+    if (!running || !state) return;
+    while (nextTime < until - EPS) {
+      const time = nextTime;
+      flushOffs(time); // offs at or before this step go out before its ons
+      atStep(state);
+      fresh = false;
+      const s = state;
+      const dur = stepSeconds(s.project.tempo);
+      const bars = patternOf(s, pattern)?.bars ?? 1;
+      scheduleStep(s, time, dur);
+      history.push({
+        pattern,
+        step: pos,
+        bar: Math.floor(pos / STEPS_PER_BAR),
+        stepInBar: pos % STEPS_PER_BAR,
+        bars,
+        time,
+        stepDur: dur,
+      });
+      pos += 1;
+      nextTime = time + dur;
     }
-    flush(out);
-  }
-
-  function stopTrack(i: number, time: number, out: Out[]): void {
-    const ts = tracks[i];
-    if (!ts) return;
-    ts.cur = null;
-    ts.next = null;
-    cut(i, ts, time, out);
+    flushOffs(until - EPS * 2);
+    const keepFrom = clock() - HISTORY_SECONDS;
+    let drop = 0;
+    while (drop < history.length - 1 && history[drop + 1].time <= keepFrom) drop++;
+    if (drop) history = history.slice(drop);
   }
 
   function stop(time: number = clock()): void {
-    const out: Out[] = [];
-    for (let i = 0; i < tracks.length; i++) stopTrack(i, time, out);
-    transportStart = null;
-    flush(out);
+    const live = pending;
+    pending = [];
+    running = false;
+    history = [];
+    live.sort((a, b) => Math.min(a.off, time) - Math.min(b.off, time) || a.track - b.track);
+    for (const p of live) sink.noteOff(p.track, p.note, Math.max(p.on, Math.min(p.off, time)));
   }
 
   function setState(next: SessionState): void {
     state = next;
-    const now = clock();
     if (!next.playing) {
-      stop(now);
+      if (running) stop(clock());
       return;
     }
-    if (transportStart === null) transportStart = now;
-    const out: Out[] = [];
-    const count = Math.max(next.project.tracks.length, tracks.length);
-    for (let i = 0; i < count; i++) {
-      const scene = next.clipPlay[i] ?? null;
-      const clip = scene === null ? null : (next.project.tracks[i]?.clips[scene] ?? null);
-      if (scene === null || !clip) {
-        stopTrack(i, now, out); // empty cell: stop immediately
-        continue;
-      }
-      const ts = trackState(i);
-      const same = (v: Voice | null) => v !== null && v.scene === scene && v.sync === clip.sync;
-      if (same(ts.next)) continue; // already queued
-      if (same(ts.cur)) {
-        ts.next = null; // back to the running clip: drop the queued replacement
-        continue;
-      }
-      const start = clip.sync ? nextBar(now, next.project.tempo) : now;
-      const voice: Voice = { scene, sync: clip.sync, start, cursor: start };
-      if (ts.cur) ts.next = voice;
-      else ts.cur = voice;
+    if (!running) {
+      running = true;
+      pattern = next.project.current;
+      pos = 0;
+      nextTime = clock();
+      history = [];
+      fresh = true;
     }
-    flush(out);
   }
 
-  function loopPosition(track: number, time: number = clock()): number | null {
-    const ts = tracks[track];
-    if (!ts || !state) return null;
-    const v = ts.next && ts.next.start <= time ? ts.next : ts.cur;
-    if (!v || time < v.start) return null;
-    const clip = state.project.tracks[track]?.clips[v.scene];
-    if (!clip) return null;
-    const len = viewOf(clip, state.project.tempo).loopLength;
-    if (!(len > 0)) return null;
-    return (((time - v.start) % len) + len) % len;
+  function position(time: number = clock()): Position | null {
+    if (!running) return null;
+    for (let i = history.length - 1; i >= 0; i--) {
+      if (history[i].time <= time + EPS) return history[i];
+    }
+    return null;
   }
 
-  return { setState, loopPosition, tick: () => process(clock() + lookahead), process, stop };
+  return { setState, tick: () => process(clock() + lookahead), process, position, stop };
 }
