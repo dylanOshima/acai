@@ -3,16 +3,11 @@ import { OfflineAudioContext } from 'node-web-audio-api';
 import fm4 from '../plugins/fm4';
 import { createEngine, type Engine } from '../src/engine/engine';
 import { createPluginRegistry } from '../src/engine/plugins';
-import { createScheduler } from '../src/engine/scheduler';
 import { createSession, reduce, type SessionState } from '../src/session/session';
-import type { Clip, EffectPlugin, InstrumentPlugin, Plugin, PluginSlot } from '../src/types';
+import type { Track } from '../src/model';
+import type { EffectPlugin, InstrumentPlugin, Plugin, PluginSlot } from '../src/types';
 
 const SR = 44100;
-
-const clip = (o: Partial<Clip> = {}): Clip => ({
-  length: 2, events: [{ t: 0.5, dur: 0.3, note: 60, vel: 100 }],
-  volume: 1, sync: false, quantize: 0, lengthScale: 1, transpose: 0, ...o,
-});
 
 // Fixture effect: a plain gain with one param (no effect plugins are built in yet).
 const calls: string[] = [];
@@ -56,25 +51,23 @@ async function rig(seconds: number, plugins: Plugin[] = [fm4, fxGain]) {
   return { ctx, engine, render };
 }
 
-/** Offline render of a launched state: the scheduler feeds the engine sink. */
-function schedule(engine: Engine, state: SessionState, seconds: number) {
-  engine.setState(state);
-  const sched = createScheduler({ clock: () => 0, sink: engine.sink });
-  sched.setState(state);
-  sched.process(seconds);
-  sched.stop(seconds);
+/** Offline render: apply the state, then play a note on a track through the scheduler sink. */
+function schedule(engine: Engine, state: SessionState, _seconds: number, track = 0) {
+  engine.setState(state, 0);
+  engine.sink.noteOn(track, 60, 100, 0.5);
+  engine.sink.noteOff(track, 60, 0.8);
 }
 
-function withTrack(state: SessionState, track: number, patch: { instrument?: PluginSlot; effects?: (PluginSlot | null)[]; volume?: number }): SessionState {
+function withTrack(state: SessionState, track: number, patch: Partial<Track>): SessionState {
   const tracks = state.project.tracks.map((t, i) => (i === track ? { ...t, ...patch } : t));
   return { ...state, project: { ...state.project, tracks } };
 }
 
-function launched(track = 0, c: Clip = clip()): SessionState {
-  let s = createSession();
-  s = reduce(s, { type: 'setClip', track, scene: 0, clip: c });
-  return reduce(s, { type: 'launchScene', scene: 0 });
-}
+const launched = (track = 0): SessionState => {
+  let s: SessionState = { ...createSession(), selectedTrack: track };
+  for (let t = 0; t < s.project.tracks.length; t++) s = withTrack(s, t, { instrument: { id: 'fm4', params: {} } });
+  return s;
+};
 
 const peak = (buf: Float32Array, from: number, to: number) => {
   let m = 0;
@@ -83,6 +76,57 @@ const peak = (buf: Float32Array, from: number, to: number) => {
 };
 
 describe('engine', () => {
+  it('analysis taps: per-track and master time domain are 2048 samples and non-zero after a note renders', async () => {
+    const { engine, render } = await rig(1);
+    schedule(engine, launched(), 1);
+    await render();
+    const td = engine.analysis.timeDomain('A');
+    expect(td).toBeInstanceOf(Float32Array);
+    expect(td).toHaveLength(2048);
+    expect(td.some((v) => v !== 0)).toBe(true);
+    expect(engine.analysis.timeDomain().some((v) => v !== 0)).toBe(true);
+    expect(engine.analysis.timeDomain('B').every((v) => v === 0)).toBe(true);
+    expect(engine.analysis.spectrum('A')).toHaveLength(1024);
+    expect(engine.analysis.sampleRate).toBe(SR);
+    expect(engine.analysis.timeDomain('Z')).toHaveLength(2048);
+  });
+
+  it('mute zeroes a track; solo silences the others', async () => {
+    const muted = await rig(2);
+    schedule(muted.engine, withTrack(launched(), 0, { mute: true }), 2);
+    expect(peak(await muted.render(), 0, 2)).toBe(0);
+    expect(muted.engine.analysis.timeDomain('A').every((v) => v === 0)).toBe(true);
+
+    const solo = await rig(2);
+    schedule(solo.engine, withTrack(launched(), 1, { solo: true }), 2);
+    expect(peak(await solo.render(), 0, 2)).toBe(0);
+
+    const soloSelf = await rig(2);
+    schedule(soloSelf.engine, withTrack(launched(), 0, { solo: true }), 2);
+    expect(peak(await soloSelf.render(), 0.5, 0.8)).toBeGreaterThan(0.05);
+  });
+
+  it('setParam by id reaches the instrument; hold forwards only where implemented', async () => {
+    const log: string[] = [];
+    const holder: InstrumentPlugin = {
+      ...spyPlugin('holder', log),
+      create(ctx) {
+        const inst = spyPlugin('holder', log).create(ctx);
+        inst.hold = (on, t) => log.push(`hold ${on} ${t}`);
+        return inst;
+      },
+    };
+    const { engine } = await rig(0.1, [fm4, holder, spyPlugin('plain', [])]);
+    let s = withTrack(createSession(), 0, { instrument: { id: 'holder', params: {} } });
+    s = withTrack(s, 1, { instrument: { id: 'plain', params: {} } });
+    engine.setState(s);
+    log.length = 0;
+    engine.setParam(0, 'p', 0.4, 1);
+    engine.hold(0, true, 2);
+    expect(log).toEqual(['param p 0.4', 'hold true 2']);
+    expect(() => { engine.hold(1, true); engine.setParam(7, 'x', 1); engine.hold(99, false); }).not.toThrow();
+  });
+
   it('renders a fixture project offline: silent before the note, audible while it plays', async () => {
     const { engine, render } = await rig(2);
     schedule(engine, launched(), 2);
@@ -136,8 +180,8 @@ describe('engine', () => {
 
   it('keeps tracks separate', async () => {
     const { engine, render } = await rig(2);
-    // the clip is on track 3; muting track 0 must not affect it
-    schedule(engine, withTrack(launched(3), 0, { volume: 0 }), 2);
+    // the note is on track 3; silencing track 0 must not affect it
+    schedule(engine, withTrack(launched(3), 0, { volume: 0 }), 2, 3);
     expect(peak(await render(), 0.5, 0.8)).toBeGreaterThan(0.05);
   });
 

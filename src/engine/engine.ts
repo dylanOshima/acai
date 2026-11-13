@@ -1,6 +1,7 @@
 import type { SessionState } from '../session/session';
 import type { EffectInstance, EffectPlugin, InstrumentInstance, InstrumentPlugin, PluginSlot } from '../types';
 import { EFFECT_SLOTS } from '../types';
+import { TRACK_LETTERS } from '../session/session';
 import type { PluginRegistry } from './plugins';
 import type { SchedulerSink } from './scheduler';
 
@@ -32,6 +33,17 @@ export type Engine = {
   livePitchBend(value: number, time?: number): void;
   /** Forward the mod wheel (0..1) to the selected track's instrument, if it supports it. */
   liveMod(value: number, time?: number): void;
+  /** Live analysis taps (post track gain / mute / solo; no letter = master). Buffers are reused between calls. */
+  analysis: {
+    timeDomain(track?: string): Float32Array;
+    /** magnitude in dB, fftSize / 2 bins */
+    spectrum(track?: string): Float32Array;
+    sampleRate: number;
+  };
+  /** Set an instrument param by id on a track, bypassing the session (e.g. a lesson widget). */
+  setParam(track: number, id: string, value: number, time?: number): void;
+  /** Forward hold(on) to the track's instrument if it implements it (lab drone). */
+  hold(track: number, on: boolean, time?: number): void;
   /** allNotesOff on every instrument. */
   stopAll(): void;
   /** Current fallback / missing-plugin warnings, one per affected slot. */
@@ -55,29 +67,54 @@ type Chain = {
   instrument: Hosted<InstrumentPlugin, InstrumentInstance>;
   effects: Hosted<EffectPlugin, EffectInstance>[];
   gain: GainNode;
+  tap: AnalyserNode;
   volume: number;
+  /** gain currently applied: volume, or 0 when muted / not soloed */
+  level: number;
 };
+
+export const FFT_SIZE = 2048;
 
 const empty = <P, I>(): Hosted<P, I> => ({ slot: null, id: null, plugin: null, instance: null, params: {}, warning: null });
 
 export function createEngine(ctx: BaseAudioContext, registry: PluginRegistry): Engine {
   const master = ctx.createGain();
+  const masterTap = makeTap();
+  master.connect(masterTap);
   master.connect(ctx.destination);
   const chains: Chain[] = [];
   let selected = 0;
   /** live note -> track it was started on */
   const live = new Map<number, number>();
 
+  function makeTap(): AnalyserNode {
+    const a = ctx.createAnalyser();
+    a.fftSize = FFT_SIZE;
+    return a;
+  }
+
+  const timeBufs = new Map<AnalyserNode, Float32Array>();
+  const specBufs = new Map<AnalyserNode, Float32Array>();
+  function tapOf(letter?: string): AnalyserNode | null {
+    if (letter === undefined) return masterTap;
+    const i = TRACK_LETTERS.indexOf(letter.toUpperCase());
+    return i < 0 ? null : (chains[i]?.tap ?? null);
+  }
+
   function chainOf(i: number): Chain {
     let c = chains[i];
     if (!c) {
       const gain = ctx.createGain();
-      gain.connect(master);
+      const tap = makeTap();
+      gain.connect(tap);
+      tap.connect(master);
       c = chains[i] = {
         instrument: empty(),
         effects: Array.from({ length: EFFECT_SLOTS }, () => empty<EffectPlugin, EffectInstance>()),
         gain,
+        tap,
         volume: 1,
+        level: 1,
       };
     }
     return c;
@@ -158,6 +195,7 @@ export function createEngine(ctx: BaseAudioContext, registry: PluginRegistry): E
 
   function setState(state: SessionState, time: number = ctx.currentTime): void {
     selected = state.selectedTrack;
+    const anySolo = state.project.tracks.some((t) => t.solo);
     state.project.tracks.forEach((track, i) => {
       const known = chains[i] !== undefined;
       const c = chainOf(i);
@@ -166,12 +204,15 @@ export function createEngine(ctx: BaseAudioContext, registry: PluginRegistry): E
         if (syncEffect(i, s, c.effects[s], track.effects[s] ?? null, time)) dirty = true;
       }
       if (dirty) rewire(c);
+      const audible = anySolo ? track.solo : !track.mute;
+      const level = audible ? track.volume : 0;
       if (!known) {
-        c.gain.gain.value = track.volume;
-      } else if (c.volume !== track.volume) {
-        c.gain.gain.setValueAtTime(track.volume, time);
+        c.gain.gain.value = level;
+      } else if (c.level !== level) {
+        c.gain.gain.setValueAtTime(level, time);
       }
       c.volume = track.volume;
+      c.level = level;
     });
   }
 
@@ -199,6 +240,31 @@ export function createEngine(ctx: BaseAudioContext, registry: PluginRegistry): E
     liveMod(value, time = ctx.currentTime) {
       instrumentOf(selected)?.mod?.(value, time);
     },
+    analysis: {
+      sampleRate: ctx.sampleRate,
+      timeDomain(track) {
+        const tap = tapOf(track);
+        let buf = tap ? timeBufs.get(tap) : undefined;
+        if (!tap) return new Float32Array(FFT_SIZE);
+        if (!buf) timeBufs.set(tap, (buf = new Float32Array(FFT_SIZE)));
+        tap.getFloatTimeDomainData(buf as Float32Array<ArrayBuffer>);
+        return buf;
+      },
+      spectrum(track) {
+        const tap = tapOf(track);
+        if (!tap) return new Float32Array(FFT_SIZE / 2).fill(-Infinity);
+        let buf = specBufs.get(tap);
+        if (!buf) specBufs.set(tap, (buf = new Float32Array(tap.frequencyBinCount)));
+        tap.getFloatFrequencyData(buf as Float32Array<ArrayBuffer>);
+        return buf;
+      },
+    },
+    setParam(track, id, value, time = ctx.currentTime) {
+      instrumentOf(track)?.setParam(id, value, time);
+    },
+    hold(track, on, time = ctx.currentTime) {
+      instrumentOf(track)?.hold?.(on, time);
+    },
     stopAll() {
       live.clear();
       for (const c of chains) c?.instrument.instance?.allNotesOff();
@@ -213,10 +279,14 @@ export function createEngine(ctx: BaseAudioContext, registry: PluginRegistry): E
         c.instrument.instance?.dispose();
         for (const e of c.effects) e.instance?.dispose();
         c.gain.disconnect();
+        c.tap.disconnect();
       }
       chains.length = 0;
       live.clear();
       master.disconnect();
+      masterTap.disconnect();
+      timeBufs.clear();
+      specBufs.clear();
     },
   };
 }
