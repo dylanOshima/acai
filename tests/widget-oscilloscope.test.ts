@@ -22,6 +22,23 @@ describe('oscilloscope widget', () => {
     expect(risingCrossings(computedPoints(base, 10))).toBe(Math.round((10 * 220) / 1000));
     expect(risingCrossings(computedPoints({ ...base, frequencyHz: 440 }, 10))).toBe(4);
   });
+  it('declares bindable filter props (cutoff, reso, ftype)', () => {
+    for (const k of ['cutoff', 'reso', 'ftype']) expect(osc.props[k]?.bindable).toBe(true);
+  });
+  it('computed mode applies the lab filter: a low cutoff rounds a buzzy wave towards its first cycle shape', () => {
+    const saw = { ...base, frequencyHz: 110, wave: 3 };
+    const open = computedPoints(saw, 20);
+    const closed = computedPoints({ ...saw, cutoff: 150, reso: 0, ftype: 0 }, 20);
+    // Largest jump between neighbouring samples: the saw's drop is steep when open, gentle when filtered.
+    const steep = (pts: { v: number }[]) => Math.max(...pts.slice(1).map((p, i) => Math.abs(p.v - pts[i].v)));
+    expect(steep(closed)).toBeLessThan(steep(open) / 4);
+    // Defaults (no filter props) draw the same as a fully open low-pass.
+    expect(computedPoints({ ...saw, cutoff: 20000, reso: 0, ftype: 0 }, 20)).toEqual(open);
+  });
+  it('computed mode high-pass removes the low part: a sine far below the cutoff almost vanishes', () => {
+    const pts = computedPoints({ ...base, frequencyHz: 110, cutoff: 2000, reso: 0, ftype: 1 }, 20);
+    expect(Math.max(...pts.map((p) => Math.abs(p.v)))).toBeLessThan(0.01);
+  });
   it('period marker is 1000/f ms', () => {
     expect(periodMarker(220).widthMs).toBeCloseTo(1000 / 220, 9);
   });

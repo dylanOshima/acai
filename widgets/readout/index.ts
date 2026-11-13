@@ -54,6 +54,8 @@ const readout: WidgetModule = {
     frequencyHz: { kind: 'number', default: 440, bindable: true },
     // Which fields to show, in display order. Declared as an enum list: PropSchema has no array kind.
     fields: { kind: 'enum', values: [...FIELDS], default: [...FIELDS] },
+    // Optional heading that says what the number is (e.g. "Cutoff"). Plain text.
+    title: { kind: 'string' },
   },
   concepts: (props) => [...new Set(visibleFields(props).map((f) => CONCEPTS[f]))],
   mount(el, ctx) {
@@ -66,6 +68,13 @@ const readout: WidgetModule = {
       const hz = idle ? NaN : Number(props.frequencyHz);
       const fields = visibleFields(props);
       el.replaceChildren();
+      if (typeof props.title === 'string' && props.title) {
+        const title = doc.createElement('div');
+        title.className = 'readout-title';
+        title.style.color = ctx.theme.dim;
+        title.textContent = props.title;
+        el.appendChild(title);
+      }
       for (const field of fields) {
         const row = doc.createElement('div');
         row.className = 'readout-field';
@@ -82,9 +91,13 @@ const readout: WidgetModule = {
       }
     };
 
-    render(ctx.props);
+    let current: Record<string, unknown> = { ...ctx.props };
+    render(current);
     return {
-      update: render,
+      update(next) {
+        current = { ...current, ...next };
+        render(current);
+      },
       destroy() {
         el.replaceChildren();
       },

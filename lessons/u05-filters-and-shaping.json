@@ -1,0 +1,870 @@
+{
+  "protocol": 1,
+  "id": "u05-filters-and-shaping",
+  "unit": "u05",
+  "title": "Filters & Sound Shaping",
+  "objective": "Shape a tone with low-pass and high-pass filters, resonance and an LFO, and tell the cutoff apart from damping and the fade after letting go.",
+  "concepts": [
+    "filter",
+    "low-pass",
+    "high-pass",
+    "cutoff",
+    "resonance",
+    "lfo",
+    "damping"
+  ],
+  "prerequisites": [
+    "u01-sound-as-a-wave"
+  ],
+  "competence": "understand",
+  "setup": {
+    "selectTrack": "A",
+    "instrument": {
+      "track": "A",
+      "id": "lab",
+      "params": {
+        "wave": 3,
+        "follow": 0,
+        "freq": 110,
+        "amp": 0.8,
+        "phase": 0,
+        "cutoff": 20000,
+        "reso": 0,
+        "ftype": 0,
+        "lfoDepth": 0
+      }
+    },
+    "transport": "stopped"
+  },
+  "unlocks": [
+    "param.lab.cutoff",
+    "param.lab.reso",
+    "param.lab.ftype",
+    "param.lab.lfoRate",
+    "param.lab.lfoDepth",
+    "param.lab.lfoTarget",
+    "view.fx",
+    "effect.filter"
+  ],
+  "finish": {
+    "set": [
+      {
+        "target": "track.A.param.follow",
+        "value": 1
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "hear",
+      "kind": "hear",
+      "title": "Hear a buzzy tone",
+      "body": "Listen to this buzzy tone. The scope draws it: a slope that climbs, then a steep drop, over and over.\nThat steep drop holds lots of fine detail. It is what makes the tone sound bright.",
+      "widgets": [
+        {
+          "id": "scope",
+          "type": "oscilloscope",
+          "props": {
+            "mode": "computed",
+            "windowMs": 20
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz",
+            "amplitude": "track.A.param.amp",
+            "wave": "track.A.param.wave",
+            "cutoff": "track.A.param.cutoff",
+            "reso": "track.A.param.reso",
+            "ftype": "track.A.param.ftype"
+          }
+        }
+      ],
+      "highlight": [
+        "widget:scope"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 0
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.wave",
+          "value": 3
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.freq",
+          "value": 110
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.amp",
+          "value": 0.8
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.lfoDepth",
+          "value": 0
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.cutoff",
+          "value": 20000
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.reso",
+          "value": 0
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.ftype",
+          "value": 0
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": true
+        }
+      ]
+    },
+    {
+      "id": "predict-dark",
+      "kind": "predict",
+      "title": "Make a guess",
+      "body": "Before you try it: what will happen if we take away only the brightest, finest part of this tone? Pick an answer with the pads.",
+      "modifiers": [
+        {
+          "type": "drone",
+          "track": "A",
+          "on": true
+        }
+      ],
+      "quiz": {
+        "question": "Take away the brightest part. What happens?",
+        "choices": [
+          "It sounds darker and smoother",
+          "It sounds higher",
+          "It stops"
+        ]
+      },
+      "check": {
+        "op": "quiz",
+        "result": "answered"
+      },
+      "advance": "manual"
+    },
+    {
+      "id": "low-pass",
+      "kind": "modify",
+      "title": "Turn the tone darker",
+      "body": "Turn **K5** slowly to the left. Listen as the tone gets darker and smoother. Watch the steep drop on the scope round off.",
+      "introduces": [
+        "filter",
+        "low-pass",
+        "cutoff"
+      ],
+      "grant": [
+        "param.lab.cutoff"
+      ],
+      "highlight": [
+        "knob.5",
+        "widget:scope"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.ftype",
+          "value": 0
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.reso",
+          "value": 0
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.cutoff",
+          "value": 8000
+        },
+        {
+          "type": "limit",
+          "target": "track.A.param.cutoff",
+          "min": 150,
+          "max": 8000
+        },
+        {
+          "type": "knobAssign",
+          "knob": 5,
+          "target": "track.A.param.cutoff"
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": true
+        }
+      ],
+      "check": {
+        "op": "changedBy",
+        "target": "track.A.param.cutoff",
+        "ratio": 4
+      },
+      "hints": [
+        {
+          "afterS": 20,
+          "text": "K5 is the first knob on the bottom row. Turn it a long way to the left."
+        }
+      ],
+      "reveal": "K5 moves a **filter**: it removes part of the sound. This is a **low-pass filter**. The lows pass through, and the highs above its **cutoff** are cut away."
+    },
+    {
+      "id": "same-pitch",
+      "kind": "observe",
+      "title": "Darker, or lower?",
+      "body": "Look at the scope and count the cycles. You can still turn **K5** to compare. Did the tone get lower in pitch, or only darker?",
+      "highlight": [
+        "widget:scope"
+      ],
+      "modifiers": [
+        {
+          "type": "limit",
+          "target": "track.A.param.cutoff",
+          "min": 150,
+          "max": 8000
+        },
+        {
+          "type": "knobAssign",
+          "knob": 5,
+          "target": "track.A.param.cutoff"
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": true
+        }
+      ],
+      "quiz": {
+        "question": "With a low cutoff, did the pitch go down?",
+        "choices": [
+          "No, the pitch stayed the same",
+          "Yes, it got lower"
+        ],
+        "answer": 0,
+        "feedback": {
+          "correct": "Right. The cycles keep the same width, so the frequency did not change.",
+          "incorrect": "Look again: the cycles keep the same width. Only the brightness changed."
+        }
+      },
+      "check": {
+        "op": "quiz",
+        "result": "correct"
+      },
+      "reveal": "The cutoff changes brightness, not pitch. The frequency of the tone stays where it was."
+    },
+    {
+      "id": "high-pass",
+      "kind": "modify",
+      "title": "Flip the filter",
+      "body": "The filter now works the other way round. Turn **K5** slowly to the right. Listen as the deep, full part drains away and the tone turns thin.",
+      "introduces": [
+        "high-pass"
+      ],
+      "grant": [
+        "param.lab.ftype"
+      ],
+      "highlight": [
+        "knob.5",
+        "widget:scope"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.ftype",
+          "value": 1
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.reso",
+          "value": 0
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.cutoff",
+          "value": 60
+        },
+        {
+          "type": "limit",
+          "target": "track.A.param.cutoff",
+          "min": 60,
+          "max": 3000
+        },
+        {
+          "type": "knobAssign",
+          "knob": 5,
+          "target": "track.A.param.cutoff"
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": true
+        }
+      ],
+      "check": {
+        "op": "changedBy",
+        "target": "track.A.param.cutoff",
+        "ratio": 4
+      },
+      "hints": [
+        {
+          "afterS": 20,
+          "text": "Turn K5 a long way to the right."
+        }
+      ],
+      "reveal": "This is a **high-pass filter**. The highs pass through, and the lows below the cutoff are cut away."
+    },
+    {
+      "id": "resonance",
+      "kind": "modify",
+      "title": "Add a ring",
+      "body": "Back to the low-pass filter, with the cutoff held still. Turn **K6** to the right. Listen for a whistling ring, and watch ripples appear on the scope.",
+      "introduces": [
+        "resonance"
+      ],
+      "grant": [
+        "param.lab.reso"
+      ],
+      "highlight": [
+        "knob.6",
+        "widget:scope"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.ftype",
+          "value": 0
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.cutoff",
+          "value": 700
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.reso",
+          "value": 0
+        },
+        {
+          "type": "limit",
+          "target": "track.A.param.reso",
+          "min": 0,
+          "max": 15
+        },
+        {
+          "type": "knobAssign",
+          "knob": 6,
+          "target": "track.A.param.reso"
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": true
+        }
+      ],
+      "check": {
+        "op": "changedBy",
+        "target": "track.A.param.reso",
+        "delta": 8
+      },
+      "hints": [
+        {
+          "afterS": 20,
+          "text": "K6 is next to K5. Turn it most of the way to the right."
+        }
+      ],
+      "reveal": "That boost is **resonance**. The filter makes the sound right at its cutoff louder, so that part rings out."
+    },
+    {
+      "id": "lfo",
+      "kind": "modify",
+      "title": "Make it wobble",
+      "body": "Now a helper moves the cutoff up and down for you, over and over. Turn **K7** to make the wobble faster or slower. The number shows how many wobbles happen each second.",
+      "introduces": [
+        "lfo"
+      ],
+      "grant": [
+        "param.lab.lfoRate",
+        "param.lab.lfoDepth",
+        "param.lab.lfoTarget"
+      ],
+      "widgets": [
+        {
+          "id": "live",
+          "type": "oscilloscope",
+          "props": {
+            "mode": "measured",
+            "windowMs": 20,
+            "track": "A"
+          }
+        },
+        {
+          "id": "rate",
+          "type": "readout",
+          "props": {
+            "fields": [
+              "hz"
+            ],
+            "title": "Wobbles per second"
+          },
+          "bind": {
+            "frequencyHz": "track.A.param.lfoRate"
+          }
+        }
+      ],
+      "highlight": [
+        "knob.7",
+        "widget:rate"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.ftype",
+          "value": 0
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.cutoff",
+          "value": 800
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.reso",
+          "value": 8
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.lfoTarget",
+          "value": 1
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.lfoDepth",
+          "value": 0.6
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.lfoRate",
+          "value": 1
+        },
+        {
+          "type": "limit",
+          "target": "track.A.param.lfoRate",
+          "min": 0.2,
+          "max": 8
+        },
+        {
+          "type": "knobAssign",
+          "knob": 7,
+          "target": "track.A.param.lfoRate"
+        },
+        {
+          "type": "drone",
+          "track": "A",
+          "on": true
+        }
+      ],
+      "check": {
+        "op": "changedBy",
+        "target": "track.A.param.lfoRate",
+        "ratio": 2
+      },
+      "hints": [
+        {
+          "afterS": 20,
+          "text": "K7 is two knobs right of K5. Turn it to the right to speed up."
+        }
+      ],
+      "reveal": "The helper is an **LFO**, a low-frequency oscillator. It swings only a few times each second, too slow to hear as a pitch, so you hear a wobble."
+    },
+    {
+      "id": "damping",
+      "kind": "observe",
+      "title": "Fade while held",
+      "body": "Press and hold any key. Keep your finger down. Listen: the sound dies away by itself, the way a plucked string fades.",
+      "introduces": [
+        "damping"
+      ],
+      "widgets": [
+        {
+          "id": "live",
+          "type": "oscilloscope",
+          "props": {
+            "mode": "measured",
+            "windowMs": 20,
+            "track": "A"
+          }
+        },
+        {
+          "id": "playing",
+          "type": "readout",
+          "props": {
+            "fields": [
+              "hz"
+            ],
+            "title": "Frequency of the key you play"
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz"
+          }
+        }
+      ],
+      "highlight": [
+        "keys",
+        "widget:live"
+      ],
+      "modifiers": [
+        {
+          "type": "drone",
+          "track": "A",
+          "on": false
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.wave",
+          "value": 3
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.amp",
+          "value": 0.8
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.lfoDepth",
+          "value": 0
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.ftype",
+          "value": 0
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.reso",
+          "value": 0
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.cutoff",
+          "value": 20000
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.attack",
+          "value": 0.005
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.decay",
+          "value": 1.5
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.sustain",
+          "value": 0
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.release",
+          "value": 0.2
+        }
+      ],
+      "check": {
+        "op": "noteOn",
+        "count": 1
+      },
+      "reveal": "A plucked string loses energy as it vibrates, so it fades while it still rings. That is **damping**. The synth copies it here, and it happens while you hold the key."
+    },
+    {
+      "id": "let-go",
+      "kind": "observe",
+      "title": "Fade after letting go",
+      "body": "Now the sound stays steady while you hold a key. Play a key, hold it, then lift your finger. Listen: this fade starts only when you let go.",
+      "highlight": [
+        "keys",
+        "widget:live"
+      ],
+      "modifiers": [
+        {
+          "type": "drone",
+          "track": "A",
+          "on": false
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.wave",
+          "value": 3
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.amp",
+          "value": 0.8
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.lfoDepth",
+          "value": 0
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.ftype",
+          "value": 0
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.reso",
+          "value": 0
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.cutoff",
+          "value": 20000
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.attack",
+          "value": 0.005
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.decay",
+          "value": 0.2
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.sustain",
+          "value": 1
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.release",
+          "value": 2.5
+        }
+      ],
+      "check": {
+        "op": "noteOn",
+        "count": 1
+      },
+      "reveal": "Fading after you let go is a separate thing from damping. Neither one is the cutoff: the cutoff changes brightness, not how long a sound lasts."
+    },
+    {
+      "id": "which-one",
+      "kind": "predict",
+      "title": "Which one was it?",
+      "body": "Three things shape this sound: the cutoff, damping, and the fade after you let go. Each one changes something different.",
+      "modifiers": [
+        {
+          "type": "drone",
+          "track": "A",
+          "on": false
+        }
+      ],
+      "quiz": {
+        "question": "A sound gets darker but no quieter, and keeps going while you hold the key. What changed?",
+        "choices": [
+          "The cutoff",
+          "Damping",
+          "The fade after letting go"
+        ],
+        "answer": 0,
+        "feedback": {
+          "correct": "Yes. The cutoff changes brightness, not how long or how loud the sound is.",
+          "incorrect": "Damping and the fade both make the sound quieter over time. Darker but steady is the cutoff."
+        }
+      },
+      "check": {
+        "op": "quiz",
+        "result": "correct"
+      }
+    },
+    {
+      "id": "pluck",
+      "kind": "apply",
+      "title": "Build a plucked string",
+      "body": "Real plucked strings also get darker as they fade. Damping is already set. Turn **K5** until the cutoff reads between 400 and 1500 Hz. Play keys to listen as you go.",
+      "widgets": [
+        {
+          "id": "scope",
+          "type": "oscilloscope",
+          "props": {
+            "mode": "computed",
+            "windowMs": 20
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz",
+            "amplitude": "track.A.param.amp",
+            "wave": "track.A.param.wave",
+            "cutoff": "track.A.param.cutoff",
+            "reso": "track.A.param.reso",
+            "ftype": "track.A.param.ftype"
+          }
+        },
+        {
+          "id": "cut",
+          "type": "readout",
+          "props": {
+            "fields": [
+              "hz"
+            ],
+            "title": "Cutoff"
+          },
+          "bind": {
+            "frequencyHz": "track.A.param.cutoff"
+          }
+        }
+      ],
+      "highlight": [
+        "knob.5",
+        "widget:cut"
+      ],
+      "modifiers": [
+        {
+          "type": "drone",
+          "track": "A",
+          "on": false
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.wave",
+          "value": 3
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.amp",
+          "value": 0.8
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.lfoDepth",
+          "value": 0
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.ftype",
+          "value": 0
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.reso",
+          "value": 0
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.reso",
+          "value": 2
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.cutoff",
+          "value": 6000
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.attack",
+          "value": 0.005
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.decay",
+          "value": 1.2
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.sustain",
+          "value": 0
+        },
+        {
+          "type": "set",
+          "target": "track.A.param.release",
+          "value": 0.4
+        },
+        {
+          "type": "limit",
+          "target": "track.A.param.cutoff",
+          "min": 150,
+          "max": 6000
+        },
+        {
+          "type": "knobAssign",
+          "knob": 5,
+          "target": "track.A.param.cutoff"
+        }
+      ],
+      "check": {
+        "op": "holdFor",
+        "s": 1,
+        "cond": {
+          "op": "between",
+          "target": "track.A.param.cutoff",
+          "min": 400,
+          "max": 1500
+        }
+      },
+      "hints": [
+        {
+          "afterS": 25,
+          "text": "Turn K5 to the left until the number is between 400 and 1500 Hz."
+        }
+      ],
+      "reveal": "A low-pass filter plus damping: the tone starts a little dark and fades on its own, like a plucked string."
+    },
+    {
+      "id": "play",
+      "kind": "play",
+      "title": "Play your string",
+      "body": "Play at least four notes on the keys with your plucked string. Listen to each one fade away by itself.",
+      "widgets": [
+        {
+          "id": "scope",
+          "type": "oscilloscope",
+          "props": {
+            "mode": "computed",
+            "windowMs": 20
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz",
+            "amplitude": "track.A.param.amp",
+            "wave": "track.A.param.wave",
+            "cutoff": "track.A.param.cutoff",
+            "reso": "track.A.param.reso",
+            "ftype": "track.A.param.ftype"
+          }
+        }
+      ],
+      "highlight": [
+        "keys",
+        "widget:scope"
+      ],
+      "check": {
+        "op": "noteOn",
+        "count": 4
+      },
+      "reveal": "You shaped a sound with separate tools: a filter for brightness, damping for the fade while held, and a fade after letting go."
+    }
+  ]
+}
