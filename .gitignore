@@ -3,3 +3,5 @@ dist/
 .claude/mvp.local.md
 .DS_Store
 .claude/worktrees/
+
+.mvp/
