@@ -68,6 +68,7 @@ export type Action =
   | { type: 'setStepVel'; track: number; step: number; vel: number }
   | { type: 'setStepLen'; track: number; step: number; len: number }
   | { type: 'holdStep'; step: number; held: boolean }
+  | { type: 'setStepPage'; page: number } // bar shown in STEP view (0-based)
   // recording
   | { type: 'recPress' } // arm / disarm live record
   | { type: 'recHold'; held: boolean } // rec held modifier (hold rec + track pad clears)

@@ -298,6 +298,11 @@ export function reduce(state: SessionState, action: Action, catalog: Catalog = n
     case 'holdStep':
       if (action.held) return { ...s, heldStep: action.step };
       return s.heldStep === action.step ? { ...s, heldStep: null } : s;
+    case 'setStepPage': {
+      const page = Math.round(action.page);
+      if (!validIndex(page, currentPattern(s).bars) || page === s.stepPage) return s;
+      return { ...s, stepPage: page };
+    }
 
     // ---- recording ----
     case 'recPress':

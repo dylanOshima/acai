@@ -123,6 +123,12 @@ describe('step edit', () => {
     s = run(s, { type: 'holdStep', step: 3, held: false });
     expect(s.heldStep).toBeNull();
   });
+  it('setStepPage selects a bar within the pattern', () => {
+    const s = run(createSession(), { type: 'setPatternBars', bars: 3 }, { type: 'setStepPage', page: 2 });
+    expect(s.stepPage).toBe(2);
+    expect(run(s, { type: 'setStepPage', page: 3 }).stepPage).toBe(2);
+    expect(run(s, { type: 'setStepPage', page: -1 }).stepPage).toBe(2);
+  });
 });
 
 describe('recording and undo', () => {

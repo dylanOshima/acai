@@ -1,437 +1,414 @@
 import { describe, it, expect } from 'vitest';
 import {
   BINDABLE_ACTIONS,
+  LOCKED_LABEL,
   createControlMap,
   defaultBindings,
   deserializeBindings,
   handleControl,
+  handleNote,
   knobLabels,
-  resetBindings,
   serializeBindings,
   type ControlMapContext,
   type ControlMapState,
 } from '../src/control-map/control-map';
-import {
-  ALL_CONTROLS,
-  KNOB_CONTROLS,
-  MODES,
-  type Action,
-  type ControlEvent,
-  type ControlName,
-  type Mode,
-  type Param,
-} from '../src/types';
+import { ALL_CONTROLS, KNOB_CONTROLS, VIEWS, type Action, type ControlEvent, type ControlName, type Param, type View } from '../src/model';
 
-const param = (id: string): Param => ({ id, label: id.toUpperCase(), min: 0, max: 1, default: 0 });
-const params = (n: number, prefix: string): Param[] =>
-  Array.from({ length: n }, (_, i) => param(`${prefix}${i + 1}`));
+const param = (id: string, min = 0, max = 1): Param => ({ id, label: id.toUpperCase(), min, max, default: min });
 
-const ctx: ControlMapContext = {
-  selectedTrack: 0,
-  currentScene: 2,
-  instrumentParams: params(9, 'i'),
-  effectParams: params(8, 'e'),
+const LAB_PARAMS = ['wave', 'follow', 'freq', 'amp', 'phase', 'harmonics', 'rolloff', 'attack', 'decay'].map((id) =>
+  param(id),
+);
+const DELAY_PARAMS = ['time', 'feedback', 'mix', 'tone', 'width', 'sync', 'extra'].map((id) => param(id));
+
+/** Every feature, as with Explore-all. */
+const ALL_FEATURES = new Set<string>([
+  ...VIEWS.map((v) => `view.${v}`),
+  'track.select', 'track.mute', 'track.volume', 'track.solo',
+  'pattern.select', 'pattern.bars',
+  'step.edit', 'step.vel', 'step.len',
+  'rec.live', 'transport.tempo', 'ui.explore-all',
+  'instrument.lab', 'instrument.acid', 'instrument.fm4',
+  'effect.delay', 'effect.reverb',
+  ...LAB_PARAMS.map((p) => `param.lab.${p.id}`),
+  ...DELAY_PARAMS.map((p) => `param.delay.${p.id}`),
+]);
+
+const capsOf = (ids: Iterable<string>) => {
+  const set = new Set(ids);
+  return { has: (id: string) => set.has(id) };
 };
+const without = (...ids: string[]) => capsOf([...ALL_FEATURES].filter((id) => !ids.includes(id)));
+
+function makeCtx(over: Partial<ControlMapContext> = {}): ControlMapContext {
+  return {
+    caps: capsOf(ALL_FEATURES),
+    selectedTrack: 0,
+    stepPage: 0,
+    patternBars: 2,
+    instrumentId: 'lab',
+    instrumentParams: LAB_PARAMS,
+    effectId: 'delay',
+    effectParams: DELAY_PARAMS,
+    instruments: ['lab', 'acid', 'fm4', 'drums808'],
+    effects: ['delay', 'reverb', 'filter'],
+    learnSelection: null,
+    lesson: null,
+    ...over,
+  };
+}
 
 const press = (control: ControlName): ControlEvent => ({ control, type: 'press', velocity: 100 });
 const release = (control: ControlName): ControlEvent => ({ control, type: 'release' });
 const turn = (control: ControlName, value: number): ControlEvent => ({ control, type: 'value', value });
 
-/** Feed events in order; returns final state and the actions of the last event. */
-function run(state: ControlMapState, events: ControlEvent[], context = ctx) {
+function run(state: ControlMapState, events: ControlEvent[], ctx = makeCtx()) {
   let actions: Action[] = [];
-  for (const e of events) ({ state, actions } = handleControl(state, e, context));
+  for (const e of events) ({ state, actions } = handleControl(state, e, ctx));
   return { state, actions };
 }
 
-function inMode(mode: Mode): ControlMapState {
-  let state = createControlMap();
-  while (state.mode !== mode) state = run(state, [press('ff')]).state;
-  return state;
-}
+const inView = (view: View): ControlMapState => ({ ...createControlMap(), view });
+const act = (view: View, e: ControlEvent, ctx = makeCtx()) => handleControl(inView(view), e, ctx).actions;
 
-/** Scroll knob 1 in Map mode to the bindable action with the given id (arms learn). */
-function scrollTo(state: ControlMapState, id: string) {
-  const i = BINDABLE_ACTIONS.findIndex((b) => b.id === id);
-  expect(i).toBeGreaterThanOrEqual(0);
-  return run(state, [turn('knob.1', (i + 0.5) / BINDABLE_ACTIONS.length)]);
-}
-
-describe('default control layout', () => {
-  it('starts in Clip mode with default bindings', () => {
-    const s = createControlMap();
-    expect(s.mode).toBe('clip');
-    expect(s.bindings).toEqual(defaultBindings());
-  });
-
-  it('pad.a1-a8 select tracks 1-8', () => {
-    for (let n = 1; n <= 8; n++) {
-      const { actions } = run(createControlMap(), [press(`pad.a${n}` as ControlName)], {
-        ...ctx,
-        selectedTrack: n === 1 ? 7 : 0,
-      });
-      expect(actions).toEqual([{ type: 'selectTrack', track: n - 1 }]);
+describe('view cycling (Rew / FF)', () => {
+  it('starts in TRACK view and cycles through every view with ff', () => {
+    let state = createControlMap();
+    expect(state.view).toBe('track');
+    const seen: View[] = [];
+    for (let i = 0; i < VIEWS.length; i++) {
+      const r = run(state, [press('ff')]);
+      state = r.state;
+      expect(r.actions).toEqual([{ type: 'setView', view: state.view }]);
+      seen.push(state.view);
     }
+    expect(seen).toEqual(['step', 'sound', 'fx', 'learn', 'map', 'track']);
   });
 
-  it('tapping the already-selected track stops/restarts its clip', () => {
-    const { actions } = run(createControlMap(), [press('pad.a4')], { ...ctx, selectedTrack: 3 });
-    expect(actions).toEqual([{ type: 'toggleTrackClip', track: 3 }]);
+  it('rew goes backwards and wraps', () => {
+    const { state } = run(createControlMap(), [press('rew')]);
+    expect(state.view).toBe('map');
   });
 
-  it('pad.b1-b8 launch scenes 1-8', () => {
-    for (let n = 1; n <= 8; n++) {
-      const { actions } = run(createControlMap(), [press(`pad.b${n}` as ControlName)]);
-      expect(actions).toEqual([{ type: 'launchScene', scene: n - 1 }]);
-    }
+  it('ff skips a locked view', () => {
+    const ctx = makeCtx({ caps: without('view.step', 'view.sound') });
+    const { state } = run(createControlMap(), [press('ff')], ctx);
+    expect(state.view).toBe('fx');
   });
 
-  it('rec press emits recPress immediately plus the hold modifier; release ends the hold', () => {
-    const a = run(createControlMap(), [press('rec')]);
-    expect(a.actions).toEqual([{ type: 'recPress' }, { type: 'recHold', held: true }]);
-    expect(a.state.recHeld).toBe(true);
-    const b = run(a.state, [release('rec')]);
-    expect(b.actions).toEqual([{ type: 'recHold', held: false }]);
-    expect(b.state.recHeld).toBe(false);
-  });
-
-  it('hold rec + track pad clears that track\'s clip in the current scene', () => {
-    const { actions } = run(createControlMap(), [press('rec'), press('pad.a6')]);
-    expect(actions).toEqual([{ type: 'clearClip', track: 5, scene: 2 }]);
-    // also for the selected track: clear, not toggle
-    expect(run(createControlMap(), [press('rec'), press('pad.a1')]).actions).toEqual([
-      { type: 'clearClip', track: 0, scene: 2 },
-    ]);
-    // after release the pad selects again
-    expect(run(createControlMap(), [press('rec'), release('rec'), press('pad.a6')]).actions).toEqual([
-      { type: 'selectTrack', track: 5 },
-    ]);
-  });
-
-  it('play / stop drive the transport', () => {
-    expect(run(createControlMap(), [press('play')]).actions).toEqual([{ type: 'play' }]);
-    expect(run(createControlMap(), [press('stop')]).actions).toEqual([{ type: 'stop' }]);
-  });
-
-  it('ff / rew cycle the five modes forwards and backwards, wrapping', () => {
-    let s = createControlMap();
-    const seen: Mode[] = [s.mode];
-    for (let i = 0; i < 5; i++) {
-      const r = run(s, [press('ff')]);
-      s = r.state;
-      expect(r.actions).toEqual([{ type: 'setMode', mode: s.mode }]);
-      seen.push(s.mode);
-    }
-    expect(seen).toEqual([...MODES, 'clip']);
-    const back = run(createControlMap(), [press('rew')]);
-    expect(back.state.mode).toBe('map');
-    expect(back.actions).toEqual([{ type: 'setMode', mode: 'map' }]);
-    expect(run(back.state, [press('rew')]).state.mode).toBe('fx');
-  });
-
-  it('ignores releases of ordinary controls, presses on knobs and values on pads', () => {
-    const s = createControlMap();
-    expect(run(s, [release('pad.a2')]).actions).toEqual([]);
-    expect(run(s, [release('play')]).actions).toEqual([]);
-    expect(run(s, [press('knob.1')]).actions).toEqual([]);
-    expect(run(s, [turn('pad.a2', 0.5)]).actions).toEqual([]);
-  });
-
-  it('does not mutate the input state', () => {
-    const s = createControlMap();
-    const snapshot = JSON.stringify(s);
-    run(s, [press('ff'), press('rec'), turn('knob.1', 0.3)]);
-    expect(JSON.stringify(s)).toBe(snapshot);
+  it('stays put (no action) when no other view is unlocked', () => {
+    const ctx = makeCtx({ caps: capsOf(['view.track']) });
+    const r = run(createControlMap(), [press('ff')], ctx);
+    expect(r.state.view).toBe('track');
+    expect(r.actions).toEqual([]);
   });
 });
 
-describe('mode knobs', () => {
-  it('Clip: 1 volume, 2 sync, 3 quantize, 4 length, 5 transpose, 8 tempo; 6-7 unused', () => {
-    const s = inMode('clip');
-    const expected: (Action | null)[] = [
-      { type: 'setClipVolume', value: 0.25 },
-      { type: 'setClipSync', value: 0.25 },
-      { type: 'setClipQuantize', value: 0.25 },
-      { type: 'setClipLength', value: 0.25 },
-      { type: 'setClipTranspose', value: 0.25 },
-      null,
-      null,
-      { type: 'setTempo', value: 0.25 },
-    ];
-    KNOB_CONTROLS.forEach((k, i) => {
-      expect(run(s, [turn(k, 0.25)]).actions).toEqual(expected[i] ? [expected[i]] : []);
-    });
+describe('TRACK view', () => {
+  it('bank A selects tracks; tapping the selected track mutes it', () => {
+    expect(act('track', press('pad.a3'))).toEqual([{ type: 'selectTrack', track: 2 }]);
+    expect(act('track', press('pad.a1'))).toEqual([{ type: 'toggleMute', track: 0 }]);
   });
 
-  it('Mixer: knobs 1-8 set the volume of tracks 1-8', () => {
-    const s = inMode('mixer');
-    KNOB_CONTROLS.forEach((k, i) => {
-      expect(run(s, [turn(k, 0.6)]).actions).toEqual([{ type: 'setTrackVolume', track: i, value: 0.6 }]);
-    });
+  it('bank B queues patterns', () => {
+    expect(act('track', press('pad.b5'))).toEqual([{ type: 'queuePattern', pattern: 4 }]);
   });
 
-  it('Instrument: 1 chooses the instrument, 2-8 are its first seven params', () => {
-    const s = inMode('instrument');
-    expect(run(s, [turn('knob.1', 0.9)]).actions).toEqual([{ type: 'chooseInstrument', value: 0.9 }]);
-    for (let n = 2; n <= 8; n++) {
-      expect(run(s, [turn(`knob.${n}` as ControlName, 0.4)]).actions).toEqual([
-        { type: 'setInstrumentParam', index: n - 2, value: 0.4 },
-      ]);
-    }
+  it('knobs set track volumes', () => {
+    expect(act('track', turn('knob.6', 0.4))).toEqual([{ type: 'setTrackVolume', track: 5, value: 0.4 }]);
   });
 
-  it('Instrument: knobs past the declared params do nothing', () => {
-    const s = inMode('instrument');
-    const few = { ...ctx, instrumentParams: params(2, 'i') };
-    expect(run(s, [turn('knob.3', 0.4)], few).actions).toEqual([
-      { type: 'setInstrumentParam', index: 1, value: 0.4 },
-    ]);
-    expect(run(s, [turn('knob.4', 0.4)], few).actions).toEqual([]);
+  it('pad releases do nothing', () => {
+    expect(act('track', release('pad.a3'))).toEqual([]);
   });
 
-  it('FX: 1 chooses the slot, 2 the effect, 3-8 are its first six params', () => {
-    const s = inMode('fx');
-    expect(run(s, [turn('knob.1', 0.1)]).actions).toEqual([{ type: 'chooseEffectSlot', value: 0.1 }]);
-    expect(run(s, [turn('knob.2', 0.2)]).actions).toEqual([{ type: 'chooseEffect', value: 0.2 }]);
-    for (let n = 3; n <= 8; n++) {
-      expect(run(s, [turn(`knob.${n}` as ControlName, 0.7)]).actions).toEqual([
-        { type: 'setEffectParam', index: n - 3, value: 0.7 },
-      ]);
-    }
-    const none = { ...ctx, effectParams: [] };
-    expect(run(s, [turn('knob.3', 0.7)], none).actions).toEqual([]);
-    expect(run(s, [turn('knob.2', 0.7)], none).actions).toEqual([{ type: 'chooseEffect', value: 0.7 }]);
-  });
-
-  it('Map: knob 1 scrolls the bindable actions and arms learn; knobs 2-8 do nothing', () => {
-    const s = inMode('map');
-    const n = BINDABLE_ACTIONS.length;
-    const first = run(s, [turn('knob.1', 0)]);
-    expect(first.actions).toEqual([
-      { type: 'mapScroll', value: 0 },
-      { type: 'mapLearnStart', actionId: BINDABLE_ACTIONS[0].id },
-    ]);
-    expect(first.state.mapIndex).toBe(0);
-    expect(first.state.learn).toBe(BINDABLE_ACTIONS[0].id);
-    const last = run(s, [turn('knob.1', 1)]);
-    expect(last.state.mapIndex).toBe(n - 1);
-    expect(last.state.learn).toBe(BINDABLE_ACTIONS[n - 1].id);
-    for (let k = 2; k <= 8; k++) {
-      expect(run(s, [turn(`knob.${k}` as ControlName, 0.5)]).actions).toEqual([]);
-    }
+  it('hold Rec + track pad clears that lane', () => {
+    const r = run(inView('track'), [press('rec'), press('pad.a4')]);
+    expect(r.actions).toEqual([{ type: 'clearLane', track: 3 }]);
+    const after = run(r.state, [release('rec'), press('pad.a4')]);
+    expect(after.actions).toEqual([{ type: 'selectTrack', track: 3 }]);
   });
 });
 
-describe('Map-mode learn', () => {
-  it('lists unique ids covering the default layout, extras and the two commands', () => {
-    const ids = BINDABLE_ACTIONS.map((b) => b.id);
-    expect(new Set(ids).size).toBe(ids.length);
-    for (const id of [
-      'selectTrack.1', 'selectTrack.8', 'launchScene.1', 'launchScene.8', 'recPress', 'play', 'stop',
-      'prevMode', 'nextMode', 'undo', 'tempoFromClip', 'exportMidi', 'exportWav', 'saveProject',
-      'loadProject', 'setTempo', 'rerunSetup', 'mapResetDefaults',
-    ]) {
-      expect(ids).toContain(id);
+describe('STEP view', () => {
+  it('press holds a step (absolute within the pattern); release toggles it', () => {
+    const ctx = makeCtx({ stepPage: 1 });
+    const down = run(inView('step'), [press('pad.a3')], ctx);
+    expect(down.actions).toEqual([{ type: 'holdStep', step: 18, held: true }]);
+    expect(down.state.heldStep).toBe(18);
+    const up = run(down.state, [release('pad.a3')], ctx);
+    expect(up.actions).toEqual([
+      { type: 'holdStep', step: 18, held: false },
+      { type: 'toggleStep', track: 0, step: 18 },
+    ]);
+    expect(up.state.heldStep).toBeNull();
+  });
+
+  it('bank B covers steps 9–16', () => {
+    expect(act('step', press('pad.b8'))).toEqual([{ type: 'holdStep', step: 15, held: true }]);
+  });
+
+  it('held step + keys sets the step notes (chord); release does not toggle', () => {
+    const ctx = makeCtx({ selectedTrack: 2 });
+    let { state } = run(inView('step'), [press('pad.a2')], ctx);
+    let r = handleNote(state, 60, ctx);
+    expect(r.actions).toEqual([{ type: 'setStepNotes', track: 2, step: 1, notes: [60] }]);
+    r = handleNote(r.state, 64, ctx);
+    expect(r.actions).toEqual([{ type: 'setStepNotes', track: 2, step: 1, notes: [60, 64] }]);
+    state = r.state;
+    const up = run(state, [release('pad.a2')], ctx);
+    expect(up.actions).toEqual([{ type: 'holdStep', step: 1, held: false }]);
+  });
+
+  it('keys without a held step produce no control actions', () => {
+    expect(handleNote(inView('step'), 60, makeCtx()).actions).toEqual([]);
+  });
+
+  it('K1 bar page, K2 pattern bars, K8 tempo', () => {
+    expect(act('step', turn('knob.1', 0.99))).toEqual([{ type: 'setStepPage', page: 1 }]);
+    expect(act('step', turn('knob.1', 0))).toEqual([{ type: 'setStepPage', page: 0 }]);
+    expect(act('step', turn('knob.2', 0))).toEqual([{ type: 'setPatternBars', bars: 1 }]);
+    expect(act('step', turn('knob.2', 1))).toEqual([{ type: 'setPatternBars', bars: 16 }]);
+    expect(act('step', turn('knob.8', 0.5))).toEqual([{ type: 'setTempo', value: 0.5 }]);
+  });
+
+  it('K3 / K4 set held-step vel / len (absolute) and nothing without a held step', () => {
+    expect(act('step', turn('knob.3', 1))).toEqual([]);
+    const { state } = run(inView('step'), [press('pad.a5')]);
+    expect(run(state, [turn('knob.3', 1)]).actions).toEqual([{ type: 'setStepVel', track: 0, step: 4, vel: 127 }]);
+    expect(run(state, [turn('knob.3', 0)]).actions).toEqual([{ type: 'setStepVel', track: 0, step: 4, vel: 1 }]);
+    expect(run(state, [turn('knob.4', 0)]).actions).toEqual([{ type: 'setStepLen', track: 0, step: 4, len: 1 }]);
+    expect(run(state, [turn('knob.4', 1)]).actions).toEqual([{ type: 'setStepLen', track: 0, step: 4, len: 16 }]);
+    // editing vel suppresses the toggle on release
+    const edited = run(state, [turn('knob.3', 0.5), release('pad.a5')]);
+    expect(edited.actions).toEqual([{ type: 'holdStep', step: 4, held: false }]);
+  });
+
+  it('unassigned knobs do nothing', () => {
+    expect(act('step', turn('knob.5', 0.5))).toEqual([]);
+  });
+});
+
+describe('SOUND view', () => {
+  it('pads select track / queue pattern', () => {
+    expect(act('sound', press('pad.a2'))).toEqual([{ type: 'selectTrack', track: 1 }]);
+    expect(act('sound', press('pad.b2'))).toEqual([{ type: 'queuePattern', pattern: 1 }]);
+  });
+
+  it('K2–K8 are the first 7 unlocked params of the instrument', () => {
+    const ctx = makeCtx({ caps: without('param.lab.follow', 'param.lab.phase') });
+    expect(act('sound', turn('knob.2', 0.3), ctx)).toEqual([{ type: 'setInstrumentParam', param: 'wave', value: 0.3 }]);
+    expect(act('sound', turn('knob.3', 0.3), ctx)).toEqual([{ type: 'setInstrumentParam', param: 'freq', value: 0.3 }]);
+    expect(act('sound', turn('knob.5', 0.3), ctx)).toEqual([
+      { type: 'setInstrumentParam', param: 'harmonics', value: 0.3 },
+    ]);
+    expect(act('sound', turn('knob.8', 0.3), ctx)).toEqual([{ type: 'setInstrumentParam', param: 'decay', value: 0.3 }]);
+  });
+
+  it('a locked knob yields no action and label "· · ·"', () => {
+    const ctx = makeCtx({ caps: capsOf(['view.sound', 'instrument.lab', 'param.lab.freq', 'param.lab.amp']) });
+    expect(act('sound', turn('knob.2', 0.5), ctx)).toEqual([{ type: 'setInstrumentParam', param: 'freq', value: 0.5 }]);
+    expect(act('sound', turn('knob.4', 0.5), ctx)).toEqual([]);
+    const labels = knobLabels('sound', ctx);
+    expect(labels).toEqual(['Instrument', 'FREQ', 'AMP', LOCKED_LABEL, LOCKED_LABEL, LOCKED_LABEL, LOCKED_LABEL, LOCKED_LABEL]);
+    expect(LOCKED_LABEL).toBe('· · ·');
+  });
+
+  it('K1 chooses among unlocked instruments only (value maps to the catalog index)', () => {
+    const ctx = makeCtx({ caps: without('instrument.acid') }); // unlocked: lab, fm4 (drums808 unknown => locked)
+    expect(act('sound', turn('knob.1', 0), ctx)).toEqual([{ type: 'chooseInstrument', value: 0.5 / 4 }]);
+    expect(act('sound', turn('knob.1', 1), ctx)).toEqual([{ type: 'chooseInstrument', value: 2.5 / 4 }]);
+    const none = makeCtx({ caps: capsOf(['view.sound']) });
+    expect(act('sound', turn('knob.1', 1), none)).toEqual([]);
+    expect(knobLabels('sound', none)[0]).toBe(LOCKED_LABEL);
+  });
+});
+
+describe('FX view', () => {
+  it('K1 slot, K2 effect (unlocked only, index 0 = empty), K3–K8 effect params', () => {
+    expect(act('fx', turn('knob.1', 0.7))).toEqual([{ type: 'chooseEffectSlot', value: 0.7 }]);
+    // options: none, delay, reverb (filter locked) → catalog positions 0, 1, 2 of 4
+    expect(act('fx', turn('knob.2', 0))).toEqual([{ type: 'chooseEffect', value: 0.5 / 4 }]);
+    expect(act('fx', turn('knob.2', 1))).toEqual([{ type: 'chooseEffect', value: 2.5 / 4 }]);
+    expect(act('fx', turn('knob.3', 0.2))).toEqual([{ type: 'setEffectParam', param: 'time', value: 0.2 }]);
+    expect(act('fx', turn('knob.8', 0.2))).toEqual([{ type: 'setEffectParam', param: 'sync', value: 0.2 }]);
+  });
+
+  it('effect params of an empty slot do nothing', () => {
+    const ctx = makeCtx({ effectId: null, effectParams: [] });
+    expect(act('fx', turn('knob.3', 0.2), ctx)).toEqual([]);
+    expect(knobLabels('fx', ctx).slice(2)).toEqual(['', '', '', '', '', '']);
+  });
+
+  it('pads select track / queue pattern', () => {
+    expect(act('fx', press('pad.a8'))).toEqual([{ type: 'selectTrack', track: 7 }]);
+    expect(act('fx', press('pad.b8'))).toEqual([{ type: 'queuePattern', pattern: 7 }]);
+  });
+});
+
+describe('LEARN view', () => {
+  it('B1–B4 answer, B7 back, B8 starts the selected lesson; K1 scrolls the list', () => {
+    const ctx = makeCtx({ learnSelection: 'u01-sound-as-a-wave' });
+    expect(act('learn', press('pad.b2'), ctx)).toEqual([{ type: 'lessonAnswer', choice: 1 }]);
+    expect(act('learn', press('pad.b7'), ctx)).toEqual([{ type: 'lessonBack' }]);
+    expect(act('learn', press('pad.b8'), ctx)).toEqual([{ type: 'lessonStart', lessonId: 'u01-sound-as-a-wave' }]);
+    expect(act('learn', turn('knob.1', 0.25), ctx)).toEqual([{ type: 'learnScroll', value: 0.25 }]);
+    expect(act('learn', press('pad.a2'), ctx)).toEqual([{ type: 'selectTrack', track: 1 }]);
+  });
+
+  it('B8 is next while a lesson runs', () => {
+    expect(act('learn', press('pad.b8'), makeCtx({ lesson: {} }))).toEqual([{ type: 'lessonNext' }]);
+  });
+});
+
+describe('gating', () => {
+  it('drops events for locked features', () => {
+    const ctx = makeCtx({ caps: without('track.volume', 'pattern.select', 'track.mute', 'step.edit') });
+    expect(act('track', turn('knob.1', 0.5), ctx)).toEqual([]);
+    expect(act('track', press('pad.b1'), ctx)).toEqual([]);
+    expect(act('track', press('pad.a1'), ctx)).toEqual([]); // mute of the selected track
+    expect(act('track', press('pad.a2'), ctx)).toEqual([{ type: 'selectTrack', track: 1 }]);
+    expect(act('step', press('pad.a1'), ctx)).toEqual([]);
+    expect(knobLabels('track', ctx)).toEqual(Array(8).fill(LOCKED_LABEL));
+  });
+
+  it('Rec does nothing without rec.live', () => {
+    expect(act('track', press('rec'), makeCtx({ caps: without('rec.live') }))).toEqual([]);
+    expect(act('track', press('rec'))).toEqual([{ type: 'recPress' }, { type: 'recHold', held: true }]);
+  });
+
+  it('events in a locked current view are dropped', () => {
+    const ctx = makeCtx({ caps: without('view.sound') });
+    expect(act('sound', turn('knob.2', 0.5), ctx)).toEqual([]);
+  });
+
+  it('play / stop are always allowed', () => {
+    const ctx = makeCtx({ caps: capsOf([]) });
+    expect(act('track', press('play'), ctx)).toEqual([{ type: 'play' }]);
+    expect(act('track', press('stop'), ctx)).toEqual([{ type: 'stop' }]);
+  });
+});
+
+describe('lesson overrides', () => {
+  const lessonCtx = makeCtx({ lesson: {} });
+
+  it('B1–B4 answer, B7 back, B8 next in every view, winning over the view mapping', () => {
+    for (const view of ['track', 'step', 'sound', 'fx', 'map'] as View[]) {
+      expect(act(view, press('pad.b1'), lessonCtx)).toEqual([{ type: 'lessonAnswer', choice: 0 }]);
+      expect(act(view, press('pad.b4'), lessonCtx)).toEqual([{ type: 'lessonAnswer', choice: 3 }]);
+      expect(act(view, press('pad.b7'), lessonCtx)).toEqual([{ type: 'lessonBack' }]);
+      expect(act(view, press('pad.b8'), lessonCtx)).toEqual([{ type: 'lessonNext' }]);
     }
+    // B5/B6 keep the view mapping
+    expect(act('track', press('pad.b5'), lessonCtx)).toEqual([{ type: 'queuePattern', pattern: 4 }]);
   });
 
-  it('entering Map mode does not arm learn, so rew/ff still leave it', () => {
-    const s = inMode('map');
-    expect(s.learn).toBeNull();
-    expect(run(s, [press('ff')]).state.mode).toBe('clip');
+  it('knobAssign emits setTarget with the knob value scaled to the limit range', () => {
+    const ctx = makeCtx({
+      caps: capsOf(['view.track']), // even a locked knob: the lesson assigned it
+      lesson: { knobAssign: [{ knob: 2, target: 'track.A.param.freq', min: 110, max: 880, label: 'FREQ' }] },
+    });
+    expect(act('track', turn('knob.2', 0), ctx)).toEqual([{ type: 'setTarget', path: 'track.A.param.freq', value: 110 }]);
+    expect(act('track', turn('knob.2', 0.5), ctx)).toEqual([
+      { type: 'setTarget', path: 'track.A.param.freq', value: 495 },
+    ]);
+    expect(act('track', turn('knob.2', 1), ctx)).toEqual([{ type: 'setTarget', path: 'track.A.param.freq', value: 880 }]);
+    expect(knobLabels('track', ctx)[1]).toBe('FREQ');
+    expect(knobLabels('track', ctx)[0]).toBe(LOCKED_LABEL);
   });
 
-  it('the next touched control binds the scrolled-to action, then learn disarms', () => {
-    const armed = scrollTo(inMode('map'), 'undo').state;
-    const bound = run(armed, [press('pad.b8')]);
-    expect(bound.actions).toEqual([{ type: 'mapBind', control: 'pad.b8', action: { type: 'undo' } }]);
+  it('knobAssign without a label uses the last path segment', () => {
+    const ctx = makeCtx({ lesson: { knobAssign: [{ knob: 3, target: 'track.A.param.amp', min: 0, max: 1 }] } });
+    expect(knobLabels('sound', ctx)[2]).toBe('AMP');
+  });
+});
+
+describe('Map view: learn and bindings', () => {
+  const scrollTo = (state: ControlMapState, id: string) => {
+    const i = BINDABLE_ACTIONS.findIndex((b) => b.id === id);
+    expect(i).toBeGreaterThanOrEqual(0);
+    return run(state, [turn('knob.1', (i + 0.5) / BINDABLE_ACTIONS.length)]);
+  };
+
+  it('K1 scrolls and arms learn; the next pad press binds', () => {
+    const armed = scrollTo(inView('map'), 'play');
+    expect(armed.state.learn).toBe('play');
+    expect(armed.actions).toEqual([
+      { type: 'mapScroll', value: expect.any(Number) },
+      { type: 'mapLearnStart', actionId: 'play' },
+    ]);
+    const bound = run(armed.state, [press('pad.a1')]);
+    expect(bound.actions).toEqual([{ type: 'mapBind', control: 'pad.a1', action: { type: 'play' } }]);
+    expect(bound.state.bindings['pad.a1']).toEqual({ type: 'play' });
     expect(bound.state.learn).toBeNull();
-    expect(bound.state.bindings['pad.b8']).toEqual({ type: 'undo' });
-    // the binding works, in Map mode and after leaving it
-    expect(run(bound.state, [release('pad.b8'), press('pad.b8')]).actions).toEqual([{ type: 'undo' }]);
-    expect(run(bound.state, [press('ff'), press('pad.b8')]).actions).toEqual([{ type: 'undo' }]);
-    // other controls are untouched
-    expect(run(bound.state, [press('pad.b7')]).actions).toEqual([{ type: 'launchScene', scene: 6 }]);
+    // the learned pad overrides the view mapping
+    const back = { ...bound.state, view: 'track' as View };
+    expect(run(back, [press('pad.a1')]).actions).toEqual([{ type: 'play' }]);
   });
 
-  it('learning loadProject onto a pad makes that pad emit a bare loadProject action', () => {
-    const armed = scrollTo(inMode('map'), 'loadProject').state;
-    const bound = run(armed, [press('pad.b8')]);
-    expect(bound.actions).toEqual([{ type: 'mapBind', control: 'pad.b8', action: { type: 'loadProject' } }]);
-    expect(bound.state.bindings['pad.b8']).toEqual({ type: 'loadProject' });
-    expect(run(bound.state, [release('pad.b8'), press('pad.b8')]).actions).toEqual([{ type: 'loadProject' }]);
+  it('a value action binds to a knob, which then overrides every view', () => {
+    const armed = scrollTo(inView('map'), 'setTempo');
+    const bound = run(armed.state, [turn('knob.5', 0.1)]);
+    expect(bound.state.bindings['knob.5']).toEqual({ type: 'setTempo', value: 0 });
+    const inTrack = { ...bound.state, view: 'track' as View };
+    expect(run(inTrack, [turn('knob.5', 0.7)]).actions).toEqual([{ type: 'setTempo', value: 0.7 }]);
+    expect(knobLabels('track', makeCtx(), inTrack.bindings)[4]).toBe('Tempo');
   });
 
-  it('binding rec while armed does not start recording or a hold', () => {
-    const armed = scrollTo(inMode('map'), 'undo').state;
-    const bound = run(armed, [press('rec')]);
-    expect(bound.actions).toEqual([{ type: 'mapBind', control: 'rec', action: { type: 'undo' } }]);
-    expect(bound.state.recHeld).toBe(false);
-    expect(run(bound.state, [release('rec')]).actions).toEqual([]);
+  it('refuses a kind mismatch and a binding that removes all view changes', () => {
+    const armed = scrollTo(inView('map'), 'setTempo');
+    expect(run(armed.state, [press('pad.a1')]).actions).toEqual([]);
+    const play = scrollTo(inView('map'), 'play');
+    let state = run(play.state, [press('ff')]).state;
+    expect(state.bindings.ff).toEqual({ type: 'play' });
+    state = scrollTo(state, 'play').state;
+    expect(run(state, [press('rew')]).actions).toEqual([]);
   });
 
-  it('a value action binds to a knob and then overrides it in every mode', () => {
-    const armed = scrollTo(inMode('map'), 'setTempo').state;
-    // a pad cannot take a value action: ignored, still armed
-    const ignored = run(armed, [press('pad.a1')]);
-    expect(ignored.actions).toEqual([]);
-    expect(ignored.state.learn).toBe('setTempo');
-    const bound = run(ignored.state, [turn('knob.3', 0.5)]);
-    expect(bound.actions).toEqual([
-      { type: 'mapBind', control: 'knob.3', action: { type: 'setTempo', value: 0 } },
-    ]);
-    const mixer = run(bound.state, [press('ff'), press('ff')]).state;
-    expect(mixer.mode).toBe('mixer');
-    expect(run(mixer, [turn('knob.3', 0.8)]).actions).toEqual([{ type: 'setTempo', value: 0.8 }]);
-    expect(run(mixer, [turn('knob.2', 0.8)]).actions).toEqual([
-      { type: 'setTrackVolume', track: 1, value: 0.8 },
-    ]);
+  it('commands run instead of binding; reset restores defaults', () => {
+    const armed = scrollTo(inView('map'), 'play');
+    const custom = run(armed.state, [press('pad.a1')]).state;
+    const reset = run(scrollTo(custom, 'mapResetDefaults').state, [press('pad.a2')]);
+    expect(reset.actions).toEqual([{ type: 'mapResetDefaults' }]);
+    expect(reset.state.bindings).toEqual(defaultBindings());
+    const rerun = run(scrollTo(inView('map'), 'rerunSetup').state, [press('pad.a2')]);
+    expect(rerun.actions).toEqual([{ type: 'rerunSetup' }]);
   });
 
-  it('a trigger action cannot bind to a knob', () => {
-    const armed = scrollTo(inMode('map'), 'undo').state;
-    const r = run(armed, [turn('knob.4', 0.5)]);
-    expect(r.actions).toEqual([]);
-    expect(r.state.learn).toBe('undo');
+  it('labels show Action on K1', () => {
+    expect(knobLabels('map', makeCtx())[0]).toBe('Action');
   });
 
-  it('knob 1 always scrolls in Map mode and is never bound', () => {
-    const armed = scrollTo(inMode('map'), 'setTempo').state;
-    const r = scrollTo(armed, 'setClipVolume');
-    expect(r.state.learn).toBe('setClipVolume');
-    expect(r.state.bindings['knob.1']).toBeUndefined();
-  });
-
-  it('a remapped rec control still acts as the hold-to-clear modifier', () => {
-    const armed = scrollTo(inMode('map'), 'recPress').state;
-    const s = run(armed, [press('pad.b1'), release('pad.b1')]).state;
-    const held = run(s, [press('pad.b1')]);
-    expect(held.actions).toEqual([{ type: 'recPress' }, { type: 'recHold', held: true }]);
-    expect(run(held.state, [press('pad.a3')]).actions).toEqual([{ type: 'clearClip', track: 2, scene: 2 }]);
-    expect(run(held.state, [release('pad.b1')]).actions).toEqual([{ type: 'recHold', held: false }]);
-  });
-
-  it('refuses a bind that would leave no control for changing mode', () => {
-    let s = scrollTo(inMode('map'), 'undo').state;
-    s = run(s, [press('rew')]).state; // ff still cycles modes
-    expect(s.bindings.rew).toEqual({ type: 'undo' });
-    s = scrollTo(s, 'undo').state;
-    const r = run(s, [press('ff')]);
-    expect(r.actions).toEqual([]);
-    expect(r.state.bindings.ff).toEqual({ type: 'nextMode' });
-    expect(r.state.learn).toBe('undo');
-  });
-
-  it('"re-run setup" runs on the next touch without binding anything', () => {
-    const armed = scrollTo(inMode('map'), 'rerunSetup').state;
-    const r = run(armed, [press('pad.a1')]);
-    expect(r.actions).toEqual([{ type: 'rerunSetup' }]);
-    expect(r.state.learn).toBeNull();
-    expect(r.state.bindings).toEqual(defaultBindings());
-  });
-});
-
-describe('reset to defaults', () => {
-  it('"reset to defaults" in Map mode restores the default bindings', () => {
-    let s = scrollTo(inMode('map'), 'undo').state;
-    s = run(s, [press('pad.b8')]).state;
-    s = scrollTo(s, 'setTempo').state;
-    s = run(s, [turn('knob.3', 0.5)]).state;
-    expect(s.bindings).not.toEqual(defaultBindings());
-    s = scrollTo(s, 'mapResetDefaults').state;
-    const r = run(s, [press('pad.b8')]);
-    expect(r.actions).toEqual([{ type: 'mapResetDefaults' }]);
-    expect(r.state.bindings).toEqual(defaultBindings());
-    expect(r.state.learn).toBeNull();
-    expect(r.state.mode).toBe('map');
-    expect(run(r.state, [release('pad.b8'), press('pad.b8')]).actions).toEqual([
-      { type: 'launchScene', scene: 7 },
-    ]);
-  });
-
-  it('resetBindings() restores defaults and keeps the mode', () => {
-    let s = scrollTo(inMode('map'), 'undo').state;
-    s = run(s, [press('pad.b8')]).state;
-    const r = resetBindings(s);
-    expect(r.bindings).toEqual(defaultBindings());
-    expect(r.mode).toBe('map');
-  });
-});
-
-describe('serialisable bindings', () => {
-  it('round-trips through JSON', () => {
-    let s = scrollTo(inMode('map'), 'undo').state;
-    s = run(s, [press('pad.b8')]).state;
-    s = scrollTo(s, 'setTempo').state;
-    s = run(s, [turn('knob.3', 0.5)]).state;
-    const json = JSON.stringify(serializeBindings(s.bindings));
-    const restored = createControlMap(deserializeBindings(JSON.parse(json)));
-    expect(restored.bindings).toEqual(s.bindings);
-    expect(run(restored, [press('pad.b8')]).actions).toEqual([{ type: 'undo' }]);
-    expect(run(restored, [turn('knob.3', 0.2)]).actions).toEqual([{ type: 'setTempo', value: 0.2 }]);
-  });
-
-  it('default bindings cover every pad and transport control, and no knob', () => {
-    const d = defaultBindings();
-    for (const c of ALL_CONTROLS) {
-      if (c.startsWith('knob.')) expect(d[c]).toBeUndefined();
-      else expect(d[c]).toBeDefined();
-    }
-  });
-
-  it('falls back to defaults for garbage and drops unknown controls or actions', () => {
+  it('bindings round-trip and invalid entries are dropped', () => {
+    const b = { ...defaultBindings(), 'pad.a1': { type: 'play' } as Action, 'knob.2': { type: 'setTempo', value: 0 } as Action };
+    expect(deserializeBindings(serializeBindings(b))).toEqual(b);
+    const bad = deserializeBindings({ ...b, 'knob.3': { type: 'play' }, nonsense: { type: 'stop' }, 'pad.a2': 5 });
+    expect(bad).toEqual(b);
     expect(deserializeBindings(null)).toEqual(defaultBindings());
-    expect(deserializeBindings('nope')).toEqual(defaultBindings());
-    expect(deserializeBindings([])).toEqual(defaultBindings());
-    const cleaned = deserializeBindings({
-      'pad.a1': { type: 'undo' },
-      'pad.a2': { type: 'launchMissiles' },
-      'pad.a3': { type: 'setTempo', value: 0 }, // value action on a pad
-      'knob.2': { type: 'undo' }, // trigger action on a knob
-      'knob.4': { type: 'setTempo', value: 0 },
-      bogus: { type: 'play' },
-      rew: { type: 'prevMode' },
-    });
-    expect(cleaned).toEqual({
-      'pad.a1': { type: 'undo' },
-      'knob.4': { type: 'setTempo', value: 0 },
-      rew: { type: 'prevMode' },
-    });
+    expect(deserializeBindings({ play: { type: 'play' } })).toEqual(defaultBindings());
   });
 
-  it('falls back to defaults when stored bindings have no mode control', () => {
-    expect(deserializeBindings({ 'pad.a1': { type: 'undo' } })).toEqual(defaultBindings());
+  it('every bindable id is unique and default bindings cover transport only', () => {
+    expect(new Set(BINDABLE_ACTIONS.map((b) => b.id)).size).toBe(BINDABLE_ACTIONS.length);
+    expect(Object.keys(defaultBindings()).sort()).toEqual(['ff', 'play', 'rec', 'rew', 'stop']);
+    expect(ALL_CONTROLS.length).toBe(29);
+    expect(KNOB_CONTROLS.length).toBe(8);
   });
 });
 
 describe('knobLabels', () => {
-  it('always returns eight labels', () => {
-    for (const m of MODES) expect(knobLabels(m, ctx)).toHaveLength(8);
+  it('labels each view', () => {
+    const ctx = makeCtx();
+    expect(knobLabels('track', ctx)).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']);
+    expect(knobLabels('step', ctx)).toEqual(['Page', 'Bars', 'Vel', 'Len', '', '', '', 'Tempo']);
+    expect(knobLabels('sound', ctx)).toEqual(['Instrument', ...LAB_PARAMS.slice(0, 7).map((p) => p.label)]);
+    expect(knobLabels('fx', ctx)).toEqual(['Slot', 'Effect', ...DELAY_PARAMS.slice(0, 6).map((p) => p.label)]);
+    expect(knobLabels('learn', ctx)).toEqual(['Lessons', '', '', '', '', '', '', '']);
   });
 
-  it('labels each mode', () => {
-    expect(knobLabels('clip', ctx)).toEqual([
-      'Volume', 'Sync', 'Quantize', 'Length', 'Transpose', '', '', 'Tempo',
-    ]);
-    expect(knobLabels('mixer', ctx)).toEqual([
-      'Track 1', 'Track 2', 'Track 3', 'Track 4', 'Track 5', 'Track 6', 'Track 7', 'Track 8',
-    ]);
-    expect(knobLabels('instrument', ctx)).toEqual(['Instrument', 'I1', 'I2', 'I3', 'I4', 'I5', 'I6', 'I7']);
-    expect(knobLabels('fx', ctx)).toEqual(['Slot', 'Effect', 'E1', 'E2', 'E3', 'E4', 'E5', 'E6']);
-    expect(knobLabels('map', ctx)).toEqual(['Action', '', '', '', '', '', '', '']);
-  });
-
-  it('leaves knobs past the declared params blank', () => {
-    expect(knobLabels('instrument', { ...ctx, instrumentParams: params(1, 'i') })).toEqual([
-      'Instrument', 'I1', '', '', '', '', '', '',
-    ]);
-    expect(knobLabels('fx', { ...ctx, effectParams: [] })).toEqual(['Slot', 'Effect', '', '', '', '', '', '']);
-  });
-
-  it('shows a learned knob binding in every mode, except Map-mode knob 1', () => {
-    const bindings = { ...defaultBindings(), 'knob.1': { type: 'setTempo', value: 0 } as Action };
-    expect(knobLabels('mixer', ctx, bindings)[0]).toBe('Tempo');
-    expect(knobLabels('mixer', ctx, bindings)[1]).toBe('Track 2');
-    expect(knobLabels('map', ctx, bindings)[0]).toBe('Action');
+  it('locks step knobs whose features are missing', () => {
+    const ctx = makeCtx({ caps: without('step.vel', 'transport.tempo') });
+    expect(knobLabels('step', ctx)).toEqual(['Page', 'Bars', LOCKED_LABEL, 'Len', '', '', '', LOCKED_LABEL]);
+    expect(act('step', turn('knob.8', 0.5), ctx)).toEqual([]);
   });
 });
