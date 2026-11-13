@@ -10,7 +10,14 @@ export type Caps = { has(id: string): boolean };
 export type InputSource = 'mpk' | 'screen';
 
 export type LearnLessonState = 'available' | 'done' | 'locked' | 'error';
-export type LearnLesson = { id: string; title: string; state: LearnLessonState; error?: string };
+/** `resume`: a paused lesson's saved step index and its step count. */
+export type LearnLesson = {
+  id: string;
+  title: string;
+  state: LearnLessonState;
+  error?: string;
+  resume?: { step: number; total: number };
+};
 export type LearnUnit = { id: string; title: string; stage: string; comingSoon: boolean; lessons: LearnLesson[] };
 
 export type LessonView = { lesson: Lesson; state: LessonState; canAdvance: boolean };

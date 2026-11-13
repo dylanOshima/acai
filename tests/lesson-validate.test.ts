@@ -106,6 +106,22 @@ describe('validateLesson', () => {
     expect(validateLesson(validLesson(), opts)).toEqual([]);
   });
 
+  it('accepts a finish block and rejects a malformed one', () => {
+    const l = validLesson();
+    l.finish = { keep: ['track.A.param.freq'], set: [{ target: 'track.A.param.amp', value: 1 }] };
+    expect(validateLesson(l, opts)).toEqual([]);
+    const bad = validLesson() as unknown as Record<string, unknown>;
+    bad.finish = { keep: ['notes.active', 3], set: [{ target: 'track.Z.param.x' }] };
+    const errs = validateLesson(bad as unknown as Lesson, opts);
+    expectErrorAt(errs, '$.finish.keep[0]');
+    expectErrorAt(errs, '$.finish.keep[1]');
+    expectErrorAt(errs, '$.finish.set[0].target');
+    expectErrorAt(errs, '$.finish.set[0].value');
+    const bad2 = validLesson() as unknown as Record<string, unknown>;
+    bad2.finish = 'yes';
+    expectErrorAt(validateLesson(bad2 as unknown as Lesson, opts), '$.finish');
+  });
+
   it('rejects unknown widget type', () => {
     const l = validLesson();
     l.steps[0].widgets![0].type = 'nopescope';

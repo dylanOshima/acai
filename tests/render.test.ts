@@ -268,6 +268,19 @@ describe('LEARN list', () => {
     expect(learnSelect).toHaveBeenCalledWith('u01-sound-as-a-wave');
   });
 
+  it('shows resume (n/m) for a paused lesson', () => {
+    session.view = 'learn';
+    screen = make();
+    const long: Lesson = { ...lesson, steps: Array.from({ length: 6 }, (_, i) => ({ ...lesson.steps[0], id: `s${i}` })) };
+    const units = learnList(course, { ...lessons, 'u01-sound-as-a-wave': long }, [], { 'u01-sound-as-a-wave': 3 });
+    expect(units[0].lessons[0].resume).toEqual({ step: 3, total: 6 });
+    screen.update(model({ learn: units }));
+    expect(q('[data-lesson="u01-sound-as-a-wave"]').textContent).toContain('resume (4/6)');
+    // nothing to resume at step 1, or once done
+    expect(learnList(course, lessons, [], { 'u01-sound-as-a-wave': 0 })[0].lessons[0].resume).toBeUndefined();
+    expect(learnList(course, lessons, ['u01-sound-as-a-wave'], { 'u01-sound-as-a-wave': 3 })[0].lessons[0].resume).toBeUndefined();
+  });
+
   it('is not shown outside LEARN view', () => {
     session.view = 'track';
     screen = make();

@@ -268,6 +268,89 @@ describe('app wiring (v2)', () => {
     expect(text()).toContain('play a key');
   });
 
+  describe('lesson lifecycle (finish, pause, resume)', () => {
+    const lifeStep = (id: string, freq: number): Lesson['steps'][number] => ({
+      id, kind: 'hear', title: id, body: id,
+      modifiers: [{ type: 'set', target: 'track.A.param.freq', value: freq }, { type: 'drone', track: 'A', on: true }],
+    });
+    const lifeLesson = (n: number, extra: Partial<Lesson> = {}): Lesson => ({
+      protocol: 1, id: 'life', unit: 'u01', title: 'Life', objective: 'o', concepts: [], prerequisites: [],
+      competence: 'explore', unlocks: [],
+      setup: { selectTrack: 'A', instrument: { track: 'A', id: 'lab', params: { follow: 0 } } },
+      steps: Array.from({ length: n }, (_, i) => lifeStep(`s${i + 1}`, 200 + i * 10)),
+      ...extra,
+    });
+    const lifeLibrary = (l: Lesson) => {
+      const base = loadLibrary();
+      const library = loadLibrary({
+        courseJson: { ...base.course, stages: [{ id: 'I', title: 'x', units: [{ id: 'u01', title: 'y', lessons: ['life'] }] }] },
+        lessonJson: { life: l },
+      });
+      expect(library.lessons.life.errors).toEqual([]);
+      return library;
+    };
+    const followA = (app: App) => app.getState().project.tracks[0].instrument.params.follow;
+
+    it('completing a lesson with finish.set follow=1 leaves follow=1, no drone, and keys sound', async () => {
+      const r = await rig({ library: lifeLibrary(lifeLesson(3, { finish: { keep: ['track.A.param.freq'], set: [{ target: 'track.A.param.follow', value: 1 }] } })) });
+      r.app.dispatch({ type: 'setTarget', path: 'track.A.param.freq', value: 330 });
+      r.app.dispatch({ type: 'lessonStart', lessonId: 'life' });
+      expect(drone(r.log, 0)).toBe('hold');
+      expect(followA(r.app)).toBe(0);
+      r.app.dispatch({ type: 'lessonNext' });
+      r.app.dispatch({ type: 'lessonNext' }); // step 3 sets 220
+      r.app.dispatch({ type: 'setTarget', path: 'track.A.param.freq', value: 555 });
+      r.app.dispatch({ type: 'lessonNext' }); // complete
+      expect(r.app.status().lesson).toBeNull();
+      expect(followA(r.app)).toBe(1);
+      expect(freqA(r.app)).toBe(555); // the learner's final value is kept, not restored to 330
+      expect(drone(r.log, 0)).toBe('release');
+      expect(parseProgress(r.storage.data[PROGRESS_KEY]).started.life).toBeUndefined();
+      expect(r.root.textContent).not.toContain('Lesson paused');
+      // audible: a key press reaches the lab instrument on track A
+      r.noteOn(64);
+      expect(r.log.at(-1)).toMatchObject({ track: 0, what: 'on', note: 64 });
+    });
+
+    it('exiting at step 4 restores params, stops the drone, shows the banner; lessonStart resumes at step 4', async () => {
+      const r = await rig({ library: lifeLibrary(lifeLesson(6)) });
+      r.app.dispatch({ type: 'setTarget', path: 'track.A.param.freq', value: 330 });
+      r.app.dispatch({ type: 'lessonStart', lessonId: 'life' });
+      for (let i = 0; i < 3; i++) r.app.dispatch({ type: 'lessonNext' });
+      expect(r.app.status().lesson).toEqual({ id: 'life', step: 3 });
+      expect(freqA(r.app)).toBe(230);
+      r.app.dispatch({ type: 'lessonExit' });
+      expect(r.app.status().lesson).toBeNull();
+      expect(freqA(r.app)).toBe(330);
+      expect(drone(r.log, 0)).toBe('release');
+      expect(r.root.querySelector('.banner.lesson-paused')?.textContent).toBe('Lesson paused at step 4 · the tone stopped · resume from LEARN');
+      expect(parseProgress(r.storage.data[PROGRESS_KEY]).started.life).toBe(3);
+      r.app.dispatch({ type: 'setView', view: 'learn' });
+      expect(r.root.querySelector('.learn-panel [data-lesson="life"]')?.textContent).toContain('resume (4/6)');
+      // keys still sound after exit
+      r.noteOn(62);
+      expect(r.log.at(-1)).toMatchObject({ track: 0, what: 'on', note: 62 });
+
+      r.app.dispatch({ type: 'lessonStart', lessonId: 'life' });
+      expect(r.app.status().lesson).toEqual({ id: 'life', step: 3 });
+      expect(freqA(r.app)).toBe(230);
+      expect(drone(r.log, 0)).toBe('hold'); // the step's drone is back
+      expect(r.root.querySelector('.banner.lesson-paused')).toBeNull();
+
+      // the pause survives a restart; a changed lesson length restarts from step 1
+      r.app.dispatch({ type: 'lessonExit' });
+      const stored = { [PROGRESS_KEY]: r.storage.data[PROGRESS_KEY] };
+      const same = await rig({ stored, library: lifeLibrary(lifeLesson(6)) });
+      same.app.dispatch({ type: 'lessonStart', lessonId: 'life' });
+      expect(same.app.status().lesson).toEqual({ id: 'life', step: 3 });
+      const changed = await rig({ stored, library: lifeLibrary(lifeLesson(8)) });
+      changed.app.dispatch({ type: 'setView', view: 'learn' });
+      expect(changed.root.querySelector('.learn-panel [data-lesson="life"]')?.textContent).not.toContain('resume');
+      changed.app.dispatch({ type: 'lessonStart', lessonId: 'life' });
+      expect(changed.app.status().lesson).toEqual({ id: 'life', step: 0 });
+    });
+  });
+
   it('applies step modifiers: knobAssign with limits, ghost props, and drops them on the next step', async () => {
     const r = await rig();
     r.app.dispatch({ type: 'lessonStart', lessonId: U01 });

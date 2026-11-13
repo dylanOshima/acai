@@ -2,11 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   PROGRESS_KEY,
   bookmark,
+  clearStep,
   complete,
   createProgress,
   loadProgress,
   parseProgress,
   recordAnswer,
+  recordStep,
+  resumeStep,
   saveProgress,
   serializeProgress,
   unlock,
@@ -31,10 +34,26 @@ describe('createProgress', () => {
       unlocked: [],
       completed: [],
       started: {},
+      startedSteps: {},
       answers: {},
       snapshots: {},
       notebook: [],
     });
+  });
+});
+
+describe('saved lesson step', () => {
+  it('resumes at the recorded step unless the lesson changed length; clearStep forgets it', () => {
+    const p = recordStep(createProgress(), 'u02', 3, 10);
+    expect(resumeStep(p, 'u02', 10)).toBe(3);
+    expect(resumeStep(p, 'u02', 9)).toBe(0); // lesson changed length
+    expect(resumeStep(p, 'u03', 10)).toBe(0);
+    expect(resumeStep({ ...p, startedSteps: {} }, 'u02', 10)).toBe(3); // legacy: no length stored
+    expect(resumeStep({ ...p, startedSteps: {} }, 'u02', 3)).toBe(0); // out of range
+    const c = clearStep(p, 'u02');
+    expect(c.started).toEqual({});
+    expect(c.startedSteps).toEqual({});
+    expect(parseProgress(serializeProgress(p)).startedSteps).toEqual({ u02: 10 });
   });
 });
 

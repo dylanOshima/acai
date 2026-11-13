@@ -351,6 +351,29 @@ function setup(c: Ctx, v: unknown, p: string): void {
   }
 }
 
+function finishBlock(c: Ctx, v: unknown, p: string): void {
+  if (v === undefined) return;
+  if (!isObj(v)) { c.e.push(`${p}: expected an object`); return; }
+  if (v.keep !== undefined) {
+    if (!Array.isArray(v.keep)) c.e.push(`${p}.keep: expected an array of target paths`);
+    else v.keep.forEach((t, i) => {
+      const kp = `${p}.keep[${i}]`;
+      if (!isStr(t)) c.e.push(`${kp}: expected a target path string, got ${q(t)}`);
+      else if (!c.target(t)) c.e.push(`${kp}: unknown target path ${q(t)}`);
+      else if (!isWritableTarget(t)) c.e.push(`${kp}: target ${q(t)} is read-only`);
+    });
+  }
+  if (v.set !== undefined) {
+    if (!Array.isArray(v.set)) { c.e.push(`${p}.set: expected an array`); return; }
+    v.set.forEach((s, i) => {
+      const sp = `${p}.set[${i}]`;
+      if (!isObj(s)) { c.e.push(`${sp}: expected an object`); return; }
+      targetAt(c, s, sp, 'target', true);
+      if (!('value' in s)) c.e.push(`${sp}.value: required value is missing`);
+    });
+  }
+}
+
 export function validateLesson(lesson: Lesson, opts: LessonValidateOptions): string[] {
   const l = lesson as unknown;
   if (!isObj(l)) return ['$: lesson must be an object'];
@@ -383,6 +406,7 @@ export function validateLesson(lesson: Lesson, opts: LessonValidateOptions): str
   setup(c, l.setup, '$.setup');
   features(e, l.scope, '$.scope', c.known, false);
   features(e, l.unlocks, '$.unlocks', c.known, true);
+  finishBlock(c, l.finish, '$.finish');
 
   if (!Array.isArray(l.steps)) e.push('$.steps: required array is missing');
   else if (steps.length === 0) e.push('$.steps: a lesson needs at least one step');

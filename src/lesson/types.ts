@@ -42,6 +42,13 @@ export interface Lesson {
   scope?: string[]; // lessonScope (default = baseline ∪ unlocked ∪ step grants)
   unlocks: string[];
   steps: Step[];
+  /** On completion: restore the start snapshot, then re-apply `keep` final values, then `set`. */
+  finish?: LessonFinish;
+}
+
+export interface LessonFinish {
+  keep?: string[];
+  set?: { target: string; value: unknown }[];
 }
 
 export type StepKind = 'hear' | 'predict' | 'modify' | 'observe' | 'apply' | 'explain' | 'play';

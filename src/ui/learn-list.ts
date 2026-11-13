@@ -6,7 +6,13 @@ import type { LearnLesson, LearnUnit, ScreenHandlers } from './screen-types';
 /** A loaded lesson, or why it failed to load / validate. Missing ids count as errors. */
 export type LessonIndex = Record<string, Lesson | { error: string }>;
 
-export function learnList(course: Course, lessons: LessonIndex, completed: readonly string[]): LearnUnit[] {
+/** `resume`: saved step index per paused lesson (0 or missing = nothing to resume). */
+export function learnList(
+  course: Course,
+  lessons: LessonIndex,
+  completed: readonly string[],
+  resume: Readonly<Record<string, number>> = {},
+): LearnUnit[] {
   const done = new Set(completed);
   const out: LearnUnit[] = [];
   for (const stage of course.stages) {
@@ -17,7 +23,14 @@ export function learnList(course: Course, lessons: LessonIndex, completed: reado
         if ('error' in l) return { id, title: id, state: 'error', error: l.error };
         if (done.has(id)) return { id, title: l.title, state: 'done' };
         const ready = l.prerequisites.every((p) => done.has(p));
-        return { id, title: l.title, state: ready ? 'available' : 'locked' };
+        const at = resume[id];
+        const paused = at !== undefined && at > 0 && at < l.steps.length;
+        return {
+          id,
+          title: l.title,
+          state: ready ? 'available' : 'locked',
+          ...(paused ? { resume: { step: at, total: l.steps.length } } : {}),
+        };
       });
       out.push({ id: unit.id, title: unit.title, stage: stage.title, comingSoon: unit.lessons.length === 0, lessons: items });
     }
@@ -39,6 +52,7 @@ export function renderLearnList(panel: HTMLElement, units: LearnUnit[], selectio
       if (l.id === selection) cls += ' sel';
       if (l.state === 'locked' || l.state === 'error') cls += ' dim';
       const li = el('li', cls, `${MARK[l.state]} ${l.title}`, { 'data-lesson': l.id });
+      if (l.resume) li.append(el('span', 'learn-resume', ` resume (${l.resume.step + 1}/${l.resume.total})`));
       if (l.error) li.append(el('div', 'learn-error', l.error));
       if (l.state !== 'error') li.addEventListener('click', () => h.learnSelect?.(l.id));
       ul.append(li);
