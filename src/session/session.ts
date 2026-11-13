@@ -1,23 +1,37 @@
+// Groovebox Lab v2 session: a pure reducer over Project v2.
+// See docs/mvp/specs/2026-11-13-groovebox-lab-design.md §2, §3.
+//
+// Conventions:
+// - Actions whose payload is `value` from a knob carry a normalised 0..1 value
+//   (setTrackVolume, setTempo, choose*, set*Param). Actions with named fields
+//   (bars, vel, len, step) and `setTarget` carry absolute values.
+// - `step` is absolute within the current pattern (the control map adds stepPage * 16).
+
 import {
   EFFECT_SLOTS,
-  MODES,
-  NUM_SCENES,
+  NUM_PATTERNS,
   NUM_TRACKS,
+  STEPS_PER_BAR,
+  VIEWS,
   type Action,
-  type Clip,
-  type LengthScale,
-  type Mode,
   type Param,
+  type Pattern,
   type PluginSlot,
   type Project,
-  type QuantizeValue,
+  type StepEvent,
   type Track,
-} from '../types';
+  type View,
+} from '../model';
 
 export const DEFAULT_TEMPO = 120;
 export const MIN_TEMPO = 40;
 export const MAX_TEMPO = 240;
-export const DEFAULT_INSTRUMENT_ID = 'fm4';
+export const DEFAULT_NOTE = 60;
+export const DEFAULT_VEL = 100;
+export const UNDO_LIMIT = 32;
+/** Default instrument per track A–H. */
+export const DEFAULT_INSTRUMENTS = ['lab', 'drums808', 'drums808', 'drums808', 'acid', 'fm4', 'fm4', 'fm4'];
+export const TRACK_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 
 /** Plugin metadata the reducer needs for choose/param actions (kept pure: no audio). */
 export type CatalogEntry = { id: string; params: Param[] };
@@ -26,247 +40,369 @@ export type Catalog = { instruments: CatalogEntry[]; effects: CatalogEntry[] };
 export type SessionState = {
   project: Project;
   selectedTrack: number;
-  currentScene: number;
-  mode: Mode;
+  view: View;
   playing: boolean;
-  /** per track: scene index of the clip currently playing, or null */
-  clipPlay: (number | null)[];
-  selectedEffectSlot: number;
+  recording: boolean;
   recHeld: boolean;
-  /** one level of undo: project before the last clip set/clear */
-  undo: Project | null;
+  /** step pad currently held in STEP view (absolute step), or null */
+  heldStep: number | null;
+  /** pattern to switch to at the next bar line, or null */
+  queuedPattern: number | null;
+  /** bar shown in STEP view (0-based) */
+  stepPage: number;
+  exploreAll: boolean;
+  selectedEffectSlot: number;
+  /** note used for newly toggled steps */
+  lastNote: number;
+  /** undo stack of projects (most recent last) */
+  undo: Project[];
 };
 
-export function createProject(): Project {
-  const tracks: Track[] = [];
-  for (let i = 0; i < NUM_TRACKS; i++) {
-    tracks.push({
-      instrument: { id: DEFAULT_INSTRUMENT_ID, params: {} },
-      effects: Array.from({ length: EFFECT_SLOTS }, () => null),
-      volume: 1,
-      clips: Array.from({ length: NUM_SCENES }, () => null),
-    });
-  }
-  return { version: 1, tempo: DEFAULT_TEMPO, tracks };
+const noCatalog: Catalog = { instruments: [], effects: [] };
+
+const defaultsOf = (entry: CatalogEntry | undefined): Record<string, number> =>
+  Object.fromEntries((entry?.params ?? []).map((p) => [p.id, p.default]));
+
+export function createPattern(bars = 1): Pattern {
+  return { bars, lanes: Array.from({ length: NUM_TRACKS }, () => []) };
+}
+
+export function createProject(catalog: Catalog = noCatalog): Project {
+  const tracks: Track[] = DEFAULT_INSTRUMENTS.slice(0, NUM_TRACKS).map((id) => ({
+    instrument: { id, params: defaultsOf(catalog.instruments.find((e) => e.id === id)) },
+    effects: Array.from({ length: EFFECT_SLOTS }, () => null),
+    volume: 1,
+    mute: false,
+    solo: false,
+  }));
+  return {
+    version: 2,
+    tempo: DEFAULT_TEMPO,
+    tracks,
+    patterns: Array.from({ length: NUM_PATTERNS }, () => createPattern()),
+    current: 0,
+  };
 }
 
 export function createSession(project: Project = createProject()): SessionState {
   return {
     project,
     selectedTrack: 0,
-    currentScene: 0,
-    mode: 'clip',
+    view: 'track',
     playing: false,
-    clipPlay: Array.from({ length: NUM_TRACKS }, () => null),
-    selectedEffectSlot: 0,
+    recording: false,
     recHeld: false,
-    undo: null,
+    heldStep: null,
+    queuedPattern: null,
+    stepPage: 0,
+    exploreAll: false,
+    selectedEffectSlot: 0,
+    lastNote: DEFAULT_NOTE,
+    undo: [],
   };
 }
 
+// ---- helpers ----
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const unit = (v: number) => clamp(v, 0, 1);
 /** map normalised 0..1 onto an index 0..n-1 */
 const pick = (v: number, n: number) => Math.min(n - 1, Math.floor(unit(v) * n));
-const validTrack = (t: number) => Number.isInteger(t) && t >= 0 && t < NUM_TRACKS;
-const validScene = (s: number) => Number.isInteger(s) && s >= 0 && s < NUM_SCENES;
+const validIndex = (i: number, n: number) => Number.isInteger(i) && i >= 0 && i < n;
+const validTrack = (t: number) => validIndex(t, NUM_TRACKS);
+const scaleParam = (p: Param, v: number) => p.min + unit(v) * (p.max - p.min);
 
-const QUANTIZE_VALUES: QuantizeValue[] = [0, 8, 16, 32];
-const LENGTH_SCALES: LengthScale[] = [0.5, 1, 2];
+function currentPattern(s: SessionState): Pattern {
+  return s.project.patterns[s.project.current];
+}
 
-/** Bar count (>= 1, 4/4) whose tempo for a clip of `seconds` lands nearest 120 BPM. */
-export function tempoFromClipLength(seconds: number): number | null {
-  if (!(seconds > 0)) return null;
-  let best: { bpm: number; diff: number } | null = null;
-  for (let bars = 1; bars <= 256; bars++) {
-    const bpm = (bars * 4 * 60) / seconds;
-    const diff = Math.abs(bpm - DEFAULT_TEMPO);
-    if (!best || diff < best.diff) best = { bpm, diff };
-    if (bpm > DEFAULT_TEMPO * 4) break;
-  }
-  return best ? clamp(best.bpm, MIN_TEMPO, MAX_TEMPO) : null;
+function validStep(s: SessionState, step: number): boolean {
+  return validIndex(step, currentPattern(s).bars * STEPS_PER_BAR);
 }
 
 function updateTrack(p: Project, i: number, fn: (t: Track) => Track): Project {
   return { ...p, tracks: p.tracks.map((t, k) => (k === i ? fn(t) : t)) };
 }
 
-function setCell(p: Project, track: number, scene: number, clip: Clip | null): Project {
-  return updateTrack(p, track, (t) => ({
-    ...t,
-    clips: t.clips.map((c, s) => (s === scene ? clip : c)),
-  }));
+function updatePattern(p: Project, fn: (pat: Pattern) => Pattern): Project {
+  return { ...p, patterns: p.patterns.map((pat, k) => (k === p.current ? fn(pat) : pat)) };
 }
 
-function selectedClip(s: SessionState): Clip | null {
-  return s.project.tracks[s.selectedTrack].clips[s.currentScene];
+function updateLane(p: Project, track: number, fn: (lane: StepEvent[]) => StepEvent[]): Project {
+  return updatePattern(p, (pat) => ({ ...pat, lanes: pat.lanes.map((l, k) => (k === track ? fn(l) : l)) }));
 }
 
-function withClip(s: SessionState, patch: Partial<Clip>): SessionState {
-  const clip = selectedClip(s);
-  if (!clip) return s;
-  const project = setCell(s.project, s.selectedTrack, s.currentScene, { ...clip, ...patch });
+function withProject(s: SessionState, project: Project): SessionState {
   return { ...s, project };
 }
 
-function withCellChange(s: SessionState, track: number, scene: number, clip: Clip | null): SessionState {
-  const project = setCell(s.project, track, scene, clip);
-  const clipPlay = s.clipPlay.map((p, i) => (i === track && p === scene && !clip ? null : p));
-  return { ...s, project, clipPlay, undo: s.project };
+function pushUndo(s: SessionState): Project[] {
+  return [...s.undo, s.project].slice(-UNDO_LIMIT);
 }
 
-function scaleParam(p: Param, v: number): number {
-  return p.min + unit(v) * (p.max - p.min);
+function setBars(s: SessionState, bars: number): SessionState {
+  const b = Math.max(1, Math.round(bars));
+  if (!Number.isFinite(b)) return s;
+  if (b === currentPattern(s).bars) return s;
+  const project = updatePattern(s.project, (pat) => ({ ...pat, bars: b }));
+  return { ...s, project, stepPage: Math.min(s.stepPage, b - 1) };
 }
 
-function paramFor(entries: CatalogEntry[], slot: PluginSlot | null, index: number): Param | null {
+/** Apply `fn` to the events at `step` of a lane; no-op if the step has no events. */
+function editStep(s: SessionState, track: number, step: number, fn: (e: StepEvent) => StepEvent): SessionState {
+  if (!validTrack(track) || !validStep(s, step)) return s;
+  const lane = currentPattern(s).lanes[track];
+  if (!lane.some((e) => e.step === step)) return s;
+  return withProject(s, updateLane(s.project, track, (l) => l.map((e) => (e.step === step ? fn(e) : e))));
+}
+
+function setParamValue(slot: PluginSlot, id: string, value: number): PluginSlot {
+  return { ...slot, params: { ...slot.params, [id]: value } };
+}
+
+function findParam(entries: CatalogEntry[], slot: PluginSlot | null, id: string): Param | null {
   if (!slot) return null;
-  return entries.find((e) => e.id === slot.id)?.params[index] ?? null;
+  return entries.find((e) => e.id === slot.id)?.params.find((p) => p.id === id) ?? null;
 }
 
-const noCatalog: Catalog = { instruments: [], effects: [] };
+/** Switch to the queued pattern (call at the bar line). */
+export function commitQueuedPattern(s: SessionState): SessionState {
+  if (s.queuedPattern === null) return s;
+  return {
+    ...s,
+    project: { ...s.project, current: s.queuedPattern },
+    queuedPattern: null,
+    stepPage: 0,
+  };
+}
+
+/**
+ * Merge a record pass into the selected lane of the current pattern (overdub) and set the
+ * pattern length to `bars` (the bars reached while growing; >= 1). Undo for the pass is
+ * pushed when recording is armed (recPress), so it is not pushed again here.
+ */
+export function recordInto(s: SessionState, events: StepEvent[], bars?: number): SessionState {
+  let next = s;
+  if (bars !== undefined) next = setBars(next, bars);
+  if (events.length === 0) return next;
+  const project = updateLane(next.project, s.selectedTrack, (l) =>
+    [...l, ...events].sort((a, b) => a.step - b.step || a.note - b.note),
+  );
+  return { ...next, project, lastNote: events[events.length - 1].note };
+}
+
+function setTarget(s: SessionState, path: string, value: number, catalog: Catalog): SessionState {
+  if (!Number.isFinite(value)) return s;
+  const parts = path.split('.');
+  const writeParam = (track: number, id: string): SessionState => {
+    const slot = s.project.tracks[track].instrument;
+    const p = findParam(catalog.instruments, slot, id);
+    const v = p ? clamp(value, p.min, p.max) : value;
+    return withProject(s, updateTrack(s.project, track, (t) => ({ ...t, instrument: setParamValue(t.instrument, id, v) })));
+  };
+  const writeTrackField = (track: number, field: string): SessionState => {
+    switch (field) {
+      case 'volume':
+        return withProject(s, updateTrack(s.project, track, (t) => ({ ...t, volume: unit(value) })));
+      case 'mute':
+        return withProject(s, updateTrack(s.project, track, (t) => ({ ...t, mute: value >= 0.5 })));
+      case 'solo':
+        return withProject(s, updateTrack(s.project, track, (t) => ({ ...t, solo: value >= 0.5 })));
+      default:
+        return s;
+    }
+  };
+  switch (parts[0]) {
+    case 'track': {
+      const track = TRACK_LETTERS.indexOf(parts[1] ?? '');
+      if (track < 0) return s;
+      if (parts[2] === 'param' && parts.length === 4) return writeParam(track, parts[3]);
+      return parts.length === 3 ? writeTrackField(track, parts[2]) : s;
+    }
+    case 'selected':
+      if (parts[1] === 'param' && parts.length === 3) return writeParam(s.selectedTrack, parts[2]);
+      if (parts[1] === 'track' && parts.length === 2) {
+        const t = Math.round(value);
+        return validTrack(t) ? { ...s, selectedTrack: t } : s;
+      }
+      return s;
+    case 'transport':
+      if (parts[1] === 'tempo' && parts.length === 2) {
+        return withProject(s, { ...s.project, tempo: clamp(value, MIN_TEMPO, MAX_TEMPO) });
+      }
+      if (parts[1] === 'playing' && parts.length === 2) {
+        return { ...s, playing: value >= 0.5 };
+      }
+      return s;
+    case 'pattern':
+      return parts[1] === 'bars' && parts.length === 2 ? setBars(s, value) : s;
+    default:
+      return s;
+  }
+}
 
 export function reduce(state: SessionState, action: Action, catalog: Catalog = noCatalog): SessionState {
+  const s = state;
   switch (action.type) {
+    // ---- tracks ----
     case 'selectTrack':
-      return validTrack(action.track) ? { ...state, selectedTrack: action.track } : state;
-    case 'selectScene':
-      return validScene(action.scene) ? { ...state, currentScene: action.scene } : state;
-    case 'launchScene': {
-      if (!validScene(action.scene)) return state;
-      const clipPlay = state.project.tracks.map((t) => (t.clips[action.scene] ? action.scene : null));
-      return { ...state, currentScene: action.scene, clipPlay, playing: true };
-    }
-    case 'toggleTrackClip': {
-      if (!validTrack(action.track)) return state;
-      const scene = state.currentScene;
-      if (!state.project.tracks[action.track].clips[scene]) return state;
-      const clipPlay = state.clipPlay.map((p, i) =>
-        i === action.track ? (p === scene ? null : scene) : p,
-      );
-      return { ...state, clipPlay };
-    }
-    case 'setClip': {
-      if (!validTrack(action.track) || !validScene(action.scene)) return state;
-      return withCellChange(state, action.track, action.scene, action.clip);
-    }
-    case 'clearClip': {
-      if (!validTrack(action.track) || !validScene(action.scene)) return state;
-      if (!state.project.tracks[action.track].clips[action.scene]) return state;
-      return withCellChange(state, action.track, action.scene, null);
-    }
-    case 'undo':
-      return state.undo ? { ...state, project: state.undo, undo: null } : state;
-    case 'recHold':
-      return { ...state, recHeld: action.held };
-    case 'play':
-      return { ...state, playing: true };
-    case 'stop':
-      return { ...state, playing: false, clipPlay: state.clipPlay.map(() => null) };
-    case 'setMode':
-      return MODES.includes(action.mode) ? { ...state, mode: action.mode } : state;
-    case 'prevMode':
-    case 'nextMode': {
-      const d = action.type === 'nextMode' ? 1 : -1;
-      const i = MODES.indexOf(state.mode);
-      return { ...state, mode: MODES[(i + d + MODES.length) % MODES.length] };
-    }
-    case 'setClipVolume':
-      return withClip(state, { volume: unit(action.value) });
-    case 'setClipSync':
-      return withClip(state, { sync: action.value >= 0.5 });
-    case 'setClipQuantize': {
-      const clip = selectedClip(state);
-      if (!clip || !clip.sync) return state; // quantize only on synced clips
-      return withClip(state, { quantize: QUANTIZE_VALUES[pick(action.value, QUANTIZE_VALUES.length)] });
-    }
-    case 'setClipLength':
-      return withClip(state, { lengthScale: LENGTH_SCALES[pick(action.value, LENGTH_SCALES.length)] });
-    case 'setClipTranspose':
-      return withClip(state, { transpose: Math.round(unit(action.value) * 48) - 24 });
-    case 'setTempo':
-      return {
-        ...state,
-        project: { ...state.project, tempo: Math.round(MIN_TEMPO + unit(action.value) * (MAX_TEMPO - MIN_TEMPO)) },
-      };
-    case 'tempoFromClip': {
-      const clip = selectedClip(state);
-      if (!clip || clip.sync) return state; // selected free clip only
-      const tempo = tempoFromClipLength(clip.length);
-      return tempo === null ? state : { ...state, project: { ...state.project, tempo } };
-    }
+      return validTrack(action.track) ? { ...s, selectedTrack: action.track } : s;
+    case 'toggleMute':
+      if (!validTrack(action.track)) return s;
+      return withProject(s, updateTrack(s.project, action.track, (t) => ({ ...t, mute: !t.mute })));
+    case 'toggleSolo':
+      if (!validTrack(action.track)) return s;
+      return withProject(s, updateTrack(s.project, action.track, (t) => ({ ...t, solo: !t.solo })));
     case 'setTrackVolume':
-      if (!validTrack(action.track)) return state;
-      return {
-        ...state,
-        project: updateTrack(state.project, action.track, (t) => ({ ...t, volume: unit(action.value) })),
-      };
+      if (!validTrack(action.track)) return s;
+      return withProject(s, updateTrack(s.project, action.track, (t) => ({ ...t, volume: unit(action.value) })));
+
+    // ---- patterns and steps ----
+    case 'queuePattern':
+      if (!validIndex(action.pattern, NUM_PATTERNS)) return s;
+      return { ...s, queuedPattern: action.pattern === s.project.current ? null : action.pattern };
+    case 'setPatternBars':
+      return setBars(s, action.bars);
+    case 'toggleStep': {
+      const { track, step } = action;
+      if (!validTrack(track) || !validStep(s, step)) return s;
+      const lane = currentPattern(s).lanes[track];
+      const project = lane.some((e) => e.step === step)
+        ? updateLane(s.project, track, (l) => l.filter((e) => e.step !== step))
+        : updateLane(s.project, track, (l) =>
+            [...l, { step, note: s.lastNote, vel: DEFAULT_VEL, len: 1 }].sort((a, b) => a.step - b.step),
+          );
+      return withProject(s, project);
+    }
+    case 'setStepNotes': {
+      const { track, step, notes } = action;
+      if (!validTrack(track) || !validStep(s, step)) return s;
+      const existing = currentPattern(s).lanes[track].find((e) => e.step === step);
+      const vel = existing?.vel ?? DEFAULT_VEL;
+      const len = existing?.len ?? 1;
+      const project = updateLane(s.project, track, (l) =>
+        [...l.filter((e) => e.step !== step), ...notes.map((note) => ({ step, note, vel, len }))].sort(
+          (a, b) => a.step - b.step,
+        ),
+      );
+      const lastNote = notes.length ? notes[notes.length - 1] : s.lastNote;
+      return { ...s, project, lastNote };
+    }
+    case 'setStepVel': {
+      const vel = clamp(Math.round(action.vel), 1, 127);
+      return editStep(s, action.track, action.step, (e) => ({ ...e, vel }));
+    }
+    case 'setStepLen': {
+      const len = Math.max(1, Math.round(action.len));
+      return editStep(s, action.track, action.step, (e) => ({ ...e, len }));
+    }
+    case 'holdStep':
+      if (action.held) return { ...s, heldStep: action.step };
+      return s.heldStep === action.step ? { ...s, heldStep: null } : s;
+
+    // ---- recording ----
+    case 'recPress':
+      return s.recording ? { ...s, recording: false } : { ...s, recording: true, undo: pushUndo(s) };
+    case 'recHold':
+      return { ...s, recHeld: action.held };
+    case 'clearLane': {
+      if (!validTrack(action.track)) return s;
+      if (currentPattern(s).lanes[action.track].length === 0) return s;
+      return { ...s, project: updateLane(s.project, action.track, () => []), undo: pushUndo(s) };
+    }
+    case 'undo': {
+      if (s.undo.length === 0) return s;
+      const project = s.undo[s.undo.length - 1];
+      const bars = project.patterns[project.current].bars;
+      return { ...s, project, undo: s.undo.slice(0, -1), stepPage: Math.min(s.stepPage, bars - 1) };
+    }
+
+    // ---- transport ----
+    case 'play':
+      return { ...commitQueuedPattern(s), playing: true };
+    case 'stop':
+      return { ...s, playing: false, recording: false };
+
+    // ---- views ----
+    case 'setView':
+      return VIEWS.includes(action.view) ? { ...s, view: action.view } : s;
+    case 'prevView':
+    case 'nextView': {
+      const d = action.type === 'nextView' ? 1 : -1;
+      const i = VIEWS.indexOf(s.view);
+      return { ...s, view: VIEWS[(i + d + VIEWS.length) % VIEWS.length] };
+    }
+
+    // ---- tempo ----
+    case 'setTempo':
+      return withProject(s, {
+        ...s.project,
+        tempo: Math.round(MIN_TEMPO + unit(action.value) * (MAX_TEMPO - MIN_TEMPO)),
+      });
+
+    // ---- instrument / effects ----
     case 'chooseInstrument': {
-      if (catalog.instruments.length === 0) return state;
+      if (catalog.instruments.length === 0) return s;
       const entry = catalog.instruments[pick(action.value, catalog.instruments.length)];
-      const t = state.project.tracks[state.selectedTrack];
-      if (t.instrument.id === entry.id) return state;
-      const params = Object.fromEntries(entry.params.map((p) => [p.id, p.default]));
-      return {
-        ...state,
-        project: updateTrack(state.project, state.selectedTrack, (tr) => ({
-          ...tr,
-          instrument: { id: entry.id, params },
-        })),
-      };
+      if (s.project.tracks[s.selectedTrack].instrument.id === entry.id) return s;
+      const instrument = { id: entry.id, params: defaultsOf(entry) };
+      return withProject(s, updateTrack(s.project, s.selectedTrack, (t) => ({ ...t, instrument })));
     }
     case 'setInstrumentParam': {
-      const t = state.project.tracks[state.selectedTrack];
-      const p = paramFor(catalog.instruments, t.instrument, action.index);
-      if (!p) return state;
-      return {
-        ...state,
-        project: updateTrack(state.project, state.selectedTrack, (tr) => ({
-          ...tr,
-          instrument: { ...tr.instrument, params: { ...tr.instrument.params, [p.id]: scaleParam(p, action.value) } },
-        })),
-      };
+      const slot = s.project.tracks[s.selectedTrack].instrument;
+      const p = findParam(catalog.instruments, slot, action.param);
+      if (!p) return s;
+      const v = scaleParam(p, action.value);
+      return withProject(
+        s,
+        updateTrack(s.project, s.selectedTrack, (t) => ({ ...t, instrument: setParamValue(t.instrument, p.id, v) })),
+      );
     }
     case 'chooseEffectSlot':
-      return { ...state, selectedEffectSlot: pick(action.value, EFFECT_SLOTS) };
+      return { ...s, selectedEffectSlot: pick(action.value, EFFECT_SLOTS) };
     case 'chooseEffect': {
       // options: index 0 = empty slot, then each catalog effect
-      const n = catalog.effects.length + 1;
-      const i = pick(action.value, n);
-      const slotIdx = state.selectedEffectSlot;
-      const cur = state.project.tracks[state.selectedTrack].effects[slotIdx];
+      const i = pick(action.value, catalog.effects.length + 1);
+      const slotIdx = s.selectedEffectSlot;
+      const cur = s.project.tracks[s.selectedTrack].effects[slotIdx];
       let next: PluginSlot | null = null;
       if (i > 0) {
         const entry = catalog.effects[i - 1];
-        if (cur?.id === entry.id) return state;
-        next = { id: entry.id, params: Object.fromEntries(entry.params.map((p) => [p.id, p.default])) };
-      } else if (!cur) return state;
-      return {
-        ...state,
-        project: updateTrack(state.project, state.selectedTrack, (tr) => ({
-          ...tr,
-          effects: tr.effects.map((e, k) => (k === slotIdx ? next : e)),
+        if (cur?.id === entry.id) return s;
+        next = { id: entry.id, params: defaultsOf(entry) };
+      } else if (!cur) return s;
+      return withProject(
+        s,
+        updateTrack(s.project, s.selectedTrack, (t) => ({
+          ...t,
+          effects: t.effects.map((e, k) => (k === slotIdx ? next : e)),
         })),
-      };
+      );
     }
     case 'setEffectParam': {
-      const slotIdx = state.selectedEffectSlot;
-      const slot = state.project.tracks[state.selectedTrack].effects[slotIdx];
-      const p = paramFor(catalog.effects, slot, action.index);
-      if (!slot || !p) return state;
-      return {
-        ...state,
-        project: updateTrack(state.project, state.selectedTrack, (tr) => ({
-          ...tr,
-          effects: tr.effects.map((e, k) =>
-            k === slotIdx && e ? { ...e, params: { ...e.params, [p.id]: scaleParam(p, action.value) } } : e,
-          ),
+      const slotIdx = s.selectedEffectSlot;
+      const slot = s.project.tracks[s.selectedTrack].effects[slotIdx];
+      const p = findParam(catalog.effects, slot, action.param);
+      if (!slot || !p) return s;
+      const v = scaleParam(p, action.value);
+      return withProject(
+        s,
+        updateTrack(s.project, s.selectedTrack, (t) => ({
+          ...t,
+          effects: t.effects.map((e, k) => (k === slotIdx && e ? setParamValue(e, p.id, v) : e)),
         })),
-      };
+      );
     }
+
+    // ---- generic ----
+    case 'setTarget':
+      return setTarget(s, action.path, action.value, catalog);
+    case 'toggleExploreAll':
+      return { ...s, exploreAll: !s.exploreAll };
     case 'loadProject':
-      return action.project ? createSession(action.project) : state;
+      return action.project ? createSession(action.project) : s;
+
+    // lessons, map, setup, save/export are handled outside the session reducer
     default:
-      return state;
+      return s;
   }
 }
