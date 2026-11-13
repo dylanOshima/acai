@@ -50,7 +50,7 @@ if (root) {
       }
       const registry = createPluginRegistry();
       let controls: FileControls | null = null;
-      const files = createFileActions({ download: browserDownload, registry, onStatus: (s) => controls?.update(s) });
+      const files = createFileActions({ download: browserDownload, pickFile: browserPickFile, registry, onStatus: (s) => controls?.update(s) });
       app = createApp({ root, ctx, storage, registry, sinks: [files.sink], scheduleRender: (draw) => requestAnimationFrame(draw) });
       const bar = document.createElement('div');
       root.before(bar);

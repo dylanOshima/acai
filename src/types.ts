@@ -165,7 +165,8 @@ export type Action =
   | { type: 'setupFinish' }
   // save / export
   | { type: 'saveProject' }
-  | { type: 'loadProject'; project: Project }
+  // no `project`: ask the file sink to open its picker; the sink dispatches again with the parsed project
+  | { type: 'loadProject'; project?: Project }
   | { type: 'exportMidi' }
   | { type: 'exportWav'; seconds?: number }
   // recorder hands a finished clip to the session (appended by T002)

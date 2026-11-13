@@ -10,6 +10,7 @@ the first click.
 - Modes put eight knobs to different jobs; a Map mode lets you rebind controls from the MPK.
 - Instruments and effects are plugins: drop a folder into `plugins/` and reload.
 - Scenes can be exported as a Standard MIDI File or a 16-bit stereo WAV file.
+- On-screen buttons export MIDI and WAV, save the project to a file, and load one back.
 
 The design is in [docs/mvp/specs/2026-11-13-acai-design.md](docs/mvp/specs/2026-11-13-acai-design.md).
 

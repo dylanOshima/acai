@@ -14,10 +14,9 @@ Record each step as **Pass**, **Fail** (write what happened), or **Blocked** (wr
 - The MPK's active program, the control numbers it sends, and the transport buttons' messages
   are not known in advance. Do not write them into this document. The setup screen captures
   them, and they are stored in the browser's `localStorage`.
-- **Known gap at the time of writing:** `src/main.ts` passes no action sinks to the app, and
-  the screen has no save, load or export buttons. The save and load section and the export
-  section can only be tested once those are wired. If that is still the case, mark them
-  Blocked and do not mark them Pass.
+- The screen has four buttons: Export MIDI, Export WAV, Save project and Load project. Save,
+  Export MIDI and Export WAV can also be bound to a pad or button in Map mode. Load project is
+  not in the Map action list, so use the button. Files go to the browser's download folder.
 
 ## 1. Setup
 
@@ -119,22 +118,23 @@ Note that each mode's knob labels match what is on screen.
 
 ## 10. Save and load
 
-Blocked until save and load are wired (see "Before you start").
-
 1. Make a recognisable project: at least two tracks with clips in different scenes.
-2. Trigger save (bind "Save project" in Map mode if no control does it). Confirm a
-   `.acai.json` file is offered for download or saved.
+2. Click "Save project", then repeat with the control you bound to "Save project" in Map
+   mode. Confirm each time that `project.acai.json` is downloaded.
 3. Reload the page. Confirm autosave restores the project.
-4. Trigger load and choose the saved `.acai.json` file. Confirm the project matches.
+4. Click "Load project" and choose the saved `.acai.json` file. Confirm the project matches.
 5. Open a file that is not a valid project, or a project with a newer version number.
-   Confirm the app refuses it and keeps the current project.
+   Confirm the app refuses it, shows an error banner starting "Load failed", and keeps the
+   current project.
+6. Load actions that carry no file open the picker themselves, but a browser only allows a
+   file picker from a click or key press, and a MIDI message is not one. Record whether a
+   MIDI-triggered load (if you can produce one) opens the picker or does nothing. This has
+   not been tested in a browser.
 
 ## 11. MIDI export
 
-Blocked until export is wired (see "Before you start").
-
-1. Trigger export MIDI (bind "Export MIDI" in Map mode if no control does it) with the
-   scene from section 5 selected.
+1. With the scene from section 5 selected, click "Export MIDI" and then press the control
+   you bound to "Export MIDI" in Map mode. Confirm `scene.mid` is downloaded each time.
 2. Open the `.mid` file in a MIDI editor or player (for example, a DAW or an online viewer).
 3. Confirm there is one track for each app track that has clips in that scene.
 4. Confirm the notes match what you played, with synced and quantized views applied.
@@ -142,10 +142,9 @@ Blocked until export is wired (see "Before you start").
 
 ## 12. WAV export
 
-Blocked until export is wired (see "Before you start").
-
-1. Trigger export WAV (bind "Export WAV" in Map mode if no control does it) with the
-   scene from section 5 selected.
+1. With the scene from section 5 selected, click "Export WAV" and then press the control
+   you bound to "Export WAV" in Map mode. Confirm `scene.wav` is downloaded each time
+   (it can take a few seconds).
 2. Open the file in an audio player.
 3. Confirm it is stereo, 16-bit, 44.1 kHz (check with a file inspector).
 4. Confirm its length matches the requested duration (the default is four loops of the
