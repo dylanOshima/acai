@@ -10,18 +10,17 @@ Record each step as **Pass**, **Fail** (write what happened), or **Blocked** (wr
 
 - Use Google Chrome or Microsoft Edge. Web MIDI is not available in other browsers.
 - Connect the MPK by USB. Start the app with `corepack pnpm dev` and open the printed URL.
-- Use a set of headphones or speakers and turn the volume down before the first note.
+- Use headphones or speakers and turn the volume down before the first note.
 - The MPK's active program, the control numbers it sends, and the transport buttons' messages
   are not known in advance. Do not write them into this document. The setup screen captures
   them, and they are stored in the browser's `localStorage`.
-- The screen has four buttons: Export MIDI, Export WAV, Save project and Load project. Save,
-  Export MIDI, Export WAV and Load project can also be bound to a pad or button in Map mode.
-  Files go to the browser's download folder.
+- Project files autosave to `localStorage` under `acai.project.v2`. Save and load use `.acai.json`
+  files, which download to the browser's download folder.
 
 ## 1. Setup
 
-1. Load the page. Confirm a "Click to start" overlay covers the grid.
-2. Click once. Confirm the overlay goes away and the grid is visible.
+1. Load the page. Confirm a "Click to start" overlay covers the screen.
+2. Click once. Confirm the overlay goes away and the views and grid are visible.
 3. Confirm the setup screen appears (first run, or after clearing `localStorage`).
 4. Confirm the setup screen says "AKAI MPK Mini Plus detected" and asks for a **Quick check:
    pads**. If it doesn't, write down the MIDI input name shown by Chrome; the name match in
@@ -32,151 +31,165 @@ Record each step as **Pass**, **Fail** (write what happened), or **Blocked** (wr
      prompts are clear, including the Bank B switch before Pad 1 (Bank B).
 6. Turn knob 1. Record the same outcome for knobs.
 7. Press each transport button when asked. For any button that sends nothing the app can see,
-   click Skip, then bind that function to another pad in Map mode. Note which.
-8. Confirm setup closes by itself after the last transport button and the grid appears.
-9. In DevTools, copy `localStorage['acai.midiProfile']` into the test notes. These numbers let
-   a later change correct the factory profile and add the transport buttons to it, so a
-   factory-default MPK needs no setup at all. Note whether any knob shows `"relative": true`.
+   click Skip, then bind that function to another pad in MAP view. Note which.
+8. Confirm setup closes by itself after the last transport button and the screen appears.
+9. In DevTools, copy `localStorage['acai.midiProfile']` into the test notes. Note whether any
+   knob shows `"relative": true`.
 10. Play a key. Confirm sound comes out of the selected track's instrument.
 11. Reload the page. Confirm the setup screen does not reappear.
 
-## 2. Record with a leading pause
+## 2. Views on the MPK
 
-1. Select track 1 (pad `a1`). Confirm the grid shows track 1 as selected.
-2. Select scene 1 (pad `b1`). Confirm the grid shows scene 1 as selected.
-3. Press `rec` on the empty cell. Confirm the screen shows recording.
-4. Wait about two seconds without playing anything.
-5. Play a short phrase of four to six notes. Note how long you played.
-6. Wait about one second, then press `rec` again. Confirm the clip starts playing.
-7. Confirm the loop repeats after the same silence you recorded at the start. The first
-   note should come back after the pause, not immediately at the loop start.
-8. Confirm the clip plays the same notes at the same spacing as you played them.
+Use `rew` and `ff` to move between views. Locked views are skipped; with Explore all off, the
+baseline views are TRACK, LEARN and MAP, so STEP, SOUND and FX may be skipped until a lesson
+unlocks them. Turn on Explore all in the top bar for this section, and note that you did.
 
-## 3. Overdub
+1. **TRACK.** Confirm knobs 1–8 are labelled A–H and turning one changes only that track's volume.
+2. Press `a3`. Confirm track C is selected. Press `a3` again. Confirm track C is muted, and
+   press it once more to unmute.
+3. **Pattern queue from TRACK.** Press play. Press `b2`. Confirm the top bar shows pattern 2 queued,
+   and that it becomes current only at the end of the bar. Press `b2` again while pattern 2 is
+   queued but not yet current. Confirm the queue is cancelled.
+4. **STEP.** Confirm the pad strip shows step numbers 1–16 for the current bar and the knob strip
+   shows Page, Bars, Vel, Len and Tempo.
+5. **SOUND.** Confirm knob 1 is labelled Instrument. Confirm knobs 2–8 show the selected
+   instrument's parameters (unlocked ones only, unless Explore all is on). Turn one and confirm
+   the sound changes.
+6. **FX.** Confirm knob 1 is the effect slot and knob 2 is the effect. Confirm knobs 3–8 show that
+   effect's parameters. Turn one and confirm the sound changes.
+7. **LEARN.** Confirm knob 1 scrolls the lesson list and that the lesson panel is visible.
+8. **MAP.** Confirm knob 1 scrolls a list of actions shown on screen, and that the list includes
+   "Re-run setup" and "Reset to defaults".
+9. Confirm each view's knob labels match what is on the screen.
 
-1. With the clip from section 2 playing, press `rec` on the clip's cell. Confirm overdub is on.
-2. Play a second phrase in a different register. Confirm it is added over the first.
-3. Press `rec` again to stop overdub. Confirm the original notes still play.
-4. Confirm the clip length did not change.
+## 3. Step edit
 
-## 4. Clear and undo
+1. Press `rew` until STEP view is shown. Press `a1` once. Confirm step 1 turns on and the step
+   row shows it. Press `a1` again. Confirm step 1 turns off.
+2. Set the track to play: press `a1` in TRACK view to select track A (or make sure it is
+   selected), then press play. Confirm the step pads light as the playhead passes them.
+3. Hold `a5` and play one key. Release `a5`. Confirm step 5 now plays the key you pressed, not
+   the default note 60, and that it did not toggle off on release.
+4. Hold `a5`, play three keys together, then release. Confirm step 5 plays a three-note chord.
+5. Hold `a5`. Turn knob 3 (Vel). Confirm the step's velocity changes, and check the audible level
+   on the next pass.
+6. Hold `a5`. Turn knob 4 (Len). Confirm the step's length changes (the note's duration).
+7. Turn knob 1 (Page) and confirm the step row shows bar 2. This needs more than one bar, so
+   set knob 2 (Bars) to 2 first. Confirm the top bar shows bar n/2.
+8. Press `b1` on bar 2. Confirm it is step 17 of the pattern.
+9. Turn knob 8 (Tempo) and confirm the tempo changes.
 
-1. Hold `rec`, then press pad `a1`. Confirm the clip in scene 1 on track 1 is cleared.
-2. Release `rec`. Confirm the cell is empty.
-3. Press `undo` (see the Map mode section if `undo` is not bound to a control). Confirm the
-   clip comes back. Note which control you used.
-4. Press `undo` again. Confirm the overdub from section 3 is removed and the original clip
-   remains.
+## 4. Live record growth
 
-## 5. Scene launch
+1. In TRACK view, make sure pattern 1 is empty and track A is selected. Note the bar count in
+   the top bar (expected: 1 bar, or an empty pattern).
+2. Press `rec`. Confirm the screen shows recording and the playhead runs.
+3. Play a phrase of four to six notes across the first bar, then keep playing through the second
+   bar. Confirm the pattern length grows by one bar each time the playhead reaches the end while
+   recording.
+4. Press `rec` again to stop recording. Confirm the pattern length is the number of bars reached
+   (not the total time played), and that the notes repeat with the same spacing as you played them.
+5. Press `rec` on the non-empty pattern. Play a second phrase in a different register. Confirm it is
+   added over the first (overdub), and that the pattern length does not change.
+6. Press `rec` to stop. Confirm the original notes still play.
+7. Hold `rec`, then press `a1`. Confirm track A's lane in the current pattern is cleared. Release
+   `rec`.
+8. Undo is not bound by default. Bind Undo to a control in MAP view, then press that control. Confirm
+   the lane comes back. Note which control you used.
 
-1. Record a clip into track 1, scene 2, and another into track 2, scene 2.
-2. Launch scene 1 (pad `b1`), then scene 2 (pad `b2`).
-3. Confirm the free clips in scene 2 start immediately.
-4. Launch a scene in which track 2 is empty. Confirm track 2 stops immediately.
-5. Tap the selected track's pad a second time. Confirm its clip in the current scene stops,
-   and tapping again restarts it.
+## 5. Pattern queue
 
-## 6. Modes
+1. Set up two patterns, each with a short phrase on track A (use sections 3 and 4).
+2. Start play. Press `b1` to make sure pattern 1 is current, then press `b2`.
+3. Confirm pattern 2 is shown as queued and does not start until the current bar ends.
+4. Listen for the bar line. Confirm the sound switches to pattern 2 exactly at the bar line, not
+   mid-bar.
+5. Press `b1` while pattern 1 plays and pattern 2 is current. Confirm pattern 1 is queued and
+   takes over at the next bar line.
+6. Press Stop. Confirm all voices stop. Press play again and note where playback resumes.
 
-Use `rew` and `ff` to move between modes, or bind them differently in Map mode.
+## 6. Lesson u01 on hardware
 
-1. **Clip mode.** Confirm the screen labels knobs 1–5 and 8 (volume, sync, quantize, length,
-   transpose, tempo). Turn each one and confirm the selected clip changes.
-2. **Mixer mode.** Confirm knobs 1–8 are labelled Track 1–8. Turn knob 1 and confirm only
-   track 1's level changes.
-3. **Instrument mode.** Confirm knob 1 chooses the instrument. Confirm knobs 2–8 show the
-   instrument's parameters. Turn one and confirm the sound changes.
-4. **FX mode.** Confirm knob 1 chooses the effect slot and knob 2 chooses the effect.
-   Confirm knobs 3–8 show that effect's parameters. Turn one and confirm the sound changes.
-5. **Map mode.** Confirm knob 1 scrolls a list of actions shown on screen. Confirm the list
-   includes "Re-run setup" and "Reset to defaults".
+Unit 1, "Sound as a Wave", is the one bundled lesson. Run it from start to finish.
 
-Note that each mode's knob labels match what is on screen.
+1. In LEARN view, confirm the lesson list shows Unit 1 and that B8 starts the selected lesson.
+   Press `b8` (start). Confirm the lesson panel opens and the first step is shown.
+2. **hear.** Confirm a 220 Hz sine drone plays on track A without a key press, and that the
+   centre area shows the oscilloscope. Press `b8` (next).
+3. **cycle.** Confirm the scope shows one cycle and a period marker. Press `b8` (next).
+4. **predict: frequency.** This is a prediction with no right answer. Answer with `b1`–`b3`
+   (choices 1–3). Confirm the step passes and the answer is recorded in the notebook.
+5. **freq.** Turn knob 2 (FREQ). Confirm the scope's cycle count changes and that the step advances
+   once the frequency has changed by the required ratio (1.5×). Press `b8` if the step is manual.
+6. **hz-period.** Confirm the readout shows frequency in Hz and the period. Press `b8` (next).
+7. **predict: amplitude.** Another prediction with no right answer. Answer with `b1`–`b3`.
+8. **amp.** Turn knob 3 (AMP). Confirm the wave's height changes and the step advances once AMP has
+   moved by the amount the check requires (a change of 0.25).
+9. **phase.** Turn knob 4 (PHASE). Confirm the step advances once PHASE has moved far enough (a change
+   of 0.8). Confirm the reveal text says phase is about alignment and is not audible alone.
+10. **which-knob.** This quiz is graded. Answer `b1` and `b3` first and confirm the step does not
+    pass. Then answer `b2` ("K3 AMP changes height; K2 FREQ changes cycle count") and confirm it passes.
+11. **match.** Turn knobs 2, 3 and 4 to match the ghost target (440 Hz, amp 0.5, phase π/2).
+    Hold the match for one second. Confirm the step passes.
+12. **play.** Play keys. Confirm `follow` is available and that keys change the pitch. Confirm the
+    lesson completes at the end, and that `view.sound`, the FREQ/AMP/PHASE/FOLLOW params, and the
+    oscilloscope and readout widgets are now unlocked (check that SOUND view shows them).
+13. Press `b7` (back) at any step. Confirm the previous step returns and the knobs are restored
+    to the values they had before that step.
 
-## 7. Learn
+Record any step where the knob does not do what the lesson says, and the value on screen.
 
-1. Enter Map mode. Turn knob 1 until the screen shows "Track 2" (or another action).
-2. Touch pad `a5`. Confirm the screen reports that pad `a5` is now bound to that action.
-3. Press `a5`. Confirm the action runs (here, track 2 is selected).
-4. Turn knob 1 until the screen shows "Reset to defaults", then touch any control. Confirm
-   pad `a5` selects track 5 again.
-5. Bind a knob to "Clip volume" and confirm that knob now changes the clip volume in every mode.
-6. Return to the defaults.
+## 7. Unplug → screen fallback
 
-## 8. Sync and quantize
+1. With a track playing, unplug the MPK's USB cable.
+2. Confirm the screen shows a banner that the device is disconnected, and that the input source
+   indicator in the top bar switches to SCREEN.
+3. Confirm the audio keeps playing.
+4. Turn a knob on screen (drag it). Confirm the value changes. Click a pad on screen. Confirm it
+   acts.
+5. Play a note on the computer keyboard (`z` for C). Confirm it sounds.
+6. Replug the cable. Confirm the banner goes away without reloading the page, and that the input
+   source indicator switches back to MPK.
+7. Press a pad and turn a knob on the MPK. Confirm both respond.
 
-1. Record a clip that is not a whole number of bars long (for example, about 2.3 bars at
-   120 BPM).
-2. In Clip mode, set knob 2 (sync) to bars. Confirm the loop length rounds to whole bars
-   and the clip starts on a bar line.
-3. Set knob 2 back to off. Confirm the clip returns to its recorded length and timing.
-4. Set knob 3 (quantize) to 1/16 on a synced clip. Confirm the notes snap to the grid when
-   played. Confirm note lengths are unchanged.
-5. Set knob 3 back to off. Confirm the notes return to their recorded timing.
-6. Set knob 8 (tempo) and confirm the tempo changes. Use "Tempo from clip" if it is bound,
-   and confirm the free clip's length becomes a whole number of bars.
+## 8. No-MPK smoke test in Chrome
 
-## 9. Unplug and replug
+Run this with no MPK connected, in Chrome or Edge.
 
-1. With a clip playing, unplug the MPK's USB cable.
-2. Confirm the screen shows a banner that the device is disconnected.
-3. Confirm the clip keeps playing.
-4. Replug the cable. Confirm the banner goes away without reloading the page.
-5. Play a note and press a pad. Confirm both respond.
-
-## 10. Save and load
-
-1. Make a recognisable project: at least two tracks with clips in different scenes.
-2. Click "Save project", then repeat with the control you bound to "Save project" in Map
-   mode. Confirm each time that `project.acai.json` is downloaded.
-3. Reload the page. Confirm autosave restores the project.
-4. Click "Load project" and choose the saved `.acai.json` file. Confirm the project matches.
-   Then repeat with the control you bound to "Load project" in Map mode. Confirm the picker
-   opens and choosing the file loads the project. If the picker does not open, record that.
-5. Open a file that is not a valid project, or a project with a newer version number.
-   Confirm the app refuses it, shows an error banner starting "Load failed", and keeps the
-   current project.
-6. Load actions that carry no file open the picker themselves, but a browser only allows a
-   file picker from a click or key press, and a MIDI message is not one. Record whether a
-   MIDI-triggered load (if you can produce one) opens the picker or does nothing. This has
-   not been tested in a browser.
-
-## 11. MIDI export
-
-1. With the scene from section 5 selected, click "Export MIDI" and then press the control
-   you bound to "Export MIDI" in Map mode. Confirm `scene.mid` is downloaded each time.
-2. Open the `.mid` file in a MIDI editor or player (for example, a DAW or an online viewer).
-3. Confirm there is one track for each app track that has clips in that scene.
-4. Confirm the notes match what you played, with synced and quantized views applied.
-5. Confirm the tempo matches the project tempo.
-
-## 12. WAV export
-
-1. With the scene from section 5 selected, click "Export WAV" and then press the control
-   you bound to "Export WAV" in Map mode. Confirm `scene.wav` is downloaded each time
-   (it can take a few seconds).
-2. Open the file in an audio player.
-3. Confirm it is stereo, 16-bit, 44.1 kHz (check with a file inspector).
-4. Confirm its length matches the requested duration (the default is four loops of the
-   longest clip).
-5. Confirm the audio is not silent and the clips repeat as they did on screen.
+1. Open the app. Confirm the "Click to start" overlay appears, and click once.
+2. Confirm a banner says the MPK is disconnected and the input source is SCREEN.
+3. Confirm the top bar, the track list, the centre widget area, the knob strip, and the pad strip
+   are visible, and that the views (TRACK, STEP, SOUND, FX, LEARN, MAP) can be reached with `[` and `]`
+   or by clicking the view tabs.
+4. Press `1` to `8` (pads A1–A8) and `q` to `i` (pads B1–B8). Confirm each selects a track or queues
+   a pattern, depending on the view and bank.
+5. Press `o`. Confirm recording starts. Press `o` again to stop. Confirm the behaviour matches
+   section 4.
+6. Press `Space`. Confirm play starts; press `Space` again and confirm stop silences all voices.
+7. Play `z s x d c v g b h n j m`. Confirm they sound as one octave of notes from C4. Press `.` once
+   and confirm the notes sound an octave higher; `,` returns them.
+8. In a view with knobs, drag knob 1 with the mouse, use the wheel over a knob, then focus a knob and
+   use the arrow keys. Confirm each changes the value.
+9. In STEP view, click a step pad and confirm it toggles.
+10. In LEARN view, click the lesson list, the lesson panel's buttons, and the answer buttons. Confirm
+    they work without any MPK.
+11. Click Explore all in the top bar. Confirm locked features appear marked "not learned yet".
+    Click it again to turn it off.
+12. Click Export MIDI and Export WAV, then Save project. Confirm each downloads its file.
+13. Reload the page. Confirm the project autosave is restored.
+14. Confirm no console errors appear in DevTools during steps 1–13.
 
 ## Results
 
 | Section | Result | Notes |
 |---|---|---|
 | 1. Setup | | |
-| 2. Record with leading pause | | |
-| 3. Overdub | | |
-| 4. Clear and undo | | |
-| 5. Scene launch | | |
-| 6. Modes | | |
-| 7. Learn | | |
-| 8. Sync and quantize | | |
-| 9. Unplug and replug | | |
-| 10. Save and load | | |
-| 11. MIDI export | | |
-| 12. WAV export | | |
+| 2. Views on the MPK | | |
+| 3. Step edit | | |
+| 4. Live record growth | | |
+| 5. Pattern queue | | |
+| 6. Lesson u01 on hardware | | |
+| 7. Unplug → screen fallback | | |
+| 8. No-MPK smoke test in Chrome | | |
 
 Tester: ____________________  Date: ____________________  Browser and version: ____________________
