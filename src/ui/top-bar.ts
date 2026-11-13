@@ -24,12 +24,12 @@ export function renderTopBar(m: ScreenModel, h: ScreenHandlers, hl: Set<string>)
     if (v === s.view) cls += ' active';
     if (locked) cls += ' locked';
     if (hl.has(`view.${v}`)) cls += ' hl';
-    const t = button(cls, v.toUpperCase(), () => { if (m.source === 'screen' && !locked) h.view?.(v); }, {
+    const t = button(cls, v.toUpperCase(), () => { if (!locked) h.view?.(v); }, {
       role: 'tab',
       'aria-selected': String(v === s.view),
       'data-view': v,
     });
-    t.disabled = !screen || locked;
+    t.disabled = locked;
     tabs.append(t);
   }
   top.append(tabs, el('span', 'sp'));
