@@ -1,0 +1,297 @@
+{
+  "protocol": 1,
+  "id": "u10-tonal-centers",
+  "unit": "u10",
+  "title": "Tonal Centers & Scale Degrees",
+  "objective": "Hear one note as home, number the others from it, feel tension and resolution, and move home to another note using the same white keys.",
+  "concepts": [
+    "tonic",
+    "scale-degree",
+    "tension",
+    "resolution"
+  ],
+  "prerequisites": [
+    "u04-harmonics-and-timbre"
+  ],
+  "competence": "understand",
+  "setup": {
+    "selectTrack": "A",
+    "instrument": {
+      "track": "A",
+      "id": "lab",
+      "params": {
+        "wave": 0,
+        "follow": 0,
+        "freq": 261.63,
+        "amp": 0.5,
+        "phase": 0,
+        "harmonics": 1,
+        "rolloff": 1,
+        "cutoff": 20000,
+        "reso": 0,
+        "ftype": 0
+      }
+    },
+    "transport": "stopped"
+  },
+  "scope": [
+    "view.track",
+    "view.learn",
+    "view.map",
+    "track.select",
+    "instrument.lab",
+    "param.lab.follow",
+    "widget.oscilloscope",
+    "widget.keyboard"
+  ],
+  "unlocks": [
+    "widget.keyboard"
+  ],
+  "steps": [
+    {
+      "id": "hear-home",
+      "kind": "hear",
+      "title": "Hear a home note",
+      "body": "Listen to this steady tone. It is **C**: on the screen keyboard, the white key at each end, with a teal ring.\nKeep it in your ear. In this lesson you will find out why one note can feel like home, and what changes when home moves.",
+      "widgets": [
+        {
+          "id": "scope",
+          "type": "oscilloscope",
+          "props": { "mode": "computed", "windowMs": 10, "showPeriod": false },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz",
+            "amplitude": "track.A.param.amp",
+            "phaseRad": "track.A.param.phase"
+          }
+        },
+        {
+          "id": "kb",
+          "type": "keyboard",
+          "props": { "startNote": 60, "octaves": 1, "root": 0, "labels": "none" }
+        }
+      ],
+      "grant": ["widget.keyboard"],
+      "highlight": ["widget:kb"],
+      "modifiers": [
+        { "type": "set", "target": "track.A.param.follow", "value": 0 },
+        { "type": "set", "target": "track.A.param.freq", "value": 261.63 },
+        { "type": "drone", "track": "A", "on": true }
+      ]
+    },
+    {
+      "id": "predict-climb",
+      "kind": "predict",
+      "title": "Predict: stop one short",
+      "body": "Next you will climb the white keys from **C** up to **B** and stop there, one key short of the next C. Guess first.",
+      "highlight": ["widget:kb"],
+      "modifiers": [
+        { "type": "set", "target": "track.A.param.follow", "value": 0 },
+        { "type": "set", "target": "track.A.param.freq", "value": 261.63 },
+        { "type": "drone", "track": "A", "on": true }
+      ],
+      "quiz": {
+        "question": "How will stopping on B feel?",
+        "choices": [
+          "Finished, like the end of a sentence",
+          "Unfinished, as if it wants to keep going",
+          "No different from stopping on C"
+        ]
+      },
+      "check": { "op": "quiz", "result": "answered" }
+    },
+    {
+      "id": "climb",
+      "kind": "modify",
+      "title": "Climb and stop",
+      "body": "**FOLLOW** is on, so the keys play now. Climb the white keys from the left end, one at a time: C, D, E, F, G, A, B.\nStop on **B** and listen to how it ends.",
+      "introduces": ["tension"],
+      "highlight": ["widget:kb"],
+      "modifiers": [
+        { "type": "set", "target": "track.A.param.follow", "value": 1 },
+        { "type": "drone", "track": "A", "on": false }
+      ],
+      "check": { "op": "notesPlayed", "pitchClasses": [0, 2, 4, 5, 7, 9, 11], "ordered": true },
+      "hints": [
+        { "afterS": 20, "text": "No keyboard? Z, X, C, V, B, N, M on your computer play C up to B. You can also click the keys on screen." }
+      ],
+      "reveal": "Stopping on B leaves you hanging, as if the tune must go on. That pull is called **tension**."
+    },
+    {
+      "id": "come-home",
+      "kind": "observe",
+      "title": "Come home",
+      "body": "You stopped on B. Now play **B**, then the **C** just to its right. Listen to what happens to the pull.",
+      "introduces": ["resolution", "tonic"],
+      "highlight": ["widget:kb", "key.71", "key.72"],
+      "modifiers": [
+        { "type": "set", "target": "track.A.param.follow", "value": 1 },
+        { "type": "drone", "track": "A", "on": false }
+      ],
+      "check": { "op": "notesPlayed", "pitchClasses": [11, 0], "ordered": true },
+      "hints": [
+        { "afterS": 20, "text": "On your computer, B is M and C is Z. Any C works, but the one right after B sounds closest." }
+      ],
+      "reveal": "The pull lets go. Moving from tension to rest is **resolution**. The note where the tune comes to rest is the **tonic**. Here the tonic is C."
+    },
+    {
+      "id": "number-notes",
+      "kind": "observe",
+      "title": "Number the notes",
+      "body": "The keys now show numbers. Count up from the tonic: C is 1, D is 2, E is 3, and so on up to B, which is 7. These are **degree numbers**: each note's place counted from home.\nPlay **1, 3, 5**, then **1** again.",
+      "introduces": ["scale-degree"],
+      "widgets": [
+        {
+          "id": "scope",
+          "type": "oscilloscope",
+          "props": { "mode": "computed", "windowMs": 10, "showPeriod": false },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz",
+            "amplitude": "track.A.param.amp",
+            "phaseRad": "track.A.param.phase"
+          }
+        },
+        {
+          "id": "kb",
+          "type": "keyboard",
+          "props": { "startNote": 60, "octaves": 1, "root": 0, "labels": "degrees" }
+        }
+      ],
+      "highlight": ["widget:kb"],
+      "modifiers": [
+        { "type": "set", "target": "track.A.param.follow", "value": 1 },
+        { "type": "drone", "track": "A", "on": false }
+      ],
+      "check": { "op": "notesPlayed", "pitchClasses": [0, 4, 7, 0], "ordered": true },
+      "hints": [
+        { "afterS": 20, "text": "1, 3 and 5 are C, E and G: Z, C and B on your computer." }
+      ],
+      "reveal": "Degree numbers name a note by its place above the tonic, not by its letter. 1 is always home."
+    },
+    {
+      "id": "check-pull",
+      "kind": "predict",
+      "title": "Check yourself",
+      "body": "Think back to your climb from 1 up to 7, and how it felt to stop one short of home.",
+      "highlight": ["widget:kb"],
+      "modifiers": [
+        { "type": "set", "target": "track.A.param.follow", "value": 1 },
+        { "type": "drone", "track": "A", "on": false }
+      ],
+      "quiz": {
+        "question": "Which degree pulled hardest toward home?",
+        "choices": ["1", "5", "7"],
+        "answer": 2,
+        "feedback": {
+          "correct": "Right. 7 sits right next to the tonic and leans into it. That is why stopping on 7 felt unfinished.",
+          "incorrect": "Not quite. Play 7, then 1, and listen to how strongly 7 leans toward home."
+        }
+      },
+      "check": { "op": "quiz", "result": "correct" }
+    },
+    {
+      "id": "predict-new-home",
+      "kind": "predict",
+      "title": "Predict: a new home",
+      "body": "Same white keys, but this tone is **A**. The screen keyboard now runs from A to A, and A has the ring.\nNext you will play a tune that keeps landing on A. Guess first.",
+      "widgets": [
+        {
+          "id": "scope",
+          "type": "oscilloscope",
+          "props": { "mode": "computed", "windowMs": 10, "showPeriod": false },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz",
+            "amplitude": "track.A.param.amp",
+            "phaseRad": "track.A.param.phase"
+          }
+        },
+        {
+          "id": "kb",
+          "type": "keyboard",
+          "props": { "startNote": 57, "octaves": 1, "root": 9, "labels": "none" }
+        }
+      ],
+      "highlight": ["widget:kb"],
+      "modifiers": [
+        { "type": "set", "target": "track.A.param.follow", "value": 0 },
+        { "type": "set", "target": "track.A.param.freq", "value": 220 },
+        { "type": "drone", "track": "A", "on": true }
+      ],
+      "quiz": {
+        "question": "Which note will feel like home?",
+        "choices": ["C, as before", "A", "No note: home is gone"]
+      },
+      "check": { "op": "quiz", "result": "answered" }
+    },
+    {
+      "id": "new-home",
+      "kind": "modify",
+      "title": "Land on A",
+      "body": "Play **A, C, E**, then come back down: **D, C, B, A**. Stop on A.\nDoes it sound like the end? Compare it with the tunes that came home to C.",
+      "highlight": ["widget:kb"],
+      "modifiers": [
+        { "type": "set", "target": "track.A.param.follow", "value": 1 },
+        { "type": "drone", "track": "A", "on": false }
+      ],
+      "check": { "op": "notesPlayed", "pitchClasses": [9, 0, 4, 2, 0, 11, 9], "ordered": true },
+      "hints": [
+        { "afterS": 25, "text": "The keys on screen run from A up to A, so the whole tune fits. On a computer, A is N, C is Z, E is C." }
+      ],
+      "reveal": "It sounds finished on A. Same seven notes, but now A is the tonic, and the mood is darker. A is 1, B is 2, C is 3: degree numbers move when home moves."
+    },
+    {
+      "id": "finish-phrase",
+      "kind": "apply",
+      "title": "Finish the tune",
+      "body": "Back home on C. Here is the start of a tune: **5, 4, 3, 2**.\nPlay it, then choose the last note yourself so the tune sounds finished.",
+      "widgets": [
+        {
+          "id": "scope",
+          "type": "oscilloscope",
+          "props": { "mode": "computed", "windowMs": 10, "showPeriod": false },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz",
+            "amplitude": "track.A.param.amp",
+            "phaseRad": "track.A.param.phase"
+          }
+        },
+        {
+          "id": "kb",
+          "type": "keyboard",
+          "props": { "startNote": 60, "octaves": 1, "root": 0, "labels": "degrees" }
+        }
+      ],
+      "highlight": ["widget:kb"],
+      "modifiers": [
+        { "type": "set", "target": "track.A.param.follow", "value": 1 },
+        { "type": "drone", "track": "A", "on": false }
+      ],
+      "check": { "op": "notesPlayed", "pitchClasses": [7, 5, 4, 2, 0], "ordered": true },
+      "hints": [
+        { "afterS": 30, "text": "Which degree is home?" },
+        { "afterS": 60, "text": "End on 1, the tonic: C." }
+      ],
+      "reveal": "Ending on 1 resolves the tension, so the tune sounds complete. Many tunes end on the tonic for exactly this reason."
+    },
+    {
+      "id": "play",
+      "kind": "play",
+      "title": "Free play",
+      "body": "Make up short tunes on the white keys. End on **1** to sound finished, or on **7** to leave the listener hanging.\nPress **Next** when you are done.",
+      "highlight": ["widget:kb"],
+      "modifiers": [
+        { "type": "set", "target": "track.A.param.follow", "value": 1 },
+        { "type": "drone", "track": "A", "on": false }
+      ],
+      "check": { "op": "noteOn", "count": 1 },
+      "hints": [
+        { "afterS": 20, "text": "No keyboard connected? Z, X, C, V, B, N, M on your computer play the white keys." }
+      ],
+      "advance": "manual",
+      "timerS": 120
+    }
+  ],
+  "finish": {
+    "keep": ["track.A.param.follow"],
+    "set": [{ "target": "track.A.param.follow", "value": 1 }]
+  }
+}
