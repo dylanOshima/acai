@@ -1,266 +1,273 @@
 import { describe, it, expect } from 'vitest';
-import { createScheduler, type SchedulerSink } from '../src/engine/scheduler';
-import { createSession, reduce, type SessionState } from '../src/session/session';
-import type { Clip, NoteEvent } from '../src/types';
+import { createScheduler, type SchedulerOptions, type WrapInfo, type PatternSwitchInfo } from '../src/engine/scheduler';
+import { commitQueuedPattern, createSession, recordInto, reduce, type SessionState } from '../src/session/session';
+import type { StepEvent } from '../src/model';
+
+// 120 BPM: one step (16th) = 0.125 s, one bar = 2 s.
+const STEP = 0.125;
+const BAR = 2;
 
 type Ev = { type: 'on' | 'off'; track: number; note: number; time: number; vel?: number };
 
-const clip = (length: number, events: NoteEvent[], o: Partial<Clip> = {}): Clip => ({
-  length, events, volume: 1, sync: false, quantize: 0, lengthScale: 1, transpose: 0, ...o,
-});
-const n = (t: number, dur: number, note: number, vel = 100): NoteEvent => ({ t, dur, note, vel });
+const ev = (step: number, note = 60, len = 1, vel = 100): StepEvent => ({ step, note, vel, len });
 
-function rig(lookahead = 0.1) {
+function rig(extra: Partial<SchedulerOptions> = {}, lookahead = 0.1) {
   const log: Ev[] = [];
   const clock = { now: 0 };
-  const sink: SchedulerSink = {
-    noteOn: (track, note, vel, time) => log.push({ type: 'on', track, note, vel, time }),
-    noteOff: (track, note, time) => log.push({ type: 'off', track, note, time }),
-  };
-  const sched = createScheduler({ clock: () => clock.now, sink, lookahead });
-  /** advance the fake clock to `to` in timer steps, ticking each step */
+  const sched = createScheduler({
+    clock: () => clock.now,
+    lookahead,
+    sink: {
+      noteOn: (track, note, vel, time) => log.push({ type: 'on', track, note, vel, time }),
+      noteOff: (track, note, time) => log.push({ type: 'off', track, note, time }),
+    },
+    ...extra,
+  });
+  /** advance the fake clock to `to` in 25 ms timer ticks */
   const run = (to: number, step = 0.025) => {
     sched.tick();
-    while (clock.now < to) {
+    while (clock.now < to - 1e-9) {
       clock.now = Math.min(to, clock.now + step);
       sched.tick();
     }
   };
   const ons = (track: number, until = Infinity) =>
-    log.filter((e) => e.type === 'on' && e.track === track && e.time < until).map((e) => e.time);
+    log.filter((e) => e.type === 'on' && e.track === track && e.time < until - 1e-9).map((e) => e.time);
   const offs = (track: number, until = Infinity) =>
-    log.filter((e) => e.type === 'off' && e.track === track && e.time < until).map((e) => e.time);
+    log.filter((e) => e.type === 'off' && e.track === track && e.time < until - 1e-9).map((e) => e.time);
   return { log, clock, sched, run, ons, offs };
 }
 
-function session(cells: [track: number, scene: number, c: Clip][], tempo = 120): SessionState {
+/** Session with lanes set on patterns: lanes[pattern][track] = events. */
+function session(lanes: Record<number, Record<number, StepEvent[]>>, bars: Record<number, number> = {}, tempo = 120): SessionState {
   let s = createSession();
-  s = { ...s, project: { ...s.project, tempo } };
-  for (const [track, scene, c] of cells) s = reduce(s, { type: 'setClip', track, scene, clip: c });
+  const patterns = s.project.patterns.map((p, i) => ({
+    bars: bars[i] ?? p.bars,
+    lanes: p.lanes.map((l, t) => lanes[i]?.[t] ?? l),
+  }));
+  s = { ...s, project: { ...s.project, tempo, patterns }, playing: true };
   return s;
 }
 
-const deepFreeze = <T>(o: T): T => {
-  if (o && typeof o === 'object' && !Object.isFrozen(o)) {
-    Object.freeze(o);
-    Object.values(o as object).forEach(deepFreeze);
-  }
-  return o;
+const close = (a: number[], b: number[]) => {
+  expect(a.length).toBe(b.length);
+  a.forEach((x, i) => expect(x).toBeCloseTo(b[i], 9));
 };
 
-/** every noteOn has exactly one noteOff at or after it, per track+note */
-function expectBalanced(log: Ev[]) {
-  const open = new Map<string, number[]>();
-  const rank = (e: Ev) => (e.type === 'on' ? 0 : 1);
-  for (const e of [...log].sort((a, b) => a.time - b.time || rank(a) - rank(b))) {
-    const k = `${e.track}:${e.note}`;
-    const q = open.get(k) ?? [];
-    if (e.type === 'on') q.push(e.time);
-    else {
-      expect(q.length, `off without on ${k}@${e.time}`).toBeGreaterThan(0);
-      q.shift();
-    }
-    open.set(k, q);
-  }
-  for (const [k, q] of open) expect(q, `hanging note ${k}`).toEqual([]);
-}
-
-describe('scheduler', () => {
-  it('emits nothing before a state is set or while stopped', () => {
+describe('scheduler (v2 patterns)', () => {
+  it('lands steps at the expected audio times at 120 BPM across bar boundaries', () => {
     const r = rig();
+    // 2-bar pattern: steps 0, 4, 15 in bar 1 and 16, 20 in bar 2
+    r.sched.setState(session({ 0: { 0: [ev(0), ev(4), ev(15), ev(16), ev(20)] } }, { 0: 2 }));
+    r.run(8.5);
+    close(r.ons(0, 8), [
+      0, 4 * STEP, 15 * STEP, BAR, BAR + 4 * STEP,
+      2 * BAR, 2 * BAR + 4 * STEP, 2 * BAR + 15 * STEP, 3 * BAR, 3 * BAR + 4 * STEP,
+    ]);
+  });
+
+  it('turns notes off after len steps and passes velocity through', () => {
+    const r = rig();
+    r.sched.setState(session({ 0: { 2: [ev(0, 48, 3, 90), ev(8, 50, 1, 70)] } }));
+    r.run(1.9);
+    expect(r.log.filter((e) => e.type === 'on')).toEqual([
+      { type: 'on', track: 2, note: 48, vel: 90, time: 0 },
+      { type: 'on', track: 2, note: 50, vel: 70, time: 8 * STEP },
+    ]);
+    close(r.offs(2), [3 * STEP, 9 * STEP]);
+  });
+
+  it('plays chords (several events on one step) on every audible track', () => {
+    const r = rig();
+    r.sched.setState(session({ 0: { 0: [ev(0, 60), ev(0, 64), ev(0, 67)], 5: [ev(0, 36)] } }));
+    r.run(0.5);
+    const notes = r.log.filter((e) => e.type === 'on').map((e) => [e.track, e.note]);
+    expect(notes).toEqual([[0, 60], [0, 64], [0, 67], [5, 36]]);
+  });
+
+  it('is independent of the tick granularity (no drops or duplicates)', () => {
+    const a = rig();
+    const b = rig({}, 0.3);
+    const s = session({ 0: { 0: Array.from({ length: 16 }, (_, i) => ev(i)) } });
+    a.sched.setState(s);
+    b.sched.setState(s);
+    a.run(6, 0.025);
+    b.run(6, 0.17);
+    close(a.ons(0, 6), b.ons(0, 6));
+    expect(a.ons(0, 6)).toHaveLength(48);
+  });
+
+  it('starts a queued pattern exactly on the next bar line', () => {
+    const switches: PatternSwitchInfo[] = [];
+    const r = rig({ onPatternSwitch: (i) => switches.push(i) });
+    let s = session({ 0: { 0: [ev(0, 60), ev(8, 60)] }, 3: { 0: [ev(0, 72), ev(12, 72)] } });
+    r.sched.setState(s);
+    r.run(0.6); // inside bar 1
+    s = reduce(s, { type: 'queuePattern', pattern: 3 });
+    r.sched.setState(s);
+    r.run(4.5);
+    const on = r.log.filter((e) => e.type === 'on');
+    const before = on.filter((e) => e.time < BAR - 1e-9).map((e) => e.note);
+    const after = on.filter((e) => e.time >= BAR - 1e-9);
+    expect(before).toEqual([60, 60]);
+    expect(after.every((e) => e.note === 72)).toBe(true);
+    close(after.map((e) => e.time).filter((t) => t < 4), [BAR, BAR + 12 * STEP]);
+    expect(switches).toEqual([{ time: BAR, from: 0, to: 3 }]);
+    expect(r.sched.position()?.pattern).toBe(3);
+  });
+
+  it('switches at the next bar line, not the end of a longer pattern', () => {
+    const r = rig();
+    let s = session({ 0: { 0: [ev(0, 60), ev(16, 61), ev(32, 62)] }, 1: { 0: [ev(0, 80)] } }, { 0: 4 });
+    r.sched.setState(s);
+    r.run(2.5); // in bar 2 of pattern 0
+    s = reduce(s, { type: 'queuePattern', pattern: 1 });
+    r.sched.setState(s);
+    r.run(4.5);
+    const on = r.log.filter((e) => e.type === 'on');
+    expect(on.map((e) => [e.note, e.time])).toEqual([[60, 0], [61, BAR], [80, 2 * BAR]]);
+  });
+
+  it('does not switch again once the session commits the queued pattern', () => {
+    const switches: PatternSwitchInfo[] = [];
+    let s = session({ 0: { 0: [ev(0, 60)] }, 2: { 0: [ev(0, 70)] } });
+    const r = rig({
+      onPatternSwitch: (i) => {
+        switches.push(i);
+        s = commitQueuedPattern(s);
+        r.sched.setState(s);
+      },
+    });
+    r.sched.setState(s);
+    s = reduce(s, { type: 'queuePattern', pattern: 2 });
+    r.sched.setState(s);
+    r.run(6.5);
+    expect(switches).toHaveLength(1);
+    expect(r.log.filter((e) => e.type === 'on').map((e) => e.note)).toEqual([60, 70, 70, 70]);
+  });
+
+  it('muted tracks emit nothing', () => {
+    const r = rig();
+    let s = session({ 0: { 0: [ev(0), ev(4)], 1: [ev(0, 36), ev(8, 38)] } });
+    s = reduce(s, { type: 'toggleMute', track: 1 });
+    r.sched.setState(s);
+    r.run(4.5);
+    expect(r.ons(1)).toEqual([]);
+    expect(r.offs(1)).toEqual([]);
+    expect(r.ons(0, 4)).toHaveLength(4);
+  });
+
+  it('solo silences every other track (and is honoured with several solos)', () => {
+    const r = rig();
+    let s = session({ 0: { 0: [ev(0)], 1: [ev(0, 36)], 2: [ev(0, 40)], 3: [ev(0, 42)] } });
+    s = reduce(s, { type: 'toggleSolo', track: 1 });
+    s = reduce(s, { type: 'toggleSolo', track: 3 });
+    r.sched.setState(s);
     r.run(1);
-    r.sched.setState(session([[0, 0, clip(1, [n(0, 0.5, 60)])]]));
-    r.run(2);
-    expect(r.log).toEqual([]);
+    expect(r.ons(0)).toEqual([]);
+    expect(r.ons(2)).toEqual([]);
+    expect(r.ons(1)).toEqual([0]);
+    expect(r.ons(3)).toEqual([0]);
   });
 
-  it('loops a free clip at its own length from its own start time, exactly', () => {
+  it('applies mute changes from the next scheduled step', () => {
     const r = rig();
-    r.clock.now = 10.25;
-    const s = reduce(session([[0, 0, clip(1.5, [n(0.25, 0.5, 60, 90), n(1, 0.25, 64)])]]), { type: 'launchScene', scene: 0 });
+    let s = session({ 0: { 0: Array.from({ length: 16 }, (_, i) => ev(i)) } });
     r.sched.setState(s);
-    r.run(15);
-    // start 10.25, loop 1.5: independent of the 2s bar at 120 BPM
-    expect(r.ons(0, 15)).toEqual([10.5, 11.25, 12, 12.75, 13.5, 14.25]);
-    const of = (note: number, type: 'on' | 'off') =>
-      r.log.filter((e) => e.note === note && e.type === type && e.time < 15);
-    expect(of(60, 'on').map((e) => e.time)).toEqual([10.5, 12, 13.5]);
-    expect(of(60, 'on').map((e) => e.vel)).toEqual([90, 90, 90]);
-    expect(of(60, 'off').map((e) => e.time)).toEqual([11, 12.5, 14]);
-    expect(of(64, 'off').map((e) => e.time)).toEqual([11.5, 13, 14.5]);
-  });
-
-  it('free clips on different tracks loop independently', () => {
-    const r = rig();
-    const s = reduce(
-      session([[0, 0, clip(1.5, [n(0, 0.125, 60)])], [1, 0, clip(1.25, [n(0.5, 0.125, 62)])]]),
-      { type: 'launchScene', scene: 0 },
-    );
-    r.sched.setState(s);
-    r.run(6);
-    expect(r.ons(0, 6)).toEqual([0, 1.5, 3, 4.5]);
-    expect(r.ons(1, 6)).toEqual([0.5, 1.75, 3, 4.25, 5.5]);
-  });
-
-  it('starts a synced clip on the next transport bar line and loops at its bar-rounded length', () => {
-    const r = rig();
-    // length 3.9 -> 2 bars (4s) at 120 BPM
-    let s = session([[0, 0, clip(3.9, [n(0.5, 0.25, 60), n(3.5, 0.25, 64)], { sync: true })]]);
-    r.clock.now = 1;
-    s = reduce(s, { type: 'play' }); // transport starts at t=1: bar lines 1, 3, 5...
-    r.sched.setState(s);
-    r.run(1.75);
-    s = reduce(s, { type: 'launchScene', scene: 0 });
-    r.sched.setState(s);
-    r.run(12);
-    expect(r.log.filter((e) => e.time < 3)).toEqual([]);
-    expect(r.ons(0, 12)).toEqual([3.5, 6.5, 7.5, 10.5, 11.5]);
-    expect(r.offs(0, 12)).toEqual([3.75, 6.75, 7.75, 10.75, 11.75]);
-  });
-
-  it('starts a synced clip immediately when launched exactly on a bar line (transport start)', () => {
-    const r = rig();
-    r.clock.now = 0.5;
-    r.sched.setState(reduce(session([[0, 0, clip(2, [n(0, 0.25, 60)], { sync: true })]]), { type: 'launchScene', scene: 0 }));
-    r.run(5);
-    expect(r.ons(0, 5)).toEqual([0.5, 2.5, 4.5]);
-  });
-
-  it('scene launch: free immediately, synced at next bar, replaced clips stop when the replacement starts, empty cells stop immediately', () => {
-    const r = rig();
-    let s = session([
-      // scene 0
-      [0, 0, clip(1, [n(0, 0.875, 60)])], // free, long note
-      [1, 0, clip(2, [n(0, 0.25, 62), n(1.5, 1, 63)], { sync: true })], // synced, note hangs over the bar
-      [2, 0, clip(1, [n(0.5, 0.75, 65)])], // free
-      // scene 1
-      [0, 1, clip(0.75, [n(0.125, 0.25, 70)])], // free
-      [1, 1, clip(2, [n(0.25, 0.25, 72)], { sync: true })], // synced
-      // track 2 scene 1 empty
-    ]);
-    s = reduce(s, { type: 'launchScene', scene: 0 });
-    r.sched.setState(s);
-    r.run(2.75);
-    s = reduce(s, { type: 'launchScene', scene: 1 });
-    r.sched.setState(s);
-    r.run(8);
-
-    const of = (track: number, note: number, type: 'on' | 'off') =>
-      r.log.filter((e) => e.track === track && e.note === note && e.type === type && e.time < 8).map((e) => e.time);
-
-    // track 0: old free clip plays 0,1,2 then is cut at 2.75; new one starts at 2.75
-    expect(of(0, 60, 'on')).toEqual([0, 1, 2]);
-    expect(of(0, 60, 'off')).toEqual([0.875, 1.875, 2.75]);
-    expect(of(0, 70, 'on')).toEqual([2.875, 3.625, 4.375, 5.125, 5.875, 6.625, 7.375]);
-
-    // track 1: old synced clip keeps playing until bar line 4, new starts at 4
-    expect(of(1, 62, 'on')).toEqual([0, 2]);
-    expect(of(1, 63, 'on')).toEqual([1.5, 3.5]);
-    expect(of(1, 63, 'off')).toEqual([2.5, 4]); // second one cut at the replacement start
-    expect(of(1, 72, 'on')).toEqual([4.25, 6.25]);
-
-    // track 2: empty cell in the new scene -> stops immediately at 2.75, mid-note
-    expect(of(2, 65, 'on')).toEqual([0.5, 1.5, 2.5]);
-    expect(of(2, 65, 'off')).toEqual([1.25, 2.25, 2.75]);
-    expect(r.log.filter((e) => e.track === 2 && e.time > 2.75)).toEqual([]);
-    expectBalanced(r.log.filter((e) => e.track === 2));
-  });
-
-  it('stop clears everything and releases sounding notes', () => {
-    const r = rig();
-    let s = session([
-      [0, 0, clip(1, [n(0, 0.875, 60)])],
-      [1, 0, clip(2, [n(0.25, 1.5, 62)], { sync: true })],
-    ]);
-    s = reduce(s, { type: 'launchScene', scene: 0 });
-    r.sched.setState(s);
-    r.run(2.5);
-    s = reduce(s, { type: 'stop' });
-    r.sched.setState(s);
-    const at = r.log.length;
-    r.run(8);
-    expect(r.log.length).toBe(at); // nothing after stop
-    expect(Math.max(...r.log.map((e) => e.time))).toBeLessThanOrEqual(2.5);
-    expectBalanced(r.log);
-    // relaunch restarts the transport from the new time
-    r.clock.now = 9.25;
-    r.sched.setState(reduce(s, { type: 'launchScene', scene: 0 }));
-    r.run(10);
-    expect(r.log.slice(at).filter((e) => e.type === 'on').map((e) => [e.track, e.time])).toEqual([[0, 9.25], [1, 9.5]]);
-  });
-
-  it('never duplicates or drops events between windows, whatever the window sizes', () => {
-    const cells: [number, number, Clip][] = [
-      [0, 0, clip(0.7, [n(0, 0.1, 60), n(0.33, 0.2, 61), n(0.69, 0.3, 62)])],
-      [1, 0, clip(1.9, [n(0, 0.5, 64), n(1.1, 0.05, 65), n(1.79, 0.1, 66)], { sync: true })],
-      [2, 0, clip(0.31, [n(0.3, 0.01, 67)])],
-    ];
-    const state = reduce(session(cells, 133), { type: 'launchScene', scene: 0 });
-    const norm = (log: Ev[]) =>
-      log.filter((e) => e.time < 30).map((e) => `${e.time}|${e.track}|${e.type}|${e.note}`).sort();
-
-    const one = rig();
-    one.sched.setState(state);
-    one.sched.process(31);
-
-    const many = rig(0.1);
-    many.sched.setState(state);
-    let seed = 7;
-    const rand = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
-    while (many.clock.now < 31) {
-      many.clock.now += 0.001 + rand() * 0.09; // jittery timer, always under the lookahead
-      many.sched.tick();
-    }
-    const a = norm(one.log);
-    const b = norm(many.log);
-    expect(a.length).toBeGreaterThan(200);
-    expect(new Set(a).size).toBe(a.length);
-    expect(b).toEqual(a);
-    // per-track counts match the loop maths
-    const count = (track: number) => one.log.filter((e) => e.type === 'on' && e.track === track && e.time < 30).length;
-    expect(count(2)).toBe(Math.floor((30 - 0.3) / 0.31) + 1);
-    expect(count(0)).toBe(3 * Math.floor(30 / 0.7) + 2); // 42 full loops + 2 notes of the 43rd
-  });
-
-  it('renders offline as one large window from time 0, in time order', () => {
-    const r = rig();
-    const s = reduce(session([[0, 0, clip(1.5, [n(0.25, 0.5, 60)])], [1, 0, clip(2, [n(1, 0.5, 62)], { sync: true })]]), { type: 'launchScene', scene: 0 });
-    r.sched.setState(s);
-    r.sched.process(6);
-    expect(r.ons(0)).toEqual([0.25, 1.75, 3.25, 4.75]);
-    expect(r.ons(1)).toEqual([1, 3, 5]);
-    const times = r.log.map((e) => e.time);
-    expect(times).toEqual([...times].sort((a, b) => a - b));
-    r.sched.stop(6);
-    expectBalanced(r.log);
-    expect(Math.max(...r.log.map((e) => e.time))).toBeLessThanOrEqual(6);
-  });
-
-  it('plays the clip view (length scale, transpose, clip volume) without mutating raw events', () => {
-    const r = rig();
-    const c = clip(2, [n(0.25, 0.25, 60, 100), n(1.5, 0.25, 62, 100)], { lengthScale: 0.5, transpose: 2, volume: 0.5 });
-    const s = deepFreeze(reduce(session([[0, 0, c]]), { type: 'launchScene', scene: 0 }));
-    const snap = JSON.stringify(s.project);
+    r.run(1);
+    s = reduce(s, { type: 'toggleMute', track: 0 });
     r.sched.setState(s);
     r.run(3);
-    const on = r.log.filter((e) => e.type === 'on' && e.time < 3);
-    expect(on.map((e) => e.time)).toEqual([0.25, 1.25, 2.25]);
-    expect(on.map((e) => e.note)).toEqual([62, 62, 62]);
-    expect(on.map((e) => e.vel)).toEqual([50, 50, 50]);
-    expect(JSON.stringify(s.project)).toBe(snap);
+    const last = Math.max(...r.ons(0));
+    expect(last).toBeLessThan(1 + 0.1 + STEP);
+    expect(r.ons(0).filter((t) => t > 1.5)).toEqual([]);
   });
 
-  it('toggling a track clip off stops only that track immediately', () => {
+  it('fires the wrap callback once per pattern loop', () => {
+    const wraps: WrapInfo[] = [];
+    const r = rig({ onWrap: (w) => wraps.push(w) });
+    r.sched.setState(session({ 0: { 0: [ev(0)] } }, { 0: 2 }));
+    r.run(4 * 2 * BAR + 0.5); // four full 2-bar loops
+    expect(wraps.map((w) => w.time)).toEqual([4, 8, 12, 16]);
+    expect(wraps.every((w) => w.pattern === 0 && w.bars === 2)).toBe(true);
+  });
+
+  it('lets a recording session grow an initially empty pattern from the wrap hook', () => {
+    const wraps: WrapInfo[] = [];
+    let s = session({});
+    s = reduce(s, { type: 'recPress' });
+    const r = rig({
+      onWrap: (w) => {
+        wraps.push(w);
+        if (s.recording) {
+          s = recordInto(s, [], w.bars + 1);
+          r.sched.setState(s);
+        }
+      },
+    });
+    r.sched.setState(s);
+    r.run(3 * BAR + 0.5);
+    expect(wraps.map((w) => [w.time, w.bars])).toEqual([[BAR, 1], [2 * BAR, 2], [3 * BAR, 3]]);
+    expect(r.sched.position(3 * BAR + 0.2)).toMatchObject({ bar: 3, bars: 4, step: 49 });
+    // Rec off: the pattern keeps the bars reached and wraps from then on
+    s = reduce(s, { type: 'recPress' });
+    s = recordInto(s, [ev(0, 64), ev(48, 65)]);
+    r.sched.setState(s);
+    r.run(7 * BAR + 0.5);
+    expect(wraps.map((w) => w.time)).toEqual([BAR, 2 * BAR, 3 * BAR, 4 * BAR]);
+    expect(wraps.at(-1)?.bars).toBe(4);
+    close(r.ons(0), [4 * BAR, 4 * BAR + 48 * STEP]);
+  });
+
+  it('reports bar/step position on the audio timeline', () => {
     const r = rig();
-    let s = session([[0, 0, clip(1, [n(0, 0.875, 60)])], [1, 0, clip(1, [n(0, 0.125, 62)])]]);
-    s = reduce(s, { type: 'launchScene', scene: 0 });
+    r.sched.setState(session({}, { 0: 2 }));
+    expect(r.sched.position()).toBeNull(); // nothing scheduled yet
+    r.run(0.05);
+    expect(r.sched.position(0)).toMatchObject({ pattern: 0, step: 0, bar: 0, stepInBar: 0, bars: 2 });
+    r.run(2.45);
+    expect(r.sched.position(2.4)).toMatchObject({ step: 19, bar: 1, stepInBar: 3, time: 19 * STEP });
+    r.run(4.15);
+    expect(r.sched.position(4.1)).toMatchObject({ step: 0, bar: 0, time: 4 }); // wrapped
+    r.run(5);
+    expect(r.sched.position()).toMatchObject({ step: 8, bar: 0, stepDur: STEP }); // now = 5
+  });
+
+  it('stop releases sounding notes and stops the transport; play restarts at step 0', () => {
+    const r = rig();
+    let s = session({ 0: { 0: [ev(0, 60, 16)] } });
     r.sched.setState(s);
-    r.run(1.5);
-    s = reduce(s, { type: 'toggleTrackClip', track: 0 });
+    r.run(0.5);
+    s = reduce(s, { type: 'stop' });
     r.sched.setState(s);
-    r.run(4);
-    expect(r.ons(0)).toEqual([0, 1]);
-    expect(r.offs(0)).toEqual([0.875, 1.5]);
-    expect(r.ons(1, 4)).toEqual([0, 1, 2, 3]);
+    expect(r.log.at(-1)).toEqual({ type: 'off', track: 0, note: 60, time: 0.5 });
+    expect(r.sched.position()).toBeNull();
+    const n = r.log.length;
+    r.run(3);
+    expect(r.log.length).toBe(n);
+    s = reduce(s, { type: 'play' });
+    r.sched.setState(s);
+    r.run(3.2);
+    close(r.ons(0), [0, 3]);
+  });
+
+  it('follows a tempo change from the next step', () => {
+    const r = rig();
+    let s = session({ 0: { 0: Array.from({ length: 16 }, (_, i) => ev(i)) } });
+    r.sched.setState(s);
+    r.sched.process(1); // steps 0..7 at 120 BPM
+    s = { ...s, project: { ...s.project, tempo: 60 } };
+    r.sched.setState(s);
+    r.sched.process(1.5);
+    close(r.ons(0), [0, 1, 2, 3, 4, 5, 6, 7, 8, 10].map((k) => k * STEP));
+  });
+
+  it('works offline with a frozen clock via process/stop', () => {
+    const r = rig();
+    r.sched.setState(session({ 0: { 0: [ev(0, 60, 2)] } }));
+    r.sched.process(4);
+    r.sched.stop(4);
+    close(r.ons(0), [0, 2]);
+    close(r.offs(0), [0.25, 2.25]);
   });
 });
