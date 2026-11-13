@@ -19,6 +19,7 @@ import {
   type ControlMapState,
   type KnobAssign,
 } from './control-map/control-map';
+import { mergedHighlight } from './lesson/highlight';
 import { createEngine, type Engine } from './engine/engine';
 import { createPluginRegistry, type PluginRegistry } from './engine/plugins';
 import { createScheduler, type PatternSwitchInfo, type Scheduler, type WrapInfo } from './engine/scheduler';
@@ -820,6 +821,7 @@ export function createApp(options: AppOptions): App {
     }
     const pos = scheduler?.position() ?? null;
     const lesson = activeLesson();
+    const advance = lesson ? canAdvance(lessonState, lesson) : false;
     return {
       session: state,
       source: router.source,
@@ -827,8 +829,8 @@ export function createApp(options: AppOptions): App {
       playhead: pos ? { bar: pos.bar, step: pos.step } : null,
       knobs: { labels: knobs, ...(knobsNL ? { notLearned: knobsNL } : {}) },
       pads: { labels: pads, ...(padsNL ? { notLearned: padsNL } : {}) },
-      highlight: lesson ? (lesson.steps[lessonState.stepIndex]?.highlight ?? []) : [],
-      lesson: lesson ? { lesson, state: lessonState, canAdvance: canAdvance(lessonState, lesson) } : null,
+      highlight: lesson ? mergedHighlight(lesson, lessonState.stepIndex, lessonState, advance) : [],
+      lesson: lesson ? { lesson, state: lessonState, canAdvance: advance } : null,
       learn: learnList(library.course, lessonIndex, progress.completed),
       learnSelection,
       widgets: lesson ? lessonWidgets(lesson) : defaultWidgets(c),

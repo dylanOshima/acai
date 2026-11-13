@@ -464,3 +464,24 @@ describe('MPK map', () => {
     expect(toggleMpkMap).toHaveBeenCalledOnce();
   });
 });
+
+describe('MPK map lesson highlights', () => {
+  const mk = (hl: string[]) => {
+    const a = createActivity();
+    return model({
+      highlight: hl,
+      mpk: { visible: true, activity: a.snapshot(), transport: { rec: 'Record' }, now: 100 },
+    });
+  };
+  const hls = (s: string) => [...root.querySelectorAll<HTMLElement>(s)];
+
+  it('keys highlights every key; key.60 only that key; transport and pad b8', () => {
+    screen = make();
+    screen.update(mk(['keys']));
+    expect(hls('.mpk-key.hl').length).toBe(37);
+    screen.update(mk(['key.60', 'transport.rec', 'pad.b8']));
+    expect(hls('.mpk-key.hl').length).toBe(1);
+    expect(hls('.mpk-btn.hl').map((b) => b.dataset.control)).toEqual(['rec']);
+    expect(hls('.mpk-pad.hl').map((p) => p.dataset.pad)).toEqual(['8']);
+  });
+});
