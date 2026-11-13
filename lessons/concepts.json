@@ -45,6 +45,7 @@
     { "id": "bar", "term": "bar", "definition": "A group of beats counted as one unit, such as four beats in a bar of 4/4." },
     { "id": "meter", "term": "meter", "aliases": ["time signature"], "definition": "How beats are grouped and accented into bars, such as 4/4 (four beats) or 3/4 (three)." },
     { "id": "subdivision", "term": "subdivision", "aliases": ["eighth note", "sixteenth note"], "definition": "Splitting a beat into equal smaller parts, such as two eighth notes or four sixteenth notes." },
+    { "id": "backbeat", "term": "backbeat", "aliases": ["back beat"], "definition": "Accents on beats 2 and 4 of a four-beat bar, usually played by the snare drum in rock and pop." },
     { "id": "syncopation", "term": "syncopation", "aliases": ["syncopated"], "definition": "Accenting the off-beats or weak parts of the bar instead of the expected strong beats." },
     { "id": "swing", "term": "swing rhythm", "aliases": ["swing feel", "swung"], "definition": "Playing pairs of subdivisions unevenly, long-short, instead of exactly equal." },
     { "id": "note-name", "term": "note name", "definition": "The letter name of a pitch (C, D, E, F, G, A, B), possibly with a sharp or flat, such as A or C♯." },

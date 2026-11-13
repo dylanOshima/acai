@@ -53,7 +53,13 @@ export type ControlMapState = {
 export type KnobAssign = { knob: number; target: string; min: number; max: number; label?: string };
 
 /** Present while a lesson is running. */
-export type LessonControlContext = { knobAssign?: KnobAssign[] };
+export type LessonControlContext = {
+  knobAssign?: KnobAssign[];
+  /** The step has a quiz that is not answered yet (B1–B4 answer it, even in STEP view). */
+  quizOpen?: boolean;
+  /** The step can advance (B8 is next, even in STEP view). */
+  canAdvance?: boolean;
+};
 
 /** What control-map needs to know about the app to resolve an event. */
 export type ControlMapContext = {
@@ -340,12 +346,17 @@ function viewPad(pad: { bank: 'a' | 'b'; i: number }, state: ControlMapState, ct
   return null;
 }
 
-/** While a lesson runs, B1–B4 answer, B7 = back, B8 = next, in every view. */
-function lessonPad(pad: { bank: 'a' | 'b'; i: number }): Action | null {
+/**
+ * While a lesson runs, B1–B4 answer, B7 = back, B8 = next, in every view. In STEP view the B pads
+ * are steps 9–16, so there they answer only while the step's quiz is open, B8 is next only once
+ * the step can advance, and B7 stays a step pad.
+ */
+function lessonPad(pad: { bank: 'a' | 'b'; i: number }, view: View, lesson: LessonControlContext): Action | null {
   if (pad.bank !== 'b') return null;
-  if (pad.i < 4) return { type: 'lessonAnswer', choice: pad.i };
-  if (pad.i === 6) return { type: 'lessonBack' };
-  if (pad.i === 7) return { type: 'lessonNext' };
+  const step = view === 'step';
+  if (pad.i < 4) return !step || lesson.quizOpen ? { type: 'lessonAnswer', choice: pad.i } : null;
+  if (pad.i === 6) return step ? null : { type: 'lessonBack' };
+  if (pad.i === 7) return !step || lesson.canAdvance ? { type: 'lessonNext' } : null;
   return null;
 }
 
@@ -440,7 +451,7 @@ export function handleControl(state: ControlMapState, event: ControlEvent, ctx: 
 
   // press
   if (pad && ctx.lesson) {
-    const lesson = lessonPad(pad);
+    const lesson = lessonPad(pad, state.view, ctx.lesson);
     if (lesson) return { state, actions: [lesson] };
   }
 
@@ -545,7 +556,7 @@ export function padLabels(view: View, ctx: ControlMapContext, bindings: Bindings
   return (['a', 'b'] as const).flatMap((bank) =>
     range(8).map((i) => {
       const pad = { bank, i };
-      const lesson = ctx.lesson ? lessonPad(pad) : null;
+      const lesson = ctx.lesson ? lessonPad(pad, view, ctx.lesson) : null;
       if (lesson) return padActionLabel(lesson);
       const bound = bindings[`pad.${bank}${i + 1}` as ControlName];
       if (bound) return allowed(bound, ctx) ? padActionLabel(bound) : LOCKED_LABEL;

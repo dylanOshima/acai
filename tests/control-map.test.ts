@@ -294,7 +294,7 @@ describe('lesson overrides', () => {
   const lessonCtx = makeCtx({ lesson: {} });
 
   it('B1–B4 answer, B7 back, B8 next in every view, winning over the view mapping', () => {
-    for (const view of ['track', 'step', 'sound', 'fx', 'map'] as View[]) {
+    for (const view of ['track', 'sound', 'fx', 'map'] as View[]) {
       expect(act(view, press('pad.b1'), lessonCtx)).toEqual([{ type: 'lessonAnswer', choice: 0 }]);
       expect(act(view, press('pad.b4'), lessonCtx)).toEqual([{ type: 'lessonAnswer', choice: 3 }]);
       expect(act(view, press('pad.b7'), lessonCtx)).toEqual([{ type: 'lessonBack' }]);
@@ -302,6 +302,20 @@ describe('lesson overrides', () => {
     }
     // B5/B6 keep the view mapping
     expect(act('track', press('pad.b5'), lessonCtx)).toEqual([{ type: 'queuePattern', pattern: 4 }]);
+  });
+
+  it('in STEP view the B pads stay step pads unless the lesson needs them (open quiz, can advance)', () => {
+    const step = (pad: ControlName, ctx: ControlMapContext) => act('step', press(pad), ctx);
+    for (const pad of ['pad.b1', 'pad.b4', 'pad.b7', 'pad.b8'] as ControlName[]) {
+      expect(step(pad, lessonCtx), pad).toEqual([{ type: 'holdStep', step: 8 + Number(pad.slice(5)) - 1, held: true }]);
+    }
+    const quiz = makeCtx({ lesson: { quizOpen: true } });
+    expect(step('pad.b1', quiz)).toEqual([{ type: 'lessonAnswer', choice: 0 }]);
+    expect(step('pad.b4', quiz)).toEqual([{ type: 'lessonAnswer', choice: 3 }]);
+    const next = makeCtx({ lesson: { canAdvance: true } });
+    expect(step('pad.b8', next)).toEqual([{ type: 'lessonNext' }]);
+    expect(step('pad.b7', next)).toEqual([{ type: 'holdStep', step: 14, held: true }]);
+    expect(padLabels('step', next).slice(8)).toEqual(['9', '10', '11', '12', '13', '14', '15', 'Next']);
   });
 
   it('knobAssign emits setTarget with the knob value scaled to the limit range', () => {
@@ -455,7 +469,7 @@ describe('padLabels', () => {
 
   it('reflects the lesson B1-B4/B7/B8 overrides in every view', () => {
     const ctx = makeCtx({ lesson: {} });
-    for (const v of ['track', 'step', 'sound', 'fx', 'learn'] as const) {
+    for (const v of ['track', 'sound', 'fx', 'learn'] as const) {
       const b = padLabels(v, ctx).slice(8);
       expect([b[0], b[3], b[6], b[7]]).toEqual(['Ans 1', 'Ans 4', 'Back', 'Next']);
     }

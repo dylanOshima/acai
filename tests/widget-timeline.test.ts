@@ -60,6 +60,13 @@ describe('timeline widget', () => {
     inst.frame!(t + 5000);
     expect(json(canvas, 'hits')).toHaveLength(0);
   });
+  it('a bound `recent` prop (notes.recent) drives the hit markers', () => {
+    expect(timeline.props.recent?.bindable).toBe(true);
+    const state: Record<string, unknown> = { 'pattern.lane.A': [], 'pattern.bars': 1, 'transport.bar': 0, 'transport.step': 4 };
+    const { canvas, inst } = mountWith(state, { track: 'A', recent: [] });
+    inst.update({ recent: [36] });
+    expect(json(canvas, 'hits')).toMatchObject([{ note: 36 }]);
+  });
   it('newHits diffs the capped recent list', () => {
     expect(newHits([], [60])).toEqual([60]);
     expect(newHits([60], [60, 62])).toEqual([62]);

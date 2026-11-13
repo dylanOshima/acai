@@ -26,18 +26,24 @@ const metronome: WidgetModule = {
 
     const row = doc.createElement('div');
     row.className = 'metronome-row';
+    // Fill the tile: a big lamp and tempo, centred, so the beat reads from across the room.
     row.style.display = 'flex';
     row.style.alignItems = 'center';
-    row.style.gap = '0.75em';
+    row.style.justifyContent = 'center';
+    row.style.gap = '0.6em';
+    row.style.fontSize = '2.4em';
+    el.style.display = 'flex';
+    el.style.alignItems = 'center';
+    el.style.justifyContent = 'center';
 
     const lamp = doc.createElement('span');
     lamp.className = 'metronome-lamp';
     lamp.setAttribute('aria-label', 'beat');
     lamp.style.display = 'inline-block';
-    lamp.style.width = '1.2em';
-    lamp.style.height = '1.2em';
+    lamp.style.width = '1.4em';
+    lamp.style.height = '1.4em';
     lamp.style.borderRadius = '50%';
-    lamp.style.border = `2px solid ${ctx.theme.line}`;
+    lamp.style.border = `3px solid ${ctx.theme.line}`;
     lamp.style.background = ctx.theme.chip;
 
     const bpm = doc.createElement('span');

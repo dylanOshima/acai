@@ -84,7 +84,7 @@ function mount(el: HTMLElement, ctx: WidgetContext): WidgetInstance {
     const total = nBars * STEPS_PER_BAR;
     const lane = (ctx.lab.get(`pattern.lane.${letterOf(props, ctx.lab)}`) as StepEvent[] | undefined) ?? [];
     const step = playheadStep(num(ctx.lab.get('transport.bar'), 0), num(ctx.lab.get('transport.step'), 0), nBars);
-    const recent = ((ctx.lab.get('notes.recent') as number[] | undefined) ?? []).slice();
+    const recent = ((Array.isArray(props.recent) ? props.recent : ctx.lab.get('notes.recent')) as number[] | undefined ?? []).slice();
     for (const note of newHits(prevRecent, recent)) hits.push({ note, step, at: now });
     prevRecent = recent;
     hits = hits.filter((h) => now - h.at < HIT_MS);
@@ -152,6 +152,8 @@ const timeline: WidgetModule = {
   props: {
     track: { kind: 'string' },
     bars: { kind: 'number', bindable: true },
+    // The live note-ons shown as hits; bind to notes.recent (read from the lab when unbound).
+    recent: { kind: 'enum', bindable: true },
   },
   // The grid shows beats; bar lines and labels appear when more than one bar is shown.
   concepts: (props) => (typeof props.bars === 'number' && props.bars > 1 ? ['beat', 'bar'] : ['beat']),

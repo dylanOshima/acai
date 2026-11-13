@@ -485,6 +485,17 @@ describe('app wiring (v2)', () => {
     expect(r.counters.allNotesOff).toBeGreaterThan(0);
   });
 
+  it('stopping the transport by a target write (lesson restore) also ends recording', async () => {
+    const r = await rig({ stored: { [PROGRESS_KEY]: JSON.stringify({ version: 1, unlocked: ['rec.live'] }) } });
+    r.at(0);
+    r.tap('rec');
+    r.at(0.26); r.app.tick(); r.noteOn(62);
+    r.app.dispatch({ type: 'setTarget', path: 'transport.playing', value: 0 });
+    expect(r.app.getState().playing).toBe(false);
+    expect(r.app.getState().recording).toBe(false);
+    expect(r.app.getState().project.patterns[0].lanes[0]).toMatchObject([{ step: 2, note: 62 }]);
+  });
+
   it('runs first-run setup when no profile is stored, then uses the captured profile', async () => {
     const r = await rig({ noProfile: true });
     expect(r.root.querySelector('[data-role="control"]')?.textContent).toBe('Quick check: pads');

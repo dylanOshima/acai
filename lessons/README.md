@@ -171,7 +171,7 @@ and phase to stay within tolerance for one second before it passes.
 | `preset` | `{ track, id?, params }` | sets numeric `params` on a track's instrument; `id` (a known instrument) also sets `track.<X>.instrument`, which switches the instrument (see [Paths](#paths)). |
 | `snapshot` | `{ slot, compare? }` | records the current sound in slot `A` or `B`. `compare` is passed to the screen. |
 | `ghost` | `{ widget, props }` | draws a dim reference copy of a widget that is on screen in this step, with the given props. |
-| `view` | `{ view }` | switches to a view, e.g. `view.sound` (the name must be a known `view.*` feature). |
+| `view` | `{ view }` | switches to a view by its bare name, e.g. `sound` or `step` (`view.<name>` must be a known feature). |
 | `metronome` | `{ on, accent? }` | turns the click on or off while the transport plays. `accent` (default true) makes the first beat louder. |
 | `transport` | `{ play }` | starts (`true`) or stops (`false`) the transport. It is a plain `set` of `transport.playing`, so it persists into later steps until the lesson restores its start snapshot. |
 | `tempo` | `{ bpm }` | sets the tempo; `bpm` must be between 40 and 240. Also a plain `set`, so it persists the same way. |

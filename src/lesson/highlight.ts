@@ -31,5 +31,7 @@ export function autoHighlight(step: Step | undefined, lessonState: Pick<LessonSt
 /** Auto highlights merged with the step's own, de-duplicated. */
 export function mergedHighlight(lesson: Lesson | null, stepIndex: number, lessonState: LessonState, canAdvance: boolean): string[] {
   const step = lesson?.steps[stepIndex];
-  return [...new Set([...autoHighlight(step, lessonState, canAdvance), ...(step?.highlight ?? [])])];
+  // Lessons write pads as pad.A1–pad.B8; the controls (and auto highlights) are pad.a1–pad.b8.
+  const own = (step?.highlight ?? []).map((h) => (/^pad\.[AB][1-8]$/.test(h) ? h.toLowerCase() : h));
+  return [...new Set([...autoHighlight(step, lessonState, canAdvance), ...own])];
 }

@@ -32,4 +32,9 @@ describe('autoHighlight', () => {
     const lesson = { steps: [st({ kind: 'play', highlight: ['keys', 'transport.rec'] })] } as never;
     expect(mergedHighlight(lesson, 0, un as never, false)).toEqual(['keys', 'transport.rec']);
   });
+
+  it('a lesson pad highlight (pad.A1–pad.B8) names the same control as the auto ones (pad.a1)', () => {
+    const lesson = { steps: [st({ highlight: ['pad.A5', 'pad.B1', 'widget:grid'] })] } as never;
+    expect(mergedHighlight(lesson, 0, un as never, true)).toEqual(['pad.b8', 'pad.a5', 'pad.b1', 'widget:grid']);
+  });
 });

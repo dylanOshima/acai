@@ -1,0 +1,600 @@
+{
+  "protocol": 1,
+  "id": "u06-rhythm-and-time",
+  "unit": "u06",
+  "title": "Rhythm & Time",
+  "objective": "Keep a pulse, set the tempo in BPM, and build and record a one-bar drum beat on the 16-step grid.",
+  "concepts": [
+    "pulse",
+    "beat",
+    "tempo",
+    "bpm",
+    "bar",
+    "backbeat",
+    "subdivision"
+  ],
+  "prerequisites": [
+    "u01-sound-as-a-wave"
+  ],
+  "competence": "apply",
+  "setup": {
+    "selectTrack": "B",
+    "instrument": {
+      "track": "B",
+      "id": "drums808",
+      "params": {}
+    },
+    "transport": "stopped"
+  },
+  "unlocks": [
+    "view.step",
+    "step.edit",
+    "rec.live",
+    "transport.tempo",
+    "pattern.bars",
+    "widget.timeline",
+    "widget.metronome"
+  ],
+  "steps": [
+    {
+      "id": "hear-pulse",
+      "kind": "hear",
+      "title": "Hear the pulse",
+      "body": "Just listen. The click ticks at an even, steady rate, like a clock. A steady tick you can tap along to is a **pulse**, and each tick is one **beat**.\nTap your foot with it. The line sweeping across the grid passes 1, 2, 3, 4: one number per beat.",
+      "introduces": [
+        "pulse",
+        "beat"
+      ],
+      "widgets": [
+        {
+          "id": "grid",
+          "type": "timeline",
+          "bind": {
+            "recent": "notes.recent"
+          }
+        }
+      ],
+      "grant": [
+        "widget.timeline"
+      ],
+      "highlight": [
+        "widget:grid"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "selected.track",
+          "value": 1
+        },
+        {
+          "type": "tempo",
+          "bpm": 90
+        },
+        {
+          "type": "metronome",
+          "on": true
+        },
+        {
+          "type": "transport",
+          "play": true
+        }
+      ]
+    },
+    {
+      "id": "predict-tempo",
+      "kind": "predict",
+      "title": "Predict: faster clicks",
+      "body": "Next you will speed up the click. Make a guess before you try it.",
+      "highlight": [
+        "widget:grid"
+      ],
+      "modifiers": [
+        {
+          "type": "tempo",
+          "bpm": 90
+        },
+        {
+          "type": "metronome",
+          "on": true
+        }
+      ],
+      "quiz": {
+        "question": "If the clicks come faster, what does the line on the grid do?",
+        "choices": [
+          "It sweeps across faster",
+          "It sweeps across slower",
+          "It stays the same"
+        ]
+      }
+    },
+    {
+      "id": "tempo",
+      "kind": "modify",
+      "title": "Change the speed",
+      "body": "Turn **K1**. Listen to the clicks speed up or slow down, and watch the line and the number on the metronome.",
+      "introduces": [
+        "tempo",
+        "bpm"
+      ],
+      "widgets": [
+        {
+          "id": "grid",
+          "type": "timeline",
+          "bind": {
+            "recent": "notes.recent"
+          }
+        },
+        {
+          "id": "click",
+          "type": "metronome",
+          "bind": {
+            "tempo": "transport.tempo",
+            "step": "transport.step",
+            "playing": "transport.playing"
+          }
+        }
+      ],
+      "grant": [
+        "transport.tempo",
+        "widget.metronome"
+      ],
+      "highlight": [
+        "knob.1",
+        "widget:click"
+      ],
+      "modifiers": [
+        {
+          "type": "knobAssign",
+          "knob": 1,
+          "target": "transport.tempo"
+        },
+        {
+          "type": "limit",
+          "target": "transport.tempo",
+          "min": 60,
+          "max": 180
+        },
+        {
+          "type": "tempo",
+          "bpm": 90
+        },
+        {
+          "type": "metronome",
+          "on": true
+        }
+      ],
+      "check": {
+        "op": "changedBy",
+        "target": "transport.tempo",
+        "delta": 30
+      },
+      "hints": [
+        {
+          "afterS": 20,
+          "text": "K1 is the first knob on the left."
+        },
+        {
+          "afterS": 45,
+          "text": "Turn it a long way, up past 120 or down to 60."
+        }
+      ],
+      "reveal": "That number is the **tempo** in **BPM**, beats per minute. At 120 BPM you hear two beats every second; at 60 BPM, one."
+    },
+    {
+      "id": "steps-per-beat",
+      "kind": "observe",
+      "title": "16 steps, 4 beats",
+      "body": "This is the **STEP** view. One pass of the pattern has 16 steps, one per pad: A1 to A8, then B1 to B8.\nWatch the line cross the grid and count along. Four beats make one **bar**.",
+      "introduces": [
+        "bar"
+      ],
+      "grant": [
+        "view.step",
+        "step.edit"
+      ],
+      "highlight": [
+        "widget:grid"
+      ],
+      "modifiers": [
+        {
+          "type": "view",
+          "view": "step"
+        },
+        {
+          "type": "tempo",
+          "bpm": 90
+        },
+        {
+          "type": "metronome",
+          "on": true
+        }
+      ],
+      "quiz": {
+        "question": "How many steps pass during one beat?",
+        "choices": [
+          "2",
+          "4",
+          "8",
+          "16"
+        ],
+        "answer": 1,
+        "feedback": {
+          "correct": "Right: 16 steps in 4 beats is 4 steps per beat.",
+          "incorrect": "Count the grid lines between the numbers 1 and 2."
+        }
+      },
+      "check": {
+        "op": "quiz",
+        "result": "correct"
+      }
+    },
+    {
+      "id": "kick",
+      "kind": "apply",
+      "title": "Kick on 1 and 3",
+      "body": "Track B is a drum kit, and it is selected. Tap pad **A1** (beat 1) and pad **B1** (beat 3). Each tap puts a kick drum on that step.",
+      "highlight": [
+        "pad.A1",
+        "pad.B1",
+        "widget:grid"
+      ],
+      "modifiers": [
+        {
+          "type": "view",
+          "view": "step"
+        },
+        {
+          "type": "set",
+          "target": "selected.track",
+          "value": 1
+        },
+        {
+          "type": "tempo",
+          "bpm": 90
+        },
+        {
+          "type": "metronome",
+          "on": true
+        }
+      ],
+      "check": {
+        "op": "stepsOn",
+        "track": "B",
+        "steps": [
+          0,
+          8
+        ]
+      },
+      "hints": [
+        {
+          "afterS": 25,
+          "text": "On a computer keyboard, pads A1 to A8 are keys 1 to 8, and B1 to B8 are Q to I."
+        }
+      ],
+      "reveal": "The kick now lands on beats 1 and 3 every bar."
+    },
+    {
+      "id": "snare",
+      "kind": "apply",
+      "title": "Snare on 2 and 4",
+      "body": "Now track C. Hold pad **A5** (beat 2) and press the highlighted key (**X** on a computer keyboard): that step plays a snare drum. New steps reuse the last sound you chose, so then just tap **B5** for beat 4.",
+      "introduces": [
+        "backbeat"
+      ],
+      "highlight": [
+        "pad.A5",
+        "pad.B5",
+        "key.62",
+        "widget:grid"
+      ],
+      "modifiers": [
+        {
+          "type": "view",
+          "view": "step"
+        },
+        {
+          "type": "set",
+          "target": "selected.track",
+          "value": 2
+        },
+        {
+          "type": "tempo",
+          "bpm": 90
+        },
+        {
+          "type": "metronome",
+          "on": true
+        }
+      ],
+      "check": {
+        "op": "stepsOn",
+        "track": "C",
+        "steps": [
+          4,
+          12
+        ]
+      },
+      "hints": [
+        {
+          "afterS": 25,
+          "text": "On a computer keyboard, pads A1 to A8 are keys 1 to 8, and B1 to B8 are Q to I."
+        },
+        {
+          "afterS": 50,
+          "text": "Keep A5 held down while you press the key, then let go."
+        }
+      ],
+      "reveal": "Kick on 1 and 3, snare on 2 and 4. The snare on 2 and 4 is the **backbeat** of most rock and pop."
+    },
+    {
+      "id": "hats",
+      "kind": "apply",
+      "title": "Hats in between",
+      "body": "Track D gets a hi-hat on every beat and halfway between. Hold pad **A1** and press the highlighted black key (**G** on a computer keyboard). Then tap **A3, A5, A7, B1, B3, B5** and **B7**.",
+      "introduces": [
+        "subdivision"
+      ],
+      "highlight": [
+        "pad.A1",
+        "key.66",
+        "widget:grid"
+      ],
+      "modifiers": [
+        {
+          "type": "view",
+          "view": "step"
+        },
+        {
+          "type": "set",
+          "target": "selected.track",
+          "value": 3
+        },
+        {
+          "type": "tempo",
+          "bpm": 90
+        },
+        {
+          "type": "metronome",
+          "on": true
+        }
+      ],
+      "check": {
+        "op": "stepsOn",
+        "track": "D",
+        "steps": [
+          0,
+          2,
+          4,
+          6,
+          8,
+          10,
+          12,
+          14
+        ]
+      },
+      "hints": [
+        {
+          "afterS": 25,
+          "text": "On a computer keyboard, pads A1 to A8 are keys 1 to 8, and B1 to B8 are Q to I."
+        },
+        {
+          "afterS": 60,
+          "text": "Every odd pad in both rows: 1, 3, 5 and 7."
+        }
+      ],
+      "reveal": "Splitting each beat into two equal parts is a **subdivision**. These hats play **eighth notes**: eight in each bar."
+    },
+    {
+      "id": "record",
+      "kind": "apply",
+      "title": "Record it live",
+      "body": "Now play live on track B. Press **REC** (O on a computer keyboard). Then press the highlighted key (**Z**) on beats 2 and 4, between your kicks. Each hit lands on the nearest step.",
+      "grant": [
+        "rec.live"
+      ],
+      "highlight": [
+        "transport.rec",
+        "key.60",
+        "widget:grid"
+      ],
+      "modifiers": [
+        {
+          "type": "view",
+          "view": "step"
+        },
+        {
+          "type": "set",
+          "target": "selected.track",
+          "value": 1
+        },
+        {
+          "type": "tempo",
+          "bpm": 90
+        },
+        {
+          "type": "metronome",
+          "on": true
+        }
+      ],
+      "check": {
+        "op": "rhythm",
+        "track": "B",
+        "steps": [
+          4,
+          12
+        ],
+        "toleranceSteps": 1
+      },
+      "hints": [
+        {
+          "afterS": 30,
+          "text": "Count 1, 2, 3, 4 with the click and press the key on 2 and on 4."
+        }
+      ],
+      "reveal": "Recorded. Your kick now plays on every beat. Recording stops on the next step."
+    },
+    {
+      "id": "two-bars",
+      "kind": "modify",
+      "title": "Make it two bars",
+      "body": "Your pattern is one bar long. Turn **K2** to make it two bars. Watch the grid stretch, and listen: the new second bar is empty, so the drums drop out every other bar.",
+      "widgets": [
+        {
+          "id": "grid",
+          "type": "timeline",
+          "bind": {
+            "recent": "notes.recent",
+            "bars": "pattern.bars"
+          }
+        },
+        {
+          "id": "click",
+          "type": "metronome",
+          "bind": {
+            "tempo": "transport.tempo",
+            "step": "transport.step",
+            "playing": "transport.playing"
+          }
+        }
+      ],
+      "grant": [
+        "pattern.bars"
+      ],
+      "highlight": [
+        "knob.2",
+        "widget:grid"
+      ],
+      "modifiers": [
+        {
+          "type": "transport",
+          "play": false
+        },
+        {
+          "type": "transport",
+          "play": true
+        },
+        {
+          "type": "knobAssign",
+          "knob": 2,
+          "target": "pattern.bars"
+        },
+        {
+          "type": "limit",
+          "target": "pattern.bars",
+          "min": 1,
+          "max": 2
+        },
+        {
+          "type": "set",
+          "target": "pattern.bars",
+          "value": 1
+        },
+        {
+          "type": "view",
+          "view": "step"
+        },
+        {
+          "type": "set",
+          "target": "selected.track",
+          "value": 1
+        },
+        {
+          "type": "tempo",
+          "bpm": 90
+        },
+        {
+          "type": "metronome",
+          "on": true
+        }
+      ],
+      "check": {
+        "op": "equals",
+        "target": "pattern.bars",
+        "value": 2
+      },
+      "hints": [
+        {
+          "afterS": 20,
+          "text": "K2 is the second knob. Turn it all the way up."
+        }
+      ],
+      "reveal": "A pattern can be several bars long. Each bar holds 4 beats, and each beat 4 steps."
+    },
+    {
+      "id": "play",
+      "kind": "play",
+      "title": "Free play",
+      "body": "Your one-bar beat loops on its own. Play along on the keys: **Z** is a kick, **X** a snare, **G** a hi-hat. Turn **K1** to change the tempo.\nPress **Next** when you are done.",
+      "widgets": [
+        {
+          "id": "grid",
+          "type": "timeline",
+          "bind": {
+            "recent": "notes.recent"
+          }
+        },
+        {
+          "id": "click",
+          "type": "metronome",
+          "bind": {
+            "tempo": "transport.tempo",
+            "step": "transport.step",
+            "playing": "transport.playing"
+          }
+        }
+      ],
+      "highlight": [
+        "knob.1",
+        "widget:grid"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "pattern.bars",
+          "value": 1
+        },
+        {
+          "type": "view",
+          "view": "track"
+        },
+        {
+          "type": "set",
+          "target": "selected.track",
+          "value": 1
+        },
+        {
+          "type": "knobAssign",
+          "knob": 1,
+          "target": "transport.tempo"
+        },
+        {
+          "type": "limit",
+          "target": "transport.tempo",
+          "min": 60,
+          "max": 180
+        },
+        {
+          "type": "metronome",
+          "on": true
+        }
+      ],
+      "check": {
+        "op": "noteOn",
+        "count": 1
+      },
+      "hints": [
+        {
+          "afterS": 20,
+          "text": "No MIDI keyboard? Z, X and G on your computer keyboard play drums."
+        }
+      ],
+      "advance": "manual",
+      "timerS": 120
+    }
+  ],
+  "finish": {
+    "keep": [
+      "transport.tempo"
+    ]
+  }
+}
