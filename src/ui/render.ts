@@ -1,78 +1,124 @@
-import { NUM_SCENES, NUM_TRACKS } from '../types';
-import type { SessionState } from '../session/session';
+// v2 screen (spec §3 "Screen"): top bar, track list, centre widget area, lesson panel /
+// LEARN list, step row, knob strip, pad strip. Styles: screen.css (on top of theme.css).
+//
+// createScreen builds the frame once; update(model) refreshes it. The widget host is
+// stable and only remounted when the widget layout changes, so widgets keep their state.
+import { STEPS_PER_BAR } from '../model';
+import { LOCKED_LABEL } from '../control-map/control-map';
+import { discoverWidgets, mountLayout, type MountedLayout, type WidgetContext, type WidgetRegistry, type WidgetSpec } from '../widgets/registry';
+import { el } from './dom';
+import { renderTopBar } from './top-bar';
+import { renderTrackList } from './track-list';
+import { renderLessonPanel } from './lesson-panel';
+import { renderLearnList } from './learn-list';
+import { createStrips } from './strips';
+import type { Caps, ScreenHandlers, ScreenModel } from './screen-types';
 
-export type CellRef = { track: number; scene: number };
+export type * from './screen-types';
+export { learnList, type LessonIndex } from './learn-list';
+export { barSteps } from './track-list';
 
-/** Non-session facts the screen shows. Display only. */
-export type RenderStatus = {
-  deviceConnected: boolean;
-  failedPlugins: string[];
-  warnings: string[];
-  /** false until the user clicks to start audio: shows the overlay */
-  started: boolean;
-  recording: CellRef | null;
-  overdubbing: CellRef | null;
-  /** labels of bindable actions (Map mode) and the highlighted index */
-  mapActions: string[];
-  mapIndex: number;
-};
+/** Widgets shown outside a lesson, in this order, when their `widget.<type>` feature is in caps. */
+export const DEFAULT_WIDGET_TYPES = ['oscilloscope', 'spectrum', 'envelope', 'readout'] as const;
 
-function el(tag: string, cls: string, text?: string, attrs: Record<string, string> = {}): HTMLElement {
-  const e = document.createElement(tag);
-  e.className = cls;
-  if (text !== undefined) e.textContent = text;
-  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
-  return e;
+export function defaultWidgets(caps: Caps): WidgetSpec[] {
+  return DEFAULT_WIDGET_TYPES.filter((t) => caps.has(`widget.${t}`)).map((t) => ({ id: `default-${t}`, type: t }));
 }
 
-const same = (r: CellRef | null, t: number, s: number) => !!r && r.track === t && r.scene === s;
+/**
+ * Flags labels that are usable now but locked without Explore-all: pass the labels
+ * computed with current caps and the labels computed with learned-only caps.
+ */
+export function notLearnedMask(shown: readonly string[], learned: readonly string[]): boolean[] {
+  return shown.map((l, i) => l !== LOCKED_LABEL && l !== '' && learned[i] === LOCKED_LABEL);
+}
 
-export function render(root: HTMLElement, state: SessionState, knobLabels: string[], status: RenderStatus): void {
-  const frag = document.createDocumentFragment();
+/** Bar shown in the step row and mini previews: the step page in STEP view, else the playing bar. */
+export function shownBar(m: ScreenModel): number {
+  const s = m.session;
+  const bars = s.project.patterns[s.project.current]?.bars ?? 1;
+  if (s.view === 'step' || !m.playhead) return Math.min(s.stepPage, bars - 1);
+  return Math.floor(m.playhead.step / STEPS_PER_BAR) % bars;
+}
 
-  if (!status.deviceConnected) frag.append(el('div', 'banner disconnected', 'MIDI device disconnected'));
-  if (status.failedPlugins.length) {
-    frag.append(el('div', 'banner plugins', `Plugins failed to load: ${status.failedPlugins.join(', ')}`));
-  }
-  for (const w of status.warnings) frag.append(el('div', 'banner warning', w));
+export type Screen = {
+  update(model: ScreenModel): void;
+  /** Forward an animation frame to mounted widgets. */
+  frame(now: number): void;
+  /** The centre area element widgets mount into. */
+  widgetHost: HTMLElement;
+  destroy(): void;
+};
 
-  const bar = el('div', 'status-bar');
-  bar.append(el('span', 'mode', `Mode: ${state.mode}`), el('span', 'tempo', `${Math.round(state.project.tempo)} BPM`));
-  frag.append(bar);
+export function createScreen(
+  root: HTMLElement,
+  handlers: ScreenHandlers,
+  widgetCtx: Omit<WidgetContext, 'props'>,
+  registry: WidgetRegistry = discoverWidgets(),
+): Screen {
+  const frame = el('div', 'screen gb phosphor scanlines');
+  const top = el('div', 'top-slot');
+  const main = el('div', 'main');
+  const tracks = el('div', 'tracks-slot');
+  const centre = el('div', 'centre');
+  const prompt = el('div', 'start-prompt-slot');
+  const widgetHost = el('div', 'widget-host');
+  centre.append(prompt, widgetHost);
+  const side = el('div', 'side');
+  const lessonPanel = el('div', 'lesson lesson-panel');
+  const learnPanel = el('div', 'lesson learn-panel');
+  side.append(lessonPanel, learnPanel);
+  main.append(tracks, centre, side);
+  const strips = createStrips(handlers);
+  frame.append(top, main, strips.root);
+  root.replaceChildren(frame);
 
-  const grid = el('div', 'grid');
-  grid.append(el('div', 'corner'));
-  for (let t = 0; t < NUM_TRACKS; t++) {
-    const sel = t === state.selectedTrack ? ' selected' : '';
-    grid.append(el('div', `track-head${sel}`, String(t + 1), { 'data-track': String(t) }));
-  }
-  for (let s = 0; s < NUM_SCENES; s++) {
-    const cur = s === state.currentScene ? ' current' : '';
-    grid.append(el('div', `scene-head${cur}`, String(s + 1), { 'data-scene': String(s) }));
-    for (let t = 0; t < NUM_TRACKS; t++) {
-      let st = 'empty';
-      if (same(status.recording, t, s)) st = 'recording';
-      else if (same(status.overdubbing, t, s)) st = 'overdubbing';
-      else if (state.project.tracks[t].clips[s]) st = state.clipPlay[t] === s ? 'playing' : 'stopped';
-      let cls = `cell ${st}`;
-      if (t === state.selectedTrack) cls += ' selected';
-      if (s === state.currentScene) cls += ' current';
-      grid.append(el('div', cls, '', { 'data-track': String(t), 'data-scene': String(s) }));
-    }
-  }
-  frag.append(grid);
+  let layout: MountedLayout | null = null;
+  let layoutKey = '';
 
-  const knobs = el('div', 'knobs');
-  knobLabels.forEach((l, i) => knobs.append(el('div', 'knob-label', l, { 'data-knob': String(i + 1) })));
-  frag.append(knobs);
+  const mountWidgets = (specs: WidgetSpec[]) => {
+    const key = JSON.stringify(specs);
+    if (key === layoutKey) return;
+    layout?.destroy();
+    layout = null;
+    layoutKey = key;
+    if (specs.length) layout = mountLayout(widgetHost, specs, widgetCtx, registry);
+  };
 
-  if (state.mode === 'map' && status.mapActions.length) {
-    const list = el('ul', 'map-actions');
-    status.mapActions.forEach((a, i) => list.append(el('li', `map-action${i === status.mapIndex ? ' selected' : ''}`, a)));
-    frag.append(list);
-  }
+  return {
+    widgetHost,
+    update(m) {
+      const hl = new Set(m.highlight ?? []);
+      const bar = shownBar(m);
+      const hasLesson = !!m.lesson;
+      frame.classList.toggle('no-lesson', !hasLesson);
+      frame.classList.toggle('source-screen', m.source === 'screen');
 
-  if (!status.started) frag.append(el('div', 'start-overlay', 'Click to start'));
+      top.replaceChildren(renderTopBar(m, handlers, hl));
+      tracks.replaceChildren(renderTrackList(m, bar));
 
-  root.replaceChildren(frag);
+      const specs = m.widgets ?? [];
+      mountWidgets(specs);
+      prompt.replaceChildren(...(specs.length ? [] : [el('div', 'start-prompt', 'Start Unit 1 in LEARN  ·  [ / ] to change view')]));
+      for (const w of widgetHost.querySelectorAll<HTMLElement>('[data-widget]')) {
+        w.classList.toggle('hl', hl.has(`widget:${w.dataset.widget}`));
+      }
+
+      renderLessonPanel(lessonPanel, m.lesson, handlers);
+      const showLearn = !hasLesson && m.session.view === 'learn' && !!m.learn;
+      learnPanel.hidden = !showLearn;
+      if (showLearn) renderLearnList(learnPanel, m.learn!, m.learnSelection ?? null, handlers);
+      else learnPanel.replaceChildren();
+      frame.classList.toggle('side-open', hasLesson || showLearn);
+
+      strips.update(m, bar, hl);
+    },
+    frame(now) { layout?.frame(now); },
+    destroy() {
+      layout?.destroy();
+      layout = null;
+      layoutKey = '';
+      frame.remove();
+    },
+  };
 }

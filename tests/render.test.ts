@@ -1,70 +1,397 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach } from 'vitest';
-import { render, type RenderStatus } from '../src/ui/render';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import {
+  createScreen,
+  defaultWidgets,
+  learnList,
+  notLearnedMask,
+  type Screen,
+  type ScreenHandlers,
+  type ScreenModel,
+} from '../src/ui/render';
 import { createSession, type SessionState } from '../src/session/session';
-import type { Clip } from '../src/types';
+import { LOCKED_LABEL } from '../src/control-map/control-map';
+import { initialLessonState, type LessonState } from '../src/lesson/runtime';
+import type { Course, Lesson } from '../src/lesson/types';
+import type { WidgetModule, WidgetRegistry } from '../src/widgets/registry';
+import { createLabState } from '../src/lab-state/lab-state';
+import { DEFAULT_TOKENS } from '../src/ui/theme';
 
-const clip: Clip = { length: 2, events: [], volume: 1, sync: false, quantize: 0, lengthScale: 1, transpose: 0 };
-const labels = ['Volume', 'Sync', 'Quantize', 'Length', 'Transpose', '', '', 'Tempo'];
-const status = (o: Partial<RenderStatus> = {}): RenderStatus => ({
-  deviceConnected: true, failedPlugins: [], warnings: [], started: true,
-  recording: null, overdubbing: null, mapActions: [], mapIndex: 0, ...o,
-});
+const all = { has: () => true };
+const none = { has: () => false };
+const knobLabelsOk = ['VOL A', 'VOL B', 'VOL C', 'VOL D', 'VOL E', 'VOL F', 'VOL G', 'VOL H'];
+const padLabelsOk = Array.from({ length: 16 }, (_, i) => `P${i + 1}`);
+
+const lesson: Lesson = {
+  protocol: 1,
+  id: 'u01-sound-as-a-wave',
+  unit: 'u01',
+  title: 'Sound as a wave',
+  objective: 'See a wave',
+  concepts: [],
+  prerequisites: [],
+  competence: 'explore',
+  unlocks: [],
+  steps: [
+    { id: 's1', kind: 'hear', title: 'Listen', body: 'A tone is playing.' },
+    {
+      id: 's2',
+      kind: 'predict',
+      title: 'Predict the shape',
+      body: 'What will you see?',
+      quiz: { question: 'Which shape?', choices: ['Sine', 'Square'], answer: 0 },
+      hints: [{ afterS: 5, text: 'Look at the trace' }],
+      reveal: 'It was a sine.',
+    },
+  ],
+};
+
+const course: Course = {
+  protocol: 1,
+  baseline: [],
+  stages: [
+    {
+      id: 'stage1',
+      title: 'Stage I',
+      units: [
+        { id: 'u01', title: 'Sound as a wave', lessons: ['u01-sound-as-a-wave', 'u01-b'] },
+        { id: 'u02', title: 'Pitch', lessons: [] },
+      ],
+    },
+  ],
+};
+
 let root: HTMLElement;
-beforeEach(() => { root = document.createElement('div'); });
-const cell = (t: number, s: number) => root.querySelector(`.cell[data-track="${t}"][data-scene="${s}"]`)!;
+let screen: Screen;
+let session: SessionState;
+const lab = createLabState({ scheduler: () => () => {} });
 
-describe('render', () => {
-  it('draws 64 cells', () => {
-    render(root, createSession(), labels, status());
-    expect(root.querySelectorAll('.cell').length).toBe(64);
+function model(o: Partial<ScreenModel> = {}): ScreenModel {
+  return {
+    session,
+    source: 'screen',
+    caps: all,
+    playhead: null,
+    knobs: { labels: knobLabelsOk },
+    pads: { labels: padLabelsOk },
+    widgets: null,
+    ...o,
+  };
+}
+
+function make(handlers: ScreenHandlers = {}, registry: WidgetRegistry = {}): Screen {
+  return createScreen(root, handlers, { lab, dispatch: () => {}, theme: DEFAULT_TOKENS }, registry);
+}
+
+beforeEach(() => {
+  root = document.createElement('div');
+  document.body.append(root);
+  session = createSession();
+});
+afterEach(() => {
+  screen?.destroy();
+  root.remove();
+});
+
+const q = (sel: string) => root.querySelector(sel) as HTMLElement;
+const qa = (sel: string) => [...root.querySelectorAll(sel)] as HTMLElement[];
+
+describe('top bar', () => {
+  it('shows pattern, bar n/m, tempo, view tabs, source and Explore-all', () => {
+    session.project.patterns[0].bars = 4;
+    screen = make();
+    screen.update(model({ playhead: { bar: 2, step: 34 } }));
+    expect(q('.tb-pattern').textContent).toContain('1');
+    expect(q('.tb-bar').textContent).toBe('bar 3/4');
+    expect(q('.tb-tempo').textContent).toContain('120');
+    expect(qa('.view-tab').map((t) => t.dataset.view)).toEqual(['track', 'step', 'sound', 'fx', 'learn', 'map']);
+    expect(q('.view-tab.active').dataset.view).toBe(session.view);
+    expect(q('.tb-source').textContent).toBe('SCREEN');
+    expect(q('.explore-all').getAttribute('aria-pressed')).toBe('false');
+    screen.update(model({ source: 'mpk' }));
+    expect(q('.tb-source').textContent).toBe('MPK');
   });
-  it('marks clip states', () => {
-    const s: SessionState = createSession();
-    for (let t = 0; t < 4; t++) s.project.tracks[t].clips[0] = clip;
-    s.clipPlay[1] = 0;
-    render(root, s, labels, status({ recording: { track: 4, scene: 0 }, overdubbing: { track: 2, scene: 0 } }));
-    expect(cell(7, 7).classList.contains('empty')).toBe(true);
-    expect(cell(0, 0).classList.contains('stopped')).toBe(true);
-    expect(cell(1, 0).classList.contains('playing')).toBe(true);
-    expect(cell(4, 0).classList.contains('recording')).toBe(true);
-    expect(cell(2, 0).classList.contains('overdubbing')).toBe(true);
+
+  it('Explore-all is always clickable', () => {
+    const exploreAll = vi.fn();
+    screen = make({ exploreAll });
+    screen.update(model({ source: 'mpk' }));
+    q('.explore-all').click();
+    expect(exploreAll).toHaveBeenCalledWith(true);
   });
-  it('highlights selected track and current scene', () => {
-    const s = createSession();
-    s.selectedTrack = 3; s.currentScene = 5;
-    render(root, s, labels, status());
-    expect(root.querySelectorAll('.track-head.selected').length).toBe(1);
-    expect(root.querySelector('.track-head.selected')!.getAttribute('data-track')).toBe('3');
-    expect(root.querySelector('.scene-head.current')!.getAttribute('data-scene')).toBe('5');
-    expect(cell(3, 0).classList.contains('selected')).toBe(true);
-    expect(cell(0, 5).classList.contains('current')).toBe(true);
+});
+
+describe('track list', () => {
+  it('draws 8 tracks with mini lane previews', () => {
+    session.project.patterns[0].lanes[1] = [{ step: 4, note: 36, vel: 100, len: 1 }];
+    session.selectedTrack = 1;
+    screen = make();
+    screen.update(model());
+    expect(qa('.trk').length).toBe(8);
+    expect(q('.trk.sel').dataset.track).toBe('1');
+    const cells = qa('.trk[data-track="1"] .mini i');
+    expect(cells.length).toBe(16);
+    expect(cells[4].classList.contains('on')).toBe(true);
+    expect(cells[5].classList.contains('on')).toBe(false);
   });
-  it('shows mode, tempo and knob labels', () => {
-    render(root, createSession(), labels, status());
-    expect(root.querySelector('.mode')!.textContent).toContain('clip');
-    expect(root.querySelector('.tempo')!.textContent).toContain('120');
-    const k = [...root.querySelectorAll('.knob-label')].map((e) => e.textContent);
-    expect(k).toEqual(labels);
+});
+
+describe('widget area', () => {
+  it('shows a Start Unit 1 prompt when there are no widgets', () => {
+    screen = make();
+    screen.update(model({ widgets: null }));
+    expect(q('.start-prompt').textContent).toContain('Start Unit 1 in LEARN');
   });
-  it('shows map action list in map mode only', () => {
-    const s = createSession(); s.mode = 'map';
-    render(root, s, labels, status({ mapActions: ['A', 'B', 'C'], mapIndex: 1 }));
-    expect(root.querySelectorAll('.map-action').length).toBe(3);
-    expect(root.querySelector('.map-action.selected')!.textContent).toBe('B');
-    render(root, createSession(), labels, status({ mapActions: ['A'] }));
-    expect(root.querySelector('.map-actions')).toBeNull();
+
+  it('mounts widget specs into the widget host, once per distinct layout', () => {
+    const mount = vi.fn((el: HTMLElement) => {
+      el.append(Object.assign(document.createElement('span'), { className: 'fake' }));
+      return { update() {}, destroy() {} };
+    });
+    const fake: WidgetModule = { type: 'oscilloscope', name: 'Scope', props: {}, mount };
+    screen = make({}, { oscilloscope: fake });
+    const specs = [{ id: 'w1', type: 'oscilloscope' }];
+    screen.update(model({ widgets: specs }));
+    screen.update(model({ widgets: [...specs] }));
+    expect(mount).toHaveBeenCalledTimes(1);
+    expect(root.querySelector('.widget-host [data-widget="w1"] .fake')).not.toBeNull();
+    expect(q('.start-prompt')).toBeNull();
   });
-  it('shows banners and start overlay, none when healthy', () => {
-    render(root, createSession(), labels, status());
-    expect(root.querySelector('.banner')).toBeNull();
-    expect(root.querySelector('.start-overlay')).toBeNull();
-    render(root, createSession(), labels, status({
-      deviceConnected: false, failedPlugins: ['fm4'], warnings: ['careful'], started: false,
+
+  it('defaultWidgets keeps only widget types in capabilities', () => {
+    const caps = { has: (id: string) => id === 'widget.oscilloscope' || id === 'widget.readout' };
+    expect(defaultWidgets(caps).map((w) => w.type)).toEqual(['oscilloscope', 'readout']);
+    expect(defaultWidgets(none)).toEqual([]);
+  });
+
+  it('highlights widgets named by widget:<id>', () => {
+    const fake: WidgetModule = { type: 'readout', name: 'R', props: {}, mount: () => ({ update() {}, destroy() {} }) };
+    screen = make({}, { readout: fake });
+    screen.update(model({ widgets: [{ id: 'r1', type: 'readout' }], highlight: ['widget:r1'] }));
+    expect(q('[data-widget="r1"]').classList.contains('hl')).toBe(true);
+  });
+});
+
+describe('lesson panel', () => {
+  it('is hidden without a lesson', () => {
+    screen = make();
+    screen.update(model({ lesson: null }));
+    expect(q('.lesson-panel').hidden).toBe(true);
+    expect(root.querySelector('.screen')!.classList.contains('no-lesson')).toBe(true);
+  });
+
+  it('shows title, body, quiz, hints, reveal, nav and progress dots with a lesson', () => {
+    const answer = vi.fn();
+    const next = vi.fn();
+    const back = vi.fn();
+    const state: LessonState = { ...initialLessonState(), lessonId: lesson.id, stepIndex: 1, hintsShown: 1, passed: true, quizAnswer: 0 };
+    screen = make({ lesson: { answer, next, back } });
+    screen.update(model({ source: 'mpk', lesson: { lesson, state, canAdvance: true } }));
+    const panel = q('.lesson-panel');
+    expect(panel.hidden).toBe(false);
+    expect(q('.ls-k').textContent).toContain('Sound as a wave');
+    expect(q('.ls-t').textContent).toBe('Predict the shape');
+    expect(q('.ls-b').textContent).toBe('What will you see?');
+    expect(q('.quiz-q').textContent).toBe('Which shape?');
+    const choices = qa('.quiz-choice');
+    expect(choices.map((c) => c.textContent)).toEqual(['B1 Sine', 'B2 Square']);
+    expect(choices[0].classList.contains('chosen')).toBe(true);
+    expect(qa('.hint').map((h) => h.textContent)).toEqual(['Look at the trace']);
+    expect(q('.reveal').textContent).toBe('It was a sine.');
+    const dots = qa('.dots i');
+    expect(dots.length).toBe(2);
+    expect(dots[0].classList.contains('done')).toBe(true);
+    expect(dots[1].classList.contains('cur')).toBe(true);
+    // always clickable, even with MPK as the source
+    choices[1].click();
+    q('.ls-next').click();
+    q('.ls-back').click();
+    expect(answer).toHaveBeenCalledWith(1);
+    expect(next).toHaveBeenCalled();
+    expect(back).toHaveBeenCalled();
+  });
+
+  it('hides reveal until passed and disables next when it cannot advance', () => {
+    const state: LessonState = { ...initialLessonState(), lessonId: lesson.id, stepIndex: 1 };
+    screen = make();
+    screen.update(model({ lesson: { lesson, state, canAdvance: false } }));
+    expect(q('.reveal')).toBeNull();
+    expect(qa('.hint').length).toBe(0);
+    expect((q('.ls-next') as HTMLButtonElement).disabled).toBe(true);
+    expect((q('.ls-back') as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
+describe('LEARN list', () => {
+  const lessons = { 'u01-sound-as-a-wave': lesson, 'u01-b': { error: 'bad json' } };
+
+  it('learnList derives available / done / locked / error / coming soon', () => {
+    const locked: Lesson = { ...lesson, id: 'u01-c', prerequisites: ['u01-sound-as-a-wave'] };
+    const c: Course = {
+      ...course,
+      stages: [{ ...course.stages[0], units: [{ ...course.stages[0].units[0], lessons: ['u01-sound-as-a-wave', 'u01-b', 'u01-c'] }, course.stages[0].units[1]] }],
+    };
+    const units = learnList(c, { ...lessons, 'u01-c': locked }, []);
+    expect(units.map((u) => u.id)).toEqual(['u01', 'u02']);
+    expect(units[0].lessons.map((l) => l.state)).toEqual(['available', 'error', 'locked']);
+    expect(units[0].lessons[1].error).toBe('bad json');
+    expect(units[1].comingSoon).toBe(true);
+    const done = learnList(c, { ...lessons, 'u01-c': locked }, ['u01-sound-as-a-wave']);
+    expect(done[0].lessons.map((l) => l.state)).toEqual(['done', 'error', 'available']);
+  });
+
+  it('shows u01 and coming-soon units in LEARN view', () => {
+    session.view = 'learn';
+    const learnSelect = vi.fn();
+    screen = make({ learnSelect });
+    screen.update(model({ learn: learnList(course, lessons, []), learnSelection: 'u01-sound-as-a-wave' }));
+    const units = qa('.learn-unit');
+    expect(units.map((u) => u.dataset.unit)).toEqual(['u01', 'u02']);
+    expect(units[0].textContent).toContain('Sound as a wave');
+    expect(units[1].classList.contains('coming-soon')).toBe(true);
+    expect(units[1].textContent).toContain('coming soon');
+    const items = qa('.learn-lesson');
+    expect(items[0].classList.contains('sel')).toBe(true);
+    expect(items[1].classList.contains('error')).toBe(true);
+    expect(items[1].textContent).toContain('bad json');
+    items[0].click();
+    expect(learnSelect).toHaveBeenCalledWith('u01-sound-as-a-wave');
+  });
+
+  it('is not shown outside LEARN view', () => {
+    session.view = 'track';
+    screen = make();
+    screen.update(model({ learn: learnList(course, lessons, []) }));
+    expect(root.querySelector('.learn-panel')!.hasAttribute('hidden')).toBe(true);
+  });
+});
+
+describe('step row', () => {
+  it('marks on-steps and the playhead of the shown bar', () => {
+    session.project.patterns[0].bars = 2;
+    session.project.patterns[0].lanes[0] = [
+      { step: 0, note: 60, vel: 100, len: 1 },
+      { step: 20, note: 60, vel: 100, len: 1 },
+    ];
+    screen = make();
+    screen.update(model({ playhead: { bar: 1, step: 22 } }));
+    const steps = qa('.steps .st');
+    expect(steps.length).toBe(16);
+    expect(steps[4].classList.contains('on')).toBe(true);
+    expect(steps[0].classList.contains('on')).toBe(false);
+    expect(steps[6].classList.contains('ph')).toBe(true);
+    expect(qa('.steps .st.ph').length).toBe(1);
+  });
+
+  it('shows the step page in STEP view and clicks only in SCREEN source', () => {
+    session.project.patterns[0].lanes[0] = [{ step: 3, note: 60, vel: 100, len: 1 }];
+    session.view = 'step';
+    const step = vi.fn();
+    screen = make({ step });
+    screen.update(model({ playhead: null }));
+    expect(qa('.steps .st.on').map((s) => s.dataset.step)).toEqual(['3']);
+    expect(qa('.steps .st.ph').length).toBe(0);
+    qa('.steps .st')[5].click();
+    expect(step).toHaveBeenCalledWith(5);
+    screen.update(model({ source: 'mpk' }));
+    qa('.steps .st')[6].click();
+    expect(step).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('knob strip', () => {
+  it('labels knobs per view; locked knobs show · · ·', () => {
+    const labels = [...knobLabelsOk];
+    labels[2] = LOCKED_LABEL;
+    screen = make();
+    screen.update(model({ knobs: { labels } }));
+    const kn = qa('.kn');
+    expect(kn.length).toBe(8);
+    expect(kn[2].querySelector('.kl')!.textContent).toBe('· · ·');
+    expect(kn[2].classList.contains('locked')).toBe(true);
+    expect(kn[0].querySelector('.kl')!.textContent).toBe('VOL A');
+  });
+
+  it('highlighted knob gets class hl', () => {
+    screen = make();
+    screen.update(model({ highlight: ['knob.3', 'pad.b2', 'view.step', 'ui.explore-all'] }));
+    expect(qa('.kn.hl').map((k) => k.dataset.knob)).toEqual(['3']);
+    expect(qa('.pd.hl').map((p) => p.dataset.pad)).toEqual(['pad.b2']);
+    expect(q('.view-tab[data-view="step"]').classList.contains('hl')).toBe(true);
+    expect(q('.explore-all').classList.contains('hl')).toBe(true);
+  });
+
+  it('is focusable and interactive only in SCREEN source', () => {
+    const knob = vi.fn();
+    screen = make({ knob });
+    screen.update(model({ source: 'screen', knobs: { labels: knobLabelsOk, values: [0.5, 0, 0, 0, 0, 0, 0, 0] } }));
+    const k1 = q('.kn[data-knob="1"]');
+    expect(k1.tabIndex).toBe(0);
+    expect(k1.getAttribute('role')).toBe('slider');
+    k1.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    expect(knob).toHaveBeenCalledTimes(1);
+    expect(knob.mock.calls[0][0]).toBe(1);
+    expect(knob.mock.calls[0][1]).toBeGreaterThan(0.5);
+    k1.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true }));
+    expect(knob).toHaveBeenCalledTimes(2);
+    expect(knob.mock.calls[1][1]).toBeLessThan(knob.mock.calls[0][1]);
+
+    screen.update(model({ source: 'mpk' }));
+    expect(k1.hasAttribute('tabindex')).toBe(false);
+    k1.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    expect(knob).toHaveBeenCalledTimes(2);
+  });
+
+  it('locked knobs do nothing', () => {
+    const knob = vi.fn();
+    const labels = [...knobLabelsOk];
+    labels[0] = LOCKED_LABEL;
+    screen = make({ knob });
+    screen.update(model({ knobs: { labels } }));
+    q('.kn[data-knob="1"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    expect(knob).not.toHaveBeenCalled();
+  });
+
+  it('shows not-learned-yet markers under Explore-all', () => {
+    session.exploreAll = true;
+    screen = make();
+    screen.update(model({
+      knobs: { labels: knobLabelsOk, notLearned: [false, true, false, false, false, false, false, false] },
+      pads: { labels: padLabelsOk, notLearned: padLabelsOk.map((_, i) => i === 9) },
     }));
-    expect(root.querySelector('.banner.disconnected')).not.toBeNull();
-    expect(root.querySelector('.banner.plugins')!.textContent).toContain('fm4');
-    expect(root.querySelector('.banner.warning')!.textContent).toContain('careful');
-    expect(root.querySelector('.start-overlay')).not.toBeNull();
+    expect(qa('.kn.not-learned').map((k) => k.dataset.knob)).toEqual(['2']);
+    expect(q('.kn.not-learned .nl').textContent).toBe('not learned yet');
+    expect(qa('.pd.not-learned').map((p) => p.dataset.pad)).toEqual(['pad.b2']);
+    session.exploreAll = false;
+    screen.update(model({ knobs: { labels: knobLabelsOk, notLearned: [false, true, false, false, false, false, false, false] } }));
+    expect(qa('.kn.not-learned').length).toBe(0);
+  });
+
+  it('notLearnedMask flags labels revealed only by Explore-all', () => {
+    expect(notLearnedMask(['A', 'B', ''], ['A', LOCKED_LABEL, ''])).toEqual([false, true, false]);
+  });
+});
+
+describe('pad strip', () => {
+  it('labels pads per view, · · · when locked, presses only in SCREEN source', () => {
+    const padDown = vi.fn();
+    const padUp = vi.fn();
+    const labels = [...padLabelsOk];
+    labels[8] = LOCKED_LABEL;
+    screen = make({ padDown, padUp });
+    screen.update(model({ pads: { labels } }));
+    const pads = qa('.pd');
+    expect(pads.length).toBe(16);
+    expect(pads[0].textContent).toContain('P1');
+    expect(pads[8].classList.contains('locked')).toBe(true);
+    pads[0].dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    pads[0].dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
+    expect(padDown).toHaveBeenCalledWith('pad.a1');
+    expect(padUp).toHaveBeenCalledWith('pad.a1');
+    pads[8].dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    expect(padDown).toHaveBeenCalledTimes(1);
+    screen.update(model({ source: 'mpk', pads: { labels } }));
+    pads[1].dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    expect(padDown).toHaveBeenCalledTimes(1);
   });
 });

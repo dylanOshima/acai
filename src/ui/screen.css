@@ -1,0 +1,100 @@
+/* v2 screen layout (spec §3). Colours/fonts come from theme.css tokens. */
+@import "./theme.css";
+
+.screen { padding: 14px; min-height: 100vh; box-sizing: border-box; font-size: 12px; display: flex; flex-direction: column; gap: 10px; }
+.screen .bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.screen .logo { letter-spacing: .18em; margin-right: 8px; color: var(--teal); }
+.screen .chip { padding: 3px 7px; font-size: 11px; border-color: var(--line); }
+.screen .sp { flex: 1; }
+.screen .view-tabs { display: flex; gap: 2px; }
+.screen .view-tab { padding: 2px 8px; font-size: 10px; letter-spacing: .08em; cursor: pointer; }
+.screen .view-tab.active { background: var(--teal2); }
+.screen .view-tab.locked { opacity: .3; }
+.screen .view-tab:disabled { cursor: default; }
+.screen .tb-source.screen { color: var(--teal); }
+.screen .explore-all { padding: 2px 8px; cursor: pointer; }
+
+.screen .main { display: grid; grid-template-columns: 170px 1fr 240px; gap: 10px; flex: 1; min-height: 0; }
+.screen.no-lesson:not(.side-open) .main { grid-template-columns: 170px 1fr; }
+.screen.no-lesson:not(.side-open) .side { display: none; }
+
+.screen .tracks { display: flex; flex-direction: column; gap: 3px; }
+.screen .trk { display: flex; align-items: center; gap: 6px; padding: 4px 6px; background: var(--panel); border: 1px solid transparent; border-radius: 2px; }
+.screen .trk b { color: var(--dim); width: 10px; }
+.screen .trk .nm { width: 52px; font-size: 10px; overflow: hidden; text-overflow: ellipsis; }
+.screen .trk.sel { border-color: var(--teal2); }
+.screen .trk.sel b { color: var(--teal); }
+.screen .trk.empty { opacity: .4; }
+.screen .trk.muted .mini i.on { background: var(--dim); }
+.screen .mini { display: grid; grid-template-columns: repeat(16, 1fr); gap: 1px; flex: 1; }
+.screen .mini i { height: 5px; background: var(--line); }
+.screen .mini i.on { background: var(--teal); }
+
+.screen .centre { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.screen .widget-host { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; }
+.screen .widget { background: var(--panel); border: 1px solid var(--line); padding: 8px; position: relative; min-height: 120px; }
+.screen .widget-error { color: var(--teal); padding: 8px; }
+.screen .start-prompt { border: 1px dashed var(--teal2); padding: 32px; text-align: center; color: var(--teal); letter-spacing: .1em; }
+
+.screen .side { display: flex; flex-direction: column; min-height: 0; }
+.screen .lesson { background: var(--panel); border: 1px solid var(--line); padding: 10px; display: flex; flex-direction: column; gap: 6px; overflow: auto; }
+.screen .lesson[hidden] { display: none; }
+.screen .ls-k { font-size: 9px; letter-spacing: .12em; color: var(--dim); text-transform: uppercase; }
+.screen .ls-t { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.screen .ls-b { line-height: 1.45; font-size: 11px; white-space: pre-wrap; }
+.screen .quiz { display: flex; flex-direction: column; gap: 4px; }
+.screen .quiz-choice { text-align: left; padding: 3px 6px; cursor: pointer; }
+.screen .quiz-choice.chosen { background: var(--teal2); }
+.screen .quiz-fb, .screen .hint, .screen .ls-goal { font-size: 10px; color: var(--dim); }
+.screen .reveal { font-size: 11px; border-left: 2px solid var(--teal); padding-left: 6px; }
+.screen .tick { color: var(--teal); }
+.screen .ls-nav { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.screen .ls-nav button { padding: 2px 6px; cursor: pointer; }
+.screen .ls-nav button:disabled { opacity: .35; cursor: default; }
+.screen .dots { display: flex; gap: 3px; }
+.screen .dots i { width: 5px; height: 5px; border: 1px solid var(--teal2); }
+.screen .dots i.done { background: var(--teal2); }
+.screen .dots i.cur { background: var(--teal); }
+.screen .learn-unit-t { color: var(--txt); margin-top: 4px; }
+.screen .learn-lessons { list-style: none; margin: 2px 0 0; padding: 0 0 0 8px; }
+.screen .learn-lesson { cursor: pointer; padding: 1px 4px; }
+.screen .learn-lesson.sel { background: var(--teal2); }
+.screen .learn-lesson.locked, .screen .learn-lesson.error { cursor: default; }
+.screen .learn-error { font-size: 9px; }
+
+.screen .seq-h { font-size: 9px; letter-spacing: .08em; margin-bottom: 5px; color: var(--dim); }
+.screen .steps { display: grid; grid-template-columns: repeat(16, 1fr); gap: 4px; }
+.screen .st { height: 22px; border: 1px solid var(--line); }
+.screen .st.beat { border-color: var(--teal2); }
+.screen .st.on { background: var(--teal); box-shadow: 0 0 8px var(--teal); }
+.screen .st.ph { outline: 1px solid var(--txt); }
+.screen .st.held { outline: 2px solid var(--teal); }
+.screen .st.clickable { cursor: pointer; }
+
+.screen .ctl { display: grid; grid-template-columns: 1fr 1.4fr; gap: 16px; margin-top: 10px; align-items: start; }
+.screen .knobs { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+.screen .kn { text-align: center; position: relative; outline: none; }
+.screen .kn .cap { width: 26px; height: 26px; margin: 0 auto; border-radius: 50%; border: 1px solid var(--teal2); position: relative; }
+.screen .kn .cap::after { content: ""; position: absolute; left: 50%; top: 50%; width: 2px; height: 10px; background: var(--teal); transform-origin: 50% 0; transform: translate(-50%, 0) rotate(calc(var(--a, 0deg) + 180deg)); }
+.screen .kn .kl { font-size: 9px; letter-spacing: .06em; margin-top: 3px; min-height: 1.2em; }
+.screen .kn .kn-n { font-size: 8px; color: var(--dim); }
+.screen .kn.locked { opacity: .3; }
+.screen .kn.locked .cap::after, .screen .kn.empty .cap::after { display: none; }
+.screen .kn[tabindex] { cursor: ns-resize; touch-action: none; }
+.screen .kn:focus-visible .cap { border-color: var(--teal); }
+.screen .pads { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+.screen .pd { min-height: 28px; border: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 9px; user-select: none; }
+.screen .pd .pd-n { font-size: 7px; color: var(--dim); }
+.screen .pd.locked { opacity: .3; }
+.screen .pd.clickable { cursor: pointer; }
+.screen .pd.clickable:active { background: var(--teal2); }
+
+/* "not learned yet" marker (Explore-all) */
+.screen .nl { display: none; font-size: 7px; color: var(--dim); }
+.screen .not-learned .nl { display: block; }
+.screen .not-learned { opacity: .7; }
+
+/* Lesson highlight rings */
+.screen .kn.hl .cap { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--teal), 0 0 12px var(--teal); }
+.screen .kn.hl .kl { color: var(--teal); }
+.screen .pd.hl, .screen .view-tab.hl, .screen .explore-all.hl, .screen .chip.hl, .screen .widget.hl { box-shadow: var(--glow-strong); border-color: var(--teal); }
