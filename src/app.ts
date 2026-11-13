@@ -644,7 +644,7 @@ export function createApp(options: AppOptions): App {
     const vel = clamp(Math.round(velocity), 1, 127);
     liveHeld.add(note);
     engine?.liveNoteOn(note, vel, now);
-    lab.noteOn(note);
+    lab.noteOn(note, undefined, state.selectedTrack);
     if (state.recording && rec) {
       const at = stepAt(now);
       if (at) {

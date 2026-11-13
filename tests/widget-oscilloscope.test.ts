@@ -37,4 +37,12 @@ describe('oscilloscope widget', () => {
     expect(el.querySelector('.osc-tag')!.textContent).toBe('MEASURED');
     inst.destroy();
   });
+  it('draws a flat line labelled "play a key" for a null frequency', () => {
+    const el = document.createElement('div');
+    const inst = osc.mount(el, { props: { mode: 'computed', ...base, frequencyHz: null, windowMs: 10 }, lab, dispatch: () => {}, theme: DEFAULT_TOKENS });
+    expect(el.querySelector('.osc-tag')!.textContent).toBe('play a key');
+    inst.update({ frequencyHz: 440 });
+    expect(el.querySelector('.osc-tag')!.textContent).toBe('COMPUTED');
+    inst.destroy();
+  });
 });

@@ -2,6 +2,7 @@
 // See docs/mvp/specs/2026-11-13-groovebox-lab-design.md §4 "Target paths". Pure.
 
 import type { Action, StepEvent } from '../model';
+import { ftom, mtof } from '../theory/theory';
 import { TRACK_LETTERS, type SessionState } from '../session/session';
 
 /** Non-session live state a path can read. */
@@ -11,9 +12,15 @@ export type LiveState = {
   step: number;
   /** lesson answers keyed by step id */
   answers: Record<string, number>;
+  /** keys currently held, oldest first, with the track each note-on went to */
+  held?: { note: number; track: number }[];
+  /** the last note-ons, oldest first */
+  recent?: number[];
+  metronome?: boolean;
 };
 
-export type PathValue = number | string | number[] | StepEvent[];
+/** `null` means "no value right now" (e.g. sounding.hz with no key held). */
+export type PathValue = number | string | number[] | StepEvent[] | null;
 
 const ID = /^[A-Za-z0-9_-]+$/;
 const letter = (s: string | undefined) => TRACK_LETTERS.indexOf(s ?? '');
@@ -26,6 +33,19 @@ export function resolve(path: string, state: SessionState, live: LiveState): Pat
     const t = state.project.tracks[i];
     if (!t) return undefined;
     if (rest[0] === 'param' && rest.length === 2 && ID.test(rest[1])) return t.instrument.params[rest[1]];
+    if (rest[0] === 'sounding' && rest.length === 2 && (rest[1] === 'hz' || rest[1] === 'note')) {
+      const params = t.instrument.params;
+      if (typeof params.follow === 'number' && params.follow !== 0) {
+        const held = live.held ?? [];
+        for (let k = held.length - 1; k >= 0; k--) {
+          if (held[k].track !== i) continue;
+          return rest[1] === 'note' ? held[k].note : mtof(held[k].note);
+        }
+        return null;
+      }
+      if (rest[1] === 'hz') return typeof params.freq === 'number' ? params.freq : null;
+      return typeof params.freq === 'number' && params.freq > 0 ? Math.round(ftom(params.freq)) : null;
+    }
     if (rest.length !== 1) return undefined;
     switch (rest[0]) {
       case 'volume': return t.volume;
@@ -61,7 +81,12 @@ export function resolve(path: string, state: SessionState, live: LiveState): Pat
       return undefined;
     }
     case 'notes':
-      return p[1] === 'active' && p.length === 2 ? live.activeNotes : undefined;
+      if (p.length !== 2) return undefined;
+      if (p[1] === 'active') return live.activeNotes;
+      if (p[1] === 'recent') return (live.recent ?? []).slice(-16);
+      return undefined;
+    case 'metronome':
+      return p.length === 2 && p[1] === 'on' ? num(live.metronome ?? false) : undefined;
     case 'lesson':
       return p[1] === 'answer' && p.length === 3 && ID.test(p[2]) ? live.answers[p[2]] : undefined;
     default:

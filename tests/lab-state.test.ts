@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createLabState } from '../src/lab-state/lab-state';
-import { createSession, reduce } from '../src/session/session';
+import { createProject, createSession, reduce } from '../src/session/session';
 
 function manual() {
   const q: (() => void)[] = [];
@@ -57,5 +57,51 @@ describe('lab state', () => {
     lab.setAnalysis({ timeDomain: () => new Float32Array(4).fill(1), spectrum: () => new Float32Array(2), sampleRate: 48000 });
     expect(lab.analysis.timeDomain('A')).toHaveLength(4);
     expect(lab.analysis.sampleRate).toBe(48000);
+  });
+
+  describe('sounding in follow mode', () => {
+    const followCatalog = {
+      instruments: [{ id: 'lab', params: [
+        { id: 'freq', label: 'f', min: 20, max: 2000, default: 220 },
+        { id: 'follow', label: 'follow', min: 0, max: 1, default: 0 },
+      ] as never }],
+      effects: [],
+    };
+    const mk = () => {
+      const session = createSession(createProject(followCatalog));
+      const lab = createLabState({ session, scheduler: () => () => {} });
+      return lab;
+    };
+    it('fixed mode returns freq, follow=1 tracks the most recent held key', () => {
+      const lab = mk();
+      expect(lab.get('selected.sounding.hz')).toBe(220);
+      lab.setSession(reduce(lab.session(), { type: 'setTarget', path: 'track.A.param.follow', value: 1 }, followCatalog));
+      expect(lab.get('selected.sounding.hz')).toBeNull();
+      expect(lab.get('selected.sounding.note')).toBeNull();
+      lab.noteOn(60);
+      lab.noteOn(69);
+      expect(lab.get('track.A.sounding.hz')).toBeCloseTo(440, 6);
+      expect(lab.get('selected.sounding.note')).toBe(69);
+      lab.noteOff(69);
+      expect(lab.get('selected.sounding.hz')).toBeCloseTo(261.6256, 3);
+      lab.noteOff(60);
+      expect(lab.get('selected.sounding.hz')).toBeNull();
+    });
+    it('records which track a note-on went to', () => {
+      const lab = mk();
+      lab.setSession(reduce(lab.session(), { type: 'setTarget', path: 'track.A.param.follow', value: 1 }, followCatalog));
+      lab.noteOn(69, undefined, 2); // went to track C
+      expect(lab.get('track.A.sounding.hz')).toBeNull();
+      lab.noteOn(64, undefined, 0);
+      expect(lab.get('track.A.sounding.note')).toBe(64);
+    });
+    it('notes.recent keeps the last 16 note-ons; metronome.on follows setMetronome', () => {
+      const lab = mk();
+      for (let n = 40; n < 60; n++) lab.noteOn(n);
+      expect(lab.get('notes.recent')).toEqual(Array.from({ length: 16 }, (_, i) => 44 + i));
+      expect(lab.get('metronome.on')).toBe(0);
+      lab.setMetronome(true);
+      expect(lab.get('metronome.on')).toBe(1);
+    });
   });
 });

@@ -48,9 +48,11 @@ export type LabState = {
   session(): SessionState;
   noteLog(): readonly NoteEvent[];
   setSession(s: SessionState): void;
-  noteOn(note: number, time?: number): void;
+  /** `track` is the track the key went to (default: the selected track). */
+  noteOn(note: number, time?: number, track?: number): void;
   noteOff(note: number): void;
   setTransport(bar: number, step: number): void;
+  setMetronome(on: boolean): void;
   setAnswer(id: string, value: number): void;
 };
 
@@ -60,6 +62,8 @@ export function createLabState(opts: LabStateOptions = {}): LabState {
   const maxLog = opts.maxLog ?? 256;
   let session = opts.session ?? createSession();
   const active = new Set<number>();
+  let held: { note: number; track: number }[] = [];
+  let metronome = false;
   let bar = 0;
   let step = 0;
   let answers: Record<string, number> = {};
@@ -85,7 +89,7 @@ export function createLabState(opts: LabStateOptions = {}): LabState {
     get sampleRate() { return reader.sampleRate; },
   };
 
-  const live = (): LiveState => ({ activeNotes: [...active].sort((a, b) => a - b), bar, step, answers });
+  const live = (): LiveState => ({ activeNotes: [...active].sort((a, b) => a - b), bar, step, answers, held, recent: log.slice(-16).map((e) => e.note), metronome });
 
   return {
     get: (path) => resolve(path, session, live()),
@@ -98,12 +102,14 @@ export function createLabState(opts: LabStateOptions = {}): LabState {
     session: () => session,
     noteLog: () => log,
     setSession(s) { session = s; dirty(); },
-    noteOn(note, time) {
+    noteOn(note, time, track) {
       active.add(note);
+      held = [...held.filter((h) => h.note !== note), { note, track: track ?? session.selectedTrack }];
       log = [...log, { note, time: time ?? now() }].slice(-maxLog);
       dirty();
     },
-    noteOff(note) { active.delete(note); dirty(); },
+    noteOff(note) { active.delete(note); held = held.filter((h) => h.note !== note); dirty(); },
+    setMetronome(on) { metronome = on; dirty(); },
     setTransport(b, s) { bar = b; step = s; dirty(); },
     setAnswer(id, value) { answers = { ...answers, [id]: value }; dirty(); },
   };

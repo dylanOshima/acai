@@ -47,7 +47,8 @@ const readout: WidgetModule = {
     el.style.color = ctx.theme.txt;
 
     const render = (props: Record<string, unknown>): void => {
-      const hz = Number(props.frequencyHz);
+      const idle = props.frequencyHz === null;
+      const hz = idle ? NaN : Number(props.frequencyHz);
       const requested = Array.isArray(props.fields) ? (props.fields as unknown[]) : [...FIELDS];
       const fields = requested.filter((f): f is Field => (FIELDS as readonly string[]).includes(f as string));
       el.replaceChildren();
@@ -61,7 +62,7 @@ const readout: WidgetModule = {
         label.textContent = LABELS[field];
         const value = doc.createElement('span');
         value.className = 'readout-value';
-        value.textContent = formatField(field, hz);
+        value.textContent = idle ? (field === fields[0] ? 'play a key' : PLACEHOLDER) : formatField(field, hz);
         row.append(label, ' ', value);
         el.appendChild(row);
       }
