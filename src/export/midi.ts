@@ -1,7 +1,7 @@
-import type { Project } from '../types';
-import { clipView } from '../recorder/view';
+import { STEPS_PER_BAR, type Project } from '../model';
 
 export const PPQ = 480;
+export const TICKS_PER_STEP = PPQ / 4; // 16th-note steps
 
 function vlq(n: number): number[] {
   let v = Math.max(0, Math.round(n));
@@ -20,28 +20,23 @@ function chunk(type: string, body: number[]): number[] {
 
 type Raw = { tick: number; order: number; bytes: number[] };
 
-// Standard MIDI File, format 1: one track per app track for the given scene.
-// Tempo lives in the first track. Clip views (sync/quantize/length/transpose) are applied;
-// free clips are written as played against the project tempo. One pass of the loop is written.
-export function exportMidi(project: Project, scene: number): Uint8Array {
-  const tickPerSec = (project.tempo / 60) * PPQ;
-  const toTick = (s: number) => Math.round(s * tickPerSec);
-  const tracks: number[][] = project.tracks.map((track, i) => {
+// Standard MIDI File, format 1: one track per lane (A-H) for one pattern (default: the current one).
+// Tempo lives in the first track. Steps map to ticks at PPQ 480 (120 ticks per step); a note lasts
+// `len` steps. One pass of the pattern is written; each track ends at the pattern's last bar line.
+export function exportMidi(project: Project, pattern: number = project.current): Uint8Array {
+  const pat = project.patterns[pattern];
+  const endBar = (pat?.bars ?? 1) * STEPS_PER_BAR * TICKS_PER_STEP;
+  const tracks: number[][] = project.tracks.map((_, i) => {
     const raws: Raw[] = [];
-    let endTick = 0;
-    const clip = track.clips[scene];
-    if (clip) {
-      const view = clipView(clip, project.tempo);
-      endTick = toTick(view.loopLength);
-      const ch = i & 15;
-      for (const e of view.events) {
-        const on = toTick(e.t);
-        const off = Math.max(on + 1, toTick(e.t + e.dur));
-        const vel = Math.min(127, Math.max(1, Math.round(e.vel)));
-        raws.push({ tick: on, order: 1, bytes: [0x90 | ch, e.note, vel] });
-        raws.push({ tick: off, order: 0, bytes: [0x80 | ch, e.note, 0] });
-        endTick = Math.max(endTick, off);
-      }
+    let endTick = endBar;
+    const ch = i & 15;
+    for (const e of pat?.lanes[i] ?? []) {
+      const on = e.step * TICKS_PER_STEP;
+      const off = on + Math.max(1, e.len) * TICKS_PER_STEP;
+      const vel = Math.min(127, Math.max(1, Math.round(e.vel)));
+      raws.push({ tick: on, order: 1, bytes: [0x90 | ch, e.note, vel] });
+      raws.push({ tick: off, order: 0, bytes: [0x80 | ch, e.note, 0] });
+      endTick = Math.max(endTick, off);
     }
     raws.sort((a, b) => a.tick - b.tick || a.order - b.order);
     const body: number[] = [];

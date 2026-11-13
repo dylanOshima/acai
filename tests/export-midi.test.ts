@@ -1,14 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import { exportMidi } from '../src/export/midi';
-import type { Clip, Project, Track } from '../src/types';
+import { createProject } from '../src/session/session';
+import type { Project, StepEvent } from '../src/model';
 
-function clip(p: Partial<Clip>): Clip {
-  return { length: 2, events: [], volume: 1, sync: false, quantize: 0, lengthScale: 1, transpose: 0, ...p };
+function withLanes(bars: number, lanes: Record<number, StepEvent[]>): Project {
+  const p = createProject();
+  const pat = p.patterns[0];
+  pat.bars = bars;
+  for (const [i, ev] of Object.entries(lanes)) pat.lanes[Number(i)] = ev;
+  return p;
 }
-function track(clips: (Clip | null)[]): Track {
-  return { instrument: { id: 'fm4', params: {} }, effects: [null, null], volume: 1, clips };
-}
-const empty = () => Array<Clip | null>(8).fill(null);
 
 // independent minimal reader
 function parse(b: Uint8Array) {
@@ -46,42 +47,46 @@ function parse(b: Uint8Array) {
 }
 
 describe('exportMidi', () => {
-  const project: Project = {
-    version: 1,
-    tempo: 120, // 960 ticks/sec at ppq 480
-    tracks: [
-      track([clip({ length: 2, events: [{ t: 0.5, dur: 0.25, note: 60, vel: 100 }] }), ...empty().slice(1)]),
-      track([clip({ length: 2, transpose: 12, events: [{ t: 1, dur: 0.5, note: 48, vel: 90 }] }), ...empty().slice(1)]),
-      track(empty()),
-    ],
-  };
+  const project = withLanes(2, {
+    0: [{ step: 0, note: 60, vel: 100, len: 2 }, { step: 17, note: 64, vel: 90, len: 1 }],
+    1: [{ step: 4, note: 48, vel: 0, len: 4 }],
+  });
 
-  it('writes header, track count and tempo', () => {
-    const m = parse(exportMidi(project, 0));
+  it('writes header, one track per lane and tempo', () => {
+    const m = parse(exportMidi(project));
     expect(m.format).toBe(1);
-    expect(m.ntrks).toBe(3);
+    expect(m.ntrks).toBe(8);
     expect(m.ppq).toBe(480);
-    expect(m.trks[0].tempo).toBe(500000);
+    expect(m.trks[0].tempo).toBe(500000); // 120 BPM
   });
 
-  it('writes notes with leading silence as delta time, free clip against tempo', () => {
-    const m = parse(exportMidi(project, 0));
+  it('puts note-ons and note-offs at step * 120 ticks', () => {
+    const m = parse(exportMidi(project));
     expect(m.trks[0].notes).toEqual([
-      { tick: 480, on: true, note: 60, vel: 100 },
-      { tick: 720, on: false, note: 60, vel: 0 },
+      { tick: 0, on: true, note: 60, vel: 100 },
+      { tick: 240, on: false, note: 60, vel: 0 },
+      { tick: 17 * 120, on: true, note: 64, vel: 90 },
+      { tick: 18 * 120, on: false, note: 64, vel: 0 },
     ]);
-    expect(m.trks[0].end).toBe(1920);
+    // a 2-bar pattern is 2 * 16 * 120 ticks long
+    expect(m.trks[0].end).toBe(3840);
   });
 
-  it('applies the clip view (transpose) and leaves raw events untouched', () => {
-    const m = parse(exportMidi(project, 0));
-    expect(m.trks[1].notes[0]).toEqual({ tick: 960, on: true, note: 60, vel: 90 });
-    expect(project.tracks[1].clips[0]!.events[0].note).toBe(48);
+  it('clamps velocity to 1..127', () => {
+    const m = parse(exportMidi(project));
+    expect(m.trks[1].notes[0]).toEqual({ tick: 480, on: true, note: 48, vel: 1 });
+    expect(m.trks[1].notes[1].tick).toBe(960);
   });
 
-  it('writes empty tracks and empty scenes', () => {
-    const m = parse(exportMidi(project, 0));
+  it('writes empty lanes, and the requested pattern', () => {
+    const m = parse(exportMidi(project));
     expect(m.trks[2].notes).toEqual([]);
     expect(parse(exportMidi(project, 3)).trks[0].notes).toEqual([]);
+    expect(parse(exportMidi(project, 3)).trks[0].end).toBe(1920); // empty 1-bar pattern
+  });
+
+  it('defaults to the current pattern and follows the tempo', () => {
+    expect(parse(exportMidi({ ...project, current: 3 })).trks[0].notes).toEqual([]);
+    expect(parse(exportMidi({ ...project, tempo: 60 })).trks[0].tempo).toBe(1_000_000);
   });
 });
