@@ -169,7 +169,7 @@ export const setupProfile = (s: SetupState): DeviceProfile => ({ version: 1, bin
 // ---- Decode ----
 export type DecodeResult =
   | { kind: 'control'; event: ControlEvent }
-  | { kind: 'noteOn'; note: number; velocity: number }
+  | { kind: 'noteOn'; note: number; velocity: number } // 1..127, same scale as screen input
   | { kind: 'noteOff'; note: number }
   | { kind: 'pitchBend'; value: number } // -1..1
   | { kind: 'mod'; value: number } // 0..1
@@ -200,10 +200,10 @@ export function decode(
     }
     const released = m.type === 'note' ? !!m.off : m.type === 'cc' && m.value === 0;
     if (released) return { kind: 'control', event: { control, type: 'release' } };
-    return { kind: 'control', event: { control, type: 'press', velocity: m.value / 127 } };
+    return { kind: 'control', event: { control, type: 'press', velocity: m.value } };
   }
   if (m.type === 'note') {
-    return m.off ? { kind: 'noteOff', note: m.number } : { kind: 'noteOn', note: m.number, velocity: m.value / 127 };
+    return m.off ? { kind: 'noteOff', note: m.number } : { kind: 'noteOn', note: m.number, velocity: m.value };
   }
   if (m.type === 'pitchbend') {
     return { kind: 'pitchBend', value: m.value === 8192 ? 0 : (m.value - 8192) / (m.value > 8192 ? 8191 : 8192) };

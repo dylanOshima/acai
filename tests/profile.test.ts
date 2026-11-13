@@ -72,13 +72,13 @@ const profile: MidiProfile = {
 
 describe('decode', () => {
   it('decodes claimed pads to press/release', () => {
-    expect(decode(profile, noteOn(9, 40, 100))).toEqual({ kind: 'control', event: { control: 'pad.a1', type: 'press', velocity: 100 / 127 } });
+    expect(decode(profile, noteOn(9, 40, 100))).toEqual({ kind: 'control', event: { control: 'pad.a1', type: 'press', velocity: 100 } });
     expect(decode(profile, noteOff(9, 40))).toEqual({ kind: 'control', event: { control: 'pad.a1', type: 'release' } });
     expect(decode(profile, noteOn(9, 40, 0))).toEqual({ kind: 'control', event: { control: 'pad.a1', type: 'release' } });
   });
 
   it('decodes cc buttons and absolute knobs', () => {
-    expect(decode(profile, cc(0, 118, 127))).toEqual({ kind: 'control', event: { control: 'play', type: 'press', velocity: 1 } });
+    expect(decode(profile, cc(0, 118, 127))).toEqual({ kind: 'control', event: { control: 'play', type: 'press', velocity: 127 } });
     expect(decode(profile, cc(0, 118, 0))).toEqual({ kind: 'control', event: { control: 'play', type: 'release' } });
     expect(decode(profile, cc(0, 30, 127))).toEqual({ kind: 'control', event: { control: 'knob.1', type: 'value', value: 1 } });
   });
@@ -94,7 +94,7 @@ describe('decode', () => {
   });
 
   it('passes unclaimed keys and wheels through', () => {
-    expect(decode(profile, noteOn(0, 60, 127))).toEqual({ kind: 'noteOn', note: 60, velocity: 1 });
+    expect(decode(profile, noteOn(0, 60, 127))).toEqual({ kind: 'noteOn', note: 60, velocity: 127 });
     expect(decode(profile, noteOn(0, 60, 0))).toEqual({ kind: 'noteOff', note: 60 });
     expect(decode(profile, noteOff(0, 60))).toEqual({ kind: 'noteOff', note: 60 });
     const pb = decode(profile, bend(0, 16383));

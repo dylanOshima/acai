@@ -147,8 +147,6 @@ const DEVICE_MESSAGES: Partial<Record<DeviceStatus['state'], string>> = {
 
 const noMods = (): Mods => ({ limits: {}, knobAssign: {}, ghosts: {}, drones: new Set() });
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-/** MIDI decode gives 0..1, screen input 1..127: both become 1..127. */
-const toVel = (v: number) => clamp(Math.round(v <= 1 ? v * 127 : v), 1, 127);
 
 export function createApp(options: AppOptions): App {
   const { root, ctx } = options;
@@ -595,7 +593,7 @@ export function createApp(options: AppOptions): App {
 
   function liveNoteOn(note: number, velocity: number): void {
     const now = clock();
-    const vel = toVel(velocity);
+    const vel = clamp(Math.round(velocity), 1, 127);
     liveHeld.add(note);
     engine?.liveNoteOn(note, vel, now);
     lab.noteOn(note);

@@ -63,10 +63,10 @@ describe('midi device shell', () => {
     mpk.emit([0xb0, 70, 1]);
     mpk.emit([0xb0, 70, 1]);
     mpk.emit([0x90, 60, 100]);
-    expect(events[0]).toEqual({ kind: 'control', event: { control: 'pad.a1', type: 'press', velocity: 1 } });
+    expect(events[0]).toEqual({ kind: 'control', event: { control: 'pad.a1', type: 'press', velocity: 127 } });
     expect(events[1].event.value).toBeCloseTo(0.5 + 1 / 127);
     expect(events[2].event.value).toBeCloseTo(0.5 + 2 / 127);
-    expect(events[3]).toMatchObject({ kind: 'noteOn', note: 60 });
+    expect(events[3]).toMatchObject({ kind: 'noteOn', note: 60, velocity: 100 });
   });
 
   it('hands raw bytes to onRaw when there is no profile, or in capture mode', async () => {
