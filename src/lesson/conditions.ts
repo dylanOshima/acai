@@ -30,8 +30,10 @@ export interface EvalResult {
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
+/** Steps that are on: a lane is step events (`pattern.lane.<X>`) or plain step numbers. */
 function stepsOf(lane: unknown): Set<number> | null {
-  return Array.isArray(lane) ? new Set(lane.filter(isNum)) : null;
+  if (!Array.isArray(lane)) return null;
+  return new Set(lane.map((e: unknown) => (isNum(e) ? e : (e as { step?: unknown } | null)?.step)).filter(isNum));
 }
 
 /** Does `seq` occur as an ordered subsequence of `log`? */

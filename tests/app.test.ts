@@ -1,139 +1,16 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { OfflineAudioContext } from 'node-web-audio-api';
-import lab from '../plugins/lab';
-import { BINDINGS_KEY, MPK_MAP_KEY, createApp, type App } from '../src/app';
-import { loadLibrary, type Library } from '../src/lesson/library';
+import { BINDINGS_KEY, MPK_MAP_KEY, type App } from '../src/app';
+import { loadLibrary } from '../src/lesson/library';
 import type { Lesson } from '../src/lesson/types';
-import { createPluginRegistry } from '../src/engine/plugins';
 import { PROFILE_KEY } from '../src/midi-input/device';
-import type { MidiAccessLike, MidiInputLike } from '../src/midi-input/device';
-import type { DeviceProfile } from '../src/midi-input/profile';
-import { ALL_CONTROLS, type Action, type ControlName, type InstrumentPlugin, type RawMidiBinding } from '../src/model';
+import { ALL_CONTROLS } from '../src/model';
 import { PROGRESS_KEY, parseProgress } from '../src/progress/progress';
 import { AUTOSAVE_KEY, parseProject } from '../src/session/storage';
+import { bindings, drone, freqA, ons, rig, type Rig } from './helpers/app-rig';
 
 const U01 = 'u01-sound-as-a-wave';
-
-// jsdom has no canvas: widgets draw nothing (and do not log a warning per mount).
-HTMLCanvasElement.prototype.getContext = (() => null) as unknown as HTMLCanvasElement['getContext'];
-
-// ---- fakes ----
-type FakeInput = MidiInputLike & { emit(b: number[]): void; state: 'connected' | 'disconnected' };
-function fakeInput(): FakeInput {
-  return {
-    id: 'in', name: 'MPK Mini Plus', state: 'connected', onmidimessage: null,
-    emit(b) { this.onmidimessage?.({ data: new Uint8Array(b) }); },
-  };
-}
-function fakeAccess(input: FakeInput) {
-  return {
-    inputs: new Map([[input.id, input]]),
-    onstatechange: null as null | (() => void),
-    change() { this.onstatechange?.(); },
-  } satisfies MidiAccessLike & { change(): void };
-}
-const memStorage = (init: Record<string, string> = {}) => {
-  const data: Record<string, string> = { ...init };
-  return { data, getItem: (k: string) => data[k] ?? null, setItem: (k: string, v: string) => { data[k] = v; } };
-};
-
-// A made-up controller: pads are notes on channel 10, knobs and transport are CCs on channel 1.
-const bindings: Partial<Record<ControlName, RawMidiBinding>> = {};
-ALL_CONTROLS.forEach((c, i) => {
-  bindings[c] = c.startsWith('pad.')
-    ? { type: 'note', channel: 9, number: 36 + i }
-    : { type: 'cc', channel: 0, number: 20 + i };
-});
-const profile: DeviceProfile = { version: 1, bindings };
-
-type Log = { track: number; what: string; note?: number; vel?: number; time: number }[];
-
-/**
- * Spy instruments. The registry trial-creates one instance per plugin on load, then the engine
- * creates one per track in track order, so instance n - 2 is track n. `lab` keeps the real param
- * list (knob ranges).
- */
-function spies(log: Log, counters: { allNotesOff: number }): InstrumentPlugin[] {
-  let next = -2;
-  const spy = (id: string, params: InstrumentPlugin['params']): InstrumentPlugin => ({
-    kind: 'instrument', id, name: `Spy ${id}`, params,
-    create(c) {
-      const track = next++;
-      const g = c.createGain();
-      return {
-        output: g,
-        noteOn: (note, vel, time) => log.push({ track, what: 'on', note, vel, time }),
-        noteOff: (note, time) => log.push({ track, what: 'off', note, time }),
-        setParam: () => {},
-        allNotesOff: () => { counters.allNotesOff++; },
-        hold: (on, time) => log.push({ track, what: on ? 'hold' : 'release', time: time ?? 0 }),
-        dispose: () => g.disconnect(),
-      };
-    },
-  });
-  return [spy('lab', lab.params), spy('fm4', [{ id: 'level', label: 'Level', min: 0, max: 1, default: 0.5 }])];
-}
-
-type Rig = {
-  app: App; root: HTMLElement; input: FakeInput; access: ReturnType<typeof fakeAccess>;
-  storage: ReturnType<typeof memStorage>; log: Log; counters: { allNotesOff: number }; seen: Action[];
-  at(t: number): void;
-  ms(t: number): void;
-  press(c: ControlName): void; release(c: ControlName): void; tap(c: ControlName): void;
-  knob(c: ControlName, v: number): void;
-  noteOn(n: number): void; noteOff(n: number): void;
-  keyDown(key: string): void; keyUp(key: string): void;
-};
-
-async function rig(opts: { stored?: Record<string, string>; noProfile?: boolean; requestAccess?: (() => Promise<MidiAccessLike>) | null; library?: Library; ctx?: BaseAudioContext } = {}): Promise<Rig> {
-  const root = document.createElement('div');
-  const input = fakeInput();
-  const access = fakeAccess(input);
-  const storage = memStorage({ ...(opts.noProfile ? {} : { [PROFILE_KEY]: JSON.stringify(profile) }), ...opts.stored });
-  const log: Log = [];
-  const counters = { allNotesOff: 0 };
-  const seen: Action[] = [];
-  const keyTarget = new EventTarget();
-  let now = 0;
-  let wall = 0;
-  const app = createApp({
-    root,
-    ctx: opts.ctx ?? (new OfflineAudioContext(2, 4410, 44100) as unknown as BaseAudioContext),
-    requestAccess: opts.requestAccess === null ? undefined : (opts.requestAccess ?? (async () => access)),
-    storage,
-    clock: () => now,
-    now: () => wall,
-    registry: createPluginRegistry(spies(log, counters)),
-    tickMs: 0,
-    ...(opts.library ? { library: opts.library } : {}),
-    labScheduler: (cb) => { cb(); return () => {}; },
-    keyTarget,
-    sinks: [(a) => { seen.push(a); }],
-  });
-  await app.start();
-  const send = (c: ControlName, v: number) => {
-    const { type, channel, number } = bindings[c]!;
-    input.emit([(type === 'note' ? (v ? 0x90 : 0x80) : 0xb0) | channel, number, v]);
-  };
-  return {
-    app, root, input, access, storage, log, counters, seen,
-    at: (t) => { now = t; },
-    ms: (t) => { wall = t; app.frame(t); },
-    press: (c) => send(c, 127),
-    release: (c) => send(c, 0),
-    tap(c) { send(c, 127); send(c, 0); },
-    knob: (c, v) => send(c, Math.round(v * 127)),
-    keyDown: (key) => keyTarget.dispatchEvent(Object.assign(new Event('keydown'), { key })),
-    keyUp: (key) => keyTarget.dispatchEvent(Object.assign(new Event('keyup'), { key })),
-    noteOn: (n) => input.emit([0x90, n, 100]),
-    noteOff: (n) => input.emit([0x80, n, 0]),
-  };
-}
-
-const ons = (log: Log) => log.filter((e) => e.what === 'on').map((e) => [e.track, e.note]);
-const drone = (log: Log, track: number) => log.filter((e) => e.track === track && (e.what === 'hold' || e.what === 'release')).at(-1)?.what;
-const freqA = (app: App) => app.getState().project.tracks[0].instrument.params.freq;
 
 describe('app wiring (v2)', () => {
   it('keys play the selected track', async () => {

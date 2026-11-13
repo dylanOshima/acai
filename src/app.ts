@@ -308,14 +308,19 @@ export function createApp(options: AppOptions): App {
   const paramsOf = (entries: Catalog['instruments'], id: string | undefined): Param[] =>
     entries.find((e) => e.id === id)?.params ?? [];
 
-  /** Declared range of a writable numeric target, used to scale an assigned knob. */
-  function paramRange(path: string): [number, number] | null {
-    if (path === 'transport.tempo') return [MIN_TEMPO, MAX_TEMPO];
+  /** The instrument param a `track.X.param.p` / `selected.param.p` path names, if declared. */
+  function paramOf(path: string): Param | null {
     const m = /^track\.([A-H])\.param\.([A-Za-z0-9_-]+)$/.exec(path) ?? /^selected\.param\.([A-Za-z0-9_-]+)$/.exec(path);
     if (!m) return null;
     const track = m.length === 3 ? TRACK_LETTERS.indexOf(m[1]) : state.selectedTrack;
     const id = m.length === 3 ? m[2] : m[1];
-    const p = paramsOf(catalog.instruments, state.project.tracks[track]?.instrument.id).find((q) => q.id === id);
+    return paramsOf(catalog.instruments, state.project.tracks[track]?.instrument.id).find((q) => q.id === id) ?? null;
+  }
+
+  /** Declared range of a writable numeric target, used to scale an assigned knob. */
+  function paramRange(path: string): [number, number] | null {
+    if (path === 'transport.tempo') return [MIN_TEMPO, MAX_TEMPO];
+    const p = paramOf(path);
     return p ? [p.min, p.max] : null;
   }
 
@@ -365,6 +370,8 @@ export function createApp(options: AppOptions): App {
 
   /** Apply a lesson set / restore value (numbers, booleans, track letters, instrument ids). */
   function applySet(path: string, value: unknown): void {
+    // A param the project never stored plays at its default, so restoring "absent" means the default.
+    if (value === undefined || value === null) value = paramOf(path)?.default;
     if (value === undefined || value === null) return;
     const inst = /^track\.([A-H])\.instrument$/.exec(path);
     if (inst) {

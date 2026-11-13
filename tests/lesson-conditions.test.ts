@@ -77,6 +77,13 @@ describe('conditions', () => {
     expect(pass({ op: 'stepsOn', track: 'A', steps: [2] }, ctx)).toBe(false);
     expect(pass({ op: 'stepsOn', track: 'B', steps: [0] }, ctx)).toBe(false);
   });
+  it('stepsOn and rhythm read a real pattern lane (step events, as pattern.lane.<X> resolves)', () => {
+    const ev = (step: number) => ({ step, note: 60, vel: 100, len: 1 });
+    const ctx = mk({ values: { 'pattern.lane.A': [ev(0), ev(4), ev(8), ev(12)] } });
+    expect(pass({ op: 'stepsOn', track: 'A', steps: [0, 4, 8, 12], exact: true }, ctx)).toBe(true);
+    expect(pass({ op: 'stepsOn', track: 'A', steps: [2] }, ctx)).toBe(false);
+    expect(pass({ op: 'rhythm', track: 'A', steps: [1, 5], toleranceSteps: 1 }, ctx)).toBe(true);
+  });
   it('elapsed', () => {
     const c: Condition = { op: 'elapsed', s: 5 };
     expect(pass(c, mk({ enteredAt: 1000, now: 5999 }))).toBe(false);
