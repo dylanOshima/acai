@@ -95,8 +95,11 @@ function mount(el: HTMLElement, ctx: WidgetContext): WidgetInstance {
     g.beginPath(); g.moveTo(X(off), padT); g.lineTo(X(off), padT + h); g.stroke();
     g.fillStyle = theme.dim;
     g.font = `10px ${theme.fontMono}`;
-    g.fillText('NOTE ON', padL + 4, padT + 12);
-    g.fillText('NOTE OFF', X(off) + 4, padT + 12);
+    // Region labels sit near the bottom, clear of the held level, and stay inside the plot.
+    const labelY = padT + h - 6;
+    const offW = g.measureText('NOTE OFF').width;
+    g.fillText('NOTE ON', padL + 8, labelY);
+    g.fillText('NOTE OFF', Math.min(X(off) + 6, padL + w - offW - 4), labelY);
     g.fillText('s', padL + w - 6, HEIGHT - 4);
     g.fillText('0', padL, HEIGHT - 4);
     g.fillText(end.toFixed(2), padL + w - 30, HEIGHT - 4);

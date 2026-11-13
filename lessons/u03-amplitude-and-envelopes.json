@@ -1,0 +1,381 @@
+{
+  "protocol": 1,
+  "id": "u03-amplitude-and-envelopes",
+  "unit": "u03",
+  "title": "Amplitude & Envelopes",
+  "objective": "Tell amplitude from loudness, play with velocity, and shape organ, pluck and strike sounds with an ADSR envelope.",
+  "concepts": ["amplitude", "loudness", "velocity", "envelope", "attack", "decay", "sustain", "release"],
+  "prerequisites": ["u01-sound-as-a-wave"],
+  "competence": "understand",
+  "setup": {
+    "selectTrack": "A",
+    "instrument": {
+      "track": "A",
+      "id": "lab",
+      "params": {
+        "wave": 0,
+        "follow": 0,
+        "freq": 1000,
+        "amp": 0.5,
+        "phase": 0,
+        "attack": 0.01,
+        "decay": 0.05,
+        "sustain": 1,
+        "release": 0.05
+      }
+    },
+    "transport": "stopped"
+  },
+  "unlocks": [
+    "param.lab.attack",
+    "param.lab.decay",
+    "param.lab.sustain",
+    "param.lab.release",
+    "widget.envelope"
+  ],
+  "steps": [
+    {
+      "id": "hear",
+      "kind": "hear",
+      "title": "Hear a steady tone",
+      "body": "Listen to this steady tone at **1000 Hz**. Its amplitude is **0.5**: the scope shows how far the wave swings. Remember how loud it sounds.",
+      "widgets": [
+        {
+          "id": "scope",
+          "type": "oscilloscope",
+          "props": { "mode": "computed", "windowMs": 10, "showPeriod": false },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz",
+            "amplitude": "track.A.param.amp",
+            "phaseRad": "track.A.param.phase"
+          }
+        }
+      ],
+      "highlight": ["widget:scope"],
+      "modifiers": [
+        { "type": "set", "target": "track.A.param.freq", "value": 1000 },
+        { "type": "set", "target": "track.A.param.amp", "value": 0.5 },
+        { "type": "drone", "track": "A", "on": true }
+      ]
+    },
+    {
+      "id": "predict-low",
+      "kind": "predict",
+      "title": "Predict: a low tone",
+      "body": "Next you will drop the frequency to about **100 Hz**. The amplitude stays at **0.5**, so the wave keeps the same height. Make a guess first.",
+      "highlight": ["widget:scope"],
+      "modifiers": [
+        { "type": "set", "target": "track.A.param.freq", "value": 1000 },
+        { "type": "drone", "track": "A", "on": true }
+      ],
+      "quiz": {
+        "question": "With the same amplitude, how loud will the 100 Hz tone sound?",
+        "choices": ["Just as loud", "Quieter", "Louder"]
+      }
+    },
+    {
+      "id": "low",
+      "kind": "modify",
+      "title": "Same height, less loud",
+      "body": "Turn **K2 FREQ** down to about **100 Hz**. Watch the wave: its height does not change. Listen to how loud it sounds now.",
+      "highlight": ["knob.2", "param.lab.freq", "widget:scope"],
+      "modifiers": [
+        { "type": "knobAssign", "knob": 2, "target": "track.A.param.freq" },
+        { "type": "limit", "target": "track.A.param.freq", "min": 80, "max": 1000 },
+        { "type": "set", "target": "track.A.param.freq", "value": 1000 },
+        { "type": "set", "target": "track.A.param.amp", "value": 0.5 },
+        { "type": "drone", "track": "A", "on": true }
+      ],
+      "check": { "op": "between", "target": "track.A.param.freq", "min": 80, "max": 150 },
+      "hints": [
+        { "afterS": 20, "text": "K2 is the second knob from the left. Turn it nearly all the way down." }
+      ],
+      "reveal": "Same amplitude, but the low tone sounds quieter. Amplitude is a measurement of the wave. Loudness is what you hear, and it also depends on frequency and on your ears."
+    },
+    {
+      "id": "velocity",
+      "kind": "modify",
+      "title": "Play soft, play hard",
+      "body": "The steady tone is off. Now each key plays a note. Press one key gently, then the same key hard. How fast you strike a key is its **velocity**.",
+      "introduces": ["velocity"],
+      "widgets": [
+        {
+          "id": "scope",
+          "type": "oscilloscope",
+          "props": { "mode": "computed", "windowMs": 10, "showPeriod": false },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz",
+            "amplitude": "track.A.param.amp",
+            "phaseRad": "track.A.param.phase"
+          }
+        }
+      ],
+      "highlight": ["widget:scope"],
+      "modifiers": [
+        { "type": "drone", "track": "A", "on": false },
+        { "type": "set", "target": "track.A.param.follow", "value": 1 },
+        { "type": "set", "target": "track.A.param.amp", "value": 0.5 }
+      ],
+      "check": { "op": "noteOn", "count": 2 },
+      "hints": [
+        { "afterS": 20, "text": "Computer keys (Z, X, C, V) always send the same velocity. Use a MIDI keyboard to hear the difference." }
+      ],
+      "reveal": "A harder strike sends a higher velocity, and the note's wave swings further. You hear it as louder."
+    },
+    {
+      "id": "envelope",
+      "kind": "observe",
+      "title": "A note changes over time",
+      "body": "A note is not just on or off. The new graph shows its **envelope**: the level over time. Hold a key and watch the dot ride the line, then let go. This shape is like an organ: full at once, steady while held, gone at once.",
+      "introduces": ["envelope"],
+      "widgets": [
+        {
+          "id": "env",
+          "type": "envelope",
+          "bind": {
+            "attack": "track.A.param.attack",
+            "decay": "track.A.param.decay",
+            "sustain": "track.A.param.sustain",
+            "release": "track.A.param.release"
+          }
+        },
+        {
+          "id": "scope",
+          "type": "oscilloscope",
+          "props": { "mode": "computed", "windowMs": 10, "showPeriod": false },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz",
+            "amplitude": "track.A.param.amp",
+            "phaseRad": "track.A.param.phase"
+          }
+        }
+      ],
+      "grant": ["widget.envelope"],
+      "highlight": ["widget:env"],
+      "modifiers": [
+        { "type": "set", "target": "track.A.param.follow", "value": 1 },
+        { "type": "set", "target": "track.A.param.attack", "value": 0.01 },
+        { "type": "set", "target": "track.A.param.decay", "value": 0.05 },
+        { "type": "set", "target": "track.A.param.sustain", "value": 1 },
+        { "type": "set", "target": "track.A.param.release", "value": 0.05 }
+      ],
+      "check": { "op": "noteOn", "count": 1 },
+      "hints": [
+        { "afterS": 20, "text": "Hold a key down for a second or two, then let it go." }
+      ]
+    },
+    {
+      "id": "predict-attack",
+      "kind": "predict",
+      "title": "Predict: the start",
+      "body": "The first slope of the envelope is the **attack**: the time a note takes to rise from silence to its peak. Next you will make it much longer.",
+      "introduces": ["attack"],
+      "highlight": ["widget:env"],
+      "quiz": {
+        "question": "With a long attack, what will a key press sound like?",
+        "choices": ["A sudden click", "A slow fade in", "A higher note"]
+      }
+    },
+    {
+      "id": "attack",
+      "kind": "modify",
+      "title": "Slow the attack",
+      "body": "Turn **K5 ATTACK** up past **0.4 s**. Watch the first slope stretch out, and play a key to hear the note fade in.",
+      "grant": ["param.lab.attack"],
+      "highlight": ["knob.5", "param.lab.attack", "widget:env"],
+      "modifiers": [
+        { "type": "knobAssign", "knob": 5, "target": "track.A.param.attack" },
+        { "type": "limit", "target": "track.A.param.attack", "min": 0.005, "max": 2 },
+        { "type": "set", "target": "track.A.param.attack", "value": 0.01 }
+      ],
+      "check": { "op": "between", "target": "track.A.param.attack", "min": 0.4, "max": 2 },
+      "hints": [
+        { "afterS": 20, "text": "K5 is the first knob in the second row." },
+        { "afterS": 45, "text": "Turn it about a quarter of the way up or more." }
+      ],
+      "reveal": "A long attack fades the note in, like a bowed string. A short attack starts it at once."
+    },
+    {
+      "id": "sustain",
+      "kind": "modify",
+      "title": "Let the note die away",
+      "body": "**SUSTAIN** is the level a note holds while you keep the key down. Turn **K7** all the way down to **0**, then hold a key. The note now fades even while you hold it.",
+      "introduces": ["sustain", "decay"],
+      "grant": ["param.lab.sustain", "param.lab.decay"],
+      "highlight": ["knob.7", "param.lab.sustain", "widget:env"],
+      "modifiers": [
+        { "type": "knobAssign", "knob": 7, "target": "track.A.param.sustain" },
+        { "type": "limit", "target": "track.A.param.sustain", "min": 0, "max": 1 },
+        { "type": "set", "target": "track.A.param.attack", "value": 0.01 },
+        { "type": "set", "target": "track.A.param.decay", "value": 0.4 },
+        { "type": "set", "target": "track.A.param.sustain", "value": 1 }
+      ],
+      "check": { "op": "between", "target": "track.A.param.sustain", "min": 0, "max": 0.05 },
+      "hints": [
+        { "afterS": 20, "text": "K7 is the third knob in the second row. Turn it fully left." }
+      ],
+      "reveal": "The fall from the peak down to the sustain level is the **decay**. Sustain is a level, not a time. With sustain at 0, the note dies away on its own, like a plucked string."
+    },
+    {
+      "id": "release",
+      "kind": "modify",
+      "title": "After you let go",
+      "body": "When you let go of a key, the note fades out. That fade is the **release**. Turn **K8 RELEASE** up past **1 s**, then tap a key and let go. Listen to the tail.",
+      "introduces": ["release"],
+      "grant": ["param.lab.release"],
+      "highlight": ["knob.8", "param.lab.release", "widget:env"],
+      "modifiers": [
+        { "type": "knobAssign", "knob": 8, "target": "track.A.param.release" },
+        { "type": "limit", "target": "track.A.param.release", "min": 0.05, "max": 3 },
+        { "type": "set", "target": "track.A.param.attack", "value": 0.01 },
+        { "type": "set", "target": "track.A.param.decay", "value": 0.2 },
+        { "type": "set", "target": "track.A.param.sustain", "value": 0.8 },
+        { "type": "set", "target": "track.A.param.release", "value": 0.05 }
+      ],
+      "check": { "op": "between", "target": "track.A.param.release", "min": 1, "max": 3 },
+      "hints": [
+        { "afterS": 20, "text": "K8 is the last knob, at the end of the second row." },
+        { "afterS": 45, "text": "Turn it about halfway up or more." }
+      ],
+      "reveal": "Attack, decay, sustain, release: together they are often called **ADSR**. Release only starts when you let go."
+    },
+    {
+      "id": "early-release",
+      "kind": "observe",
+      "title": "Letting go early",
+      "body": "Now the attack is slow: **2 s**. The graph shows a key let go after only **0.8 s**, before the note reaches its peak. Try it: hold a key briefly, then let go.",
+      "widgets": [
+        {
+          "id": "env",
+          "type": "envelope",
+          "props": { "noteOffS": 0.8 },
+          "bind": {
+            "attack": "track.A.param.attack",
+            "decay": "track.A.param.decay",
+            "sustain": "track.A.param.sustain",
+            "release": "track.A.param.release"
+          }
+        },
+        {
+          "id": "scope",
+          "type": "oscilloscope",
+          "props": { "mode": "computed", "windowMs": 10, "showPeriod": false },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz",
+            "amplitude": "track.A.param.amp",
+            "phaseRad": "track.A.param.phase"
+          }
+        }
+      ],
+      "highlight": ["widget:env"],
+      "modifiers": [
+        { "type": "set", "target": "track.A.param.attack", "value": 2 },
+        { "type": "set", "target": "track.A.param.decay", "value": 0.2 },
+        { "type": "set", "target": "track.A.param.sustain", "value": 0.8 },
+        { "type": "set", "target": "track.A.param.release", "value": 1 }
+      ],
+      "quiz": {
+        "question": "Where does the release start when you let go early?",
+        "choices": ["From the peak", "From the level it had reached", "It stops at once"],
+        "answer": 1,
+        "feedback": {
+          "correct": "Right: the release starts from wherever the level is, so there is no jump.",
+          "incorrect": "Look at the graph again: where does the falling line begin?"
+        }
+      },
+      "check": { "op": "quiz", "result": "correct" }
+    },
+    {
+      "id": "make-pluck",
+      "kind": "apply",
+      "title": "Shape a pluck",
+      "body": "This is the organ shape again. Turn it into a pluck: a quick start that dies away by itself. Set **K7 SUSTAIN** to **0** and **K6 DECAY** between **0.2** and **0.6 s**, then hold it there for a second.",
+      "widgets": [
+        {
+          "id": "env",
+          "type": "envelope",
+          "bind": {
+            "attack": "track.A.param.attack",
+            "decay": "track.A.param.decay",
+            "sustain": "track.A.param.sustain",
+            "release": "track.A.param.release"
+          }
+        },
+        {
+          "id": "scope",
+          "type": "oscilloscope",
+          "props": { "mode": "computed", "windowMs": 10, "showPeriod": false },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz",
+            "amplitude": "track.A.param.amp",
+            "phaseRad": "track.A.param.phase"
+          }
+        }
+      ],
+      "highlight": ["knob.6", "knob.7", "widget:env"],
+      "modifiers": [
+        { "type": "knobAssign", "knob": 6, "target": "track.A.param.decay" },
+        { "type": "knobAssign", "knob": 7, "target": "track.A.param.sustain" },
+        { "type": "limit", "target": "track.A.param.decay", "min": 0.05, "max": 2 },
+        { "type": "limit", "target": "track.A.param.sustain", "min": 0, "max": 1 },
+        { "type": "set", "target": "track.A.param.attack", "value": 0.005 },
+        { "type": "set", "target": "track.A.param.decay", "value": 0.05 },
+        { "type": "set", "target": "track.A.param.sustain", "value": 1 },
+        { "type": "set", "target": "track.A.param.release", "value": 0.05 }
+      ],
+      "check": {
+        "op": "holdFor",
+        "s": 1,
+        "cond": {
+          "op": "all",
+          "conds": [
+            { "op": "between", "target": "track.A.param.sustain", "min": 0, "max": 0.05 },
+            { "op": "between", "target": "track.A.param.decay", "min": 0.2, "max": 0.6 }
+          ]
+        }
+      },
+      "hints": [
+        { "afterS": 30, "text": "Turn K7 fully left first, then bring K6 up a little." },
+        { "afterS": 60, "text": "K6 is the second knob in the second row. A small turn is enough." }
+      ],
+      "reveal": "A pluck: instant attack, a short decay, no sustain. Play a key and hear it ping."
+    },
+    {
+      "id": "play",
+      "kind": "play",
+      "title": "Free play: a strike",
+      "body": "This is a strike, like a bell: instant attack, then a long decay to silence with no sustain. A long release keeps it ringing if you let go early. Play some keys. Reshape it with **K5–K8**, then press **Next** when you are done.",
+      "highlight": ["knob.5", "knob.6", "knob.7", "knob.8", "widget:env"],
+      "modifiers": [
+        { "type": "knobAssign", "knob": 5, "target": "track.A.param.attack" },
+        { "type": "knobAssign", "knob": 6, "target": "track.A.param.decay" },
+        { "type": "knobAssign", "knob": 7, "target": "track.A.param.sustain" },
+        { "type": "knobAssign", "knob": 8, "target": "track.A.param.release" },
+        { "type": "limit", "target": "track.A.param.attack", "min": 0.005, "max": 2 },
+        { "type": "limit", "target": "track.A.param.decay", "min": 0.05, "max": 2 },
+        { "type": "limit", "target": "track.A.param.sustain", "min": 0, "max": 1 },
+        { "type": "limit", "target": "track.A.param.release", "min": 0.05, "max": 3 },
+        { "type": "set", "target": "track.A.param.follow", "value": 1 },
+        { "type": "set", "target": "track.A.param.attack", "value": 0.005 },
+        { "type": "set", "target": "track.A.param.decay", "value": 1.5 },
+        { "type": "set", "target": "track.A.param.sustain", "value": 0 },
+        { "type": "set", "target": "track.A.param.release", "value": 1.5 }
+      ],
+      "check": { "op": "noteOn", "count": 1 },
+      "hints": [
+        { "afterS": 20, "text": "No keyboard connected? The Z, X, C, V keys on your computer play notes." }
+      ],
+      "advance": "manual",
+      "timerS": 120
+    }
+  ],
+  "finish": {
+    "keep": [
+      "track.A.param.attack",
+      "track.A.param.decay",
+      "track.A.param.sustain",
+      "track.A.param.release"
+    ],
+    "set": [{ "target": "track.A.param.follow", "value": 1 }]
+  }
+}
