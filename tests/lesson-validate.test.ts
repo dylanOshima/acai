@@ -211,6 +211,36 @@ describe('validateLesson', () => {
     expectErrorAt(errors, '$.steps[0].widgets[0].bind.windowMs');
   });
 
+  it('accepts metronome, transport and tempo modifiers', () => {
+    const l = validLesson();
+    l.steps[0].modifiers!.push(
+      { type: 'metronome', on: true, accent: true },
+      { type: 'metronome', on: false },
+      { type: 'transport', play: true },
+      { type: 'tempo', bpm: 120 },
+    );
+    expect(validateLesson(l, opts)).toEqual([]);
+  });
+
+  it('rejects malformed metronome, transport and tempo modifiers', () => {
+    const l = validLesson() as any;
+    l.steps[0].modifiers = [
+      { type: 'metronome' },
+      { type: 'metronome', on: true, accent: 'yes' },
+      { type: 'transport', play: 'go' },
+      { type: 'tempo' },
+      { type: 'tempo', bpm: 10 },
+      { type: 'tempo', bpm: 999 },
+    ];
+    const errors = validateLesson(l, opts);
+    expectErrorAt(errors, '$.steps[0].modifiers[0].on');
+    expectErrorAt(errors, '$.steps[0].modifiers[1].accent');
+    expectErrorAt(errors, '$.steps[0].modifiers[2].play');
+    expectErrorAt(errors, '$.steps[0].modifiers[3].bpm');
+    expectErrorAt(errors, '$.steps[0].modifiers[4].bpm');
+    expectErrorAt(errors, '$.steps[0].modifiers[5].bpm');
+  });
+
   it('rejects non-object input without throwing', () => {
     expectErrorAt(validateLesson(null as unknown as Lesson, opts), '$');
   });

@@ -297,4 +297,20 @@ describe('lesson runtime', () => {
       { path: 'track.A.param.wave', value: 0 },
     ]);
   });
+
+  it('modifiersFor: metronome plans a click (accent defaults on); transport and tempo become sets', () => {
+    const step: Step = {
+      id: 'm', kind: 'hear', title: 'm', body: 'm',
+      modifiers: [{ type: 'metronome', on: true }, { type: 'transport', play: true }, { type: 'tempo', bpm: 90 }],
+    };
+    const plan = modifiersFor(step);
+    expect(plan.metronome).toEqual({ on: true, accent: true });
+    expect(plan.sets).toEqual([{ path: 'transport.playing', value: true }, { path: 'transport.tempo', value: 90 }]);
+    expect(modifiersFor({ ...step, modifiers: [{ type: 'metronome', on: true, accent: false }] }).metronome)
+      .toEqual({ on: true, accent: false });
+    expect(modifiersFor(steps[2]).metronome).toBeNull();
+    const lesson = { protocol: 1, id: 'x', unit: 'u', title: 't', objective: 'o', concepts: [], prerequisites: [],
+      competence: 'explore', unlocks: [], steps: [step] } as Lesson;
+    expect(touchedPaths(lesson)).toEqual(expect.arrayContaining(['transport.playing', 'transport.tempo']));
+  });
 });

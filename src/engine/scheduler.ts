@@ -22,6 +22,8 @@ import type { SessionState } from '../session/session';
 export type SchedulerSink = {
   noteOn(track: number, note: number, vel: number, time: number): void;
   noteOff(track: number, note: number, time: number): void;
+  /** A beat (every 4th step) starts at `time`; `beat` is its index in the bar (0 = downbeat). */
+  beat?(time: number, beat: number): void;
 };
 
 export type WrapInfo = {
@@ -157,6 +159,7 @@ export function createScheduler(opts: SchedulerOptions): Scheduler {
       const dur = stepSeconds(s.project.tempo);
       const bars = patternOf(s, pattern)?.bars ?? 1;
       scheduleStep(s, time, dur);
+      if (pos % 4 === 0) sink.beat?.(time, (pos % STEPS_PER_BAR) / 4);
       history.push({
         pattern,
         step: pos,

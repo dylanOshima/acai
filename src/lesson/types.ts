@@ -98,7 +98,10 @@ export type Modifier =
   | { type: 'preset'; track: TrackId; id?: string; params: Record<string, number> }
   | { type: 'snapshot'; slot: 'A' | 'B'; compare?: boolean }
   | { type: 'ghost'; widget: string; props: Record<string, unknown> }
-  | { type: 'view'; view: string };
+  | { type: 'view'; view: string }
+  | { type: 'metronome'; on: boolean; accent?: boolean }
+  | { type: 'transport'; play: boolean }
+  | { type: 'tempo'; bpm: number };
 
 export type ModifierType = Modifier['type'];
 
@@ -125,7 +128,9 @@ export type ConditionOp = Condition['op'];
 export const PROTOCOL = 1;
 export const TRACK_IDS: readonly TrackId[] = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 export const STEP_KINDS: readonly StepKind[] = ['hear', 'predict', 'modify', 'observe', 'apply', 'explain', 'play'];
-export const MODIFIER_TYPES: readonly ModifierType[] = ['set', 'limit', 'knobAssign', 'drone', 'preset', 'snapshot', 'ghost', 'view'];
+export const MODIFIER_TYPES: readonly ModifierType[] = [
+  'set', 'limit', 'knobAssign', 'drone', 'preset', 'snapshot', 'ghost', 'view', 'metronome', 'transport', 'tempo',
+];
 export const CONDITION_OPS: readonly ConditionOp[] = [
   'between', 'equals', 'changed', 'changedBy', 'noteOn', 'quiz', 'stepsOn', 'elapsed', 'notesPlayed', 'interval', 'pitchClasses', 'rhythm', 'holdFor', 'all', 'any', 'not',
 ];

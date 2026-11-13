@@ -86,7 +86,7 @@ type Rig = {
   keyDown(key: string): void; keyUp(key: string): void;
 };
 
-async function rig(opts: { stored?: Record<string, string>; noProfile?: boolean; requestAccess?: (() => Promise<MidiAccessLike>) | null; library?: Library } = {}): Promise<Rig> {
+async function rig(opts: { stored?: Record<string, string>; noProfile?: boolean; requestAccess?: (() => Promise<MidiAccessLike>) | null; library?: Library; ctx?: BaseAudioContext } = {}): Promise<Rig> {
   const root = document.createElement('div');
   const input = fakeInput();
   const access = fakeAccess(input);
@@ -99,7 +99,7 @@ async function rig(opts: { stored?: Record<string, string>; noProfile?: boolean;
   let wall = 0;
   const app = createApp({
     root,
-    ctx: new OfflineAudioContext(2, 4410, 44100) as unknown as BaseAudioContext,
+    ctx: opts.ctx ?? (new OfflineAudioContext(2, 4410, 44100) as unknown as BaseAudioContext),
     requestAccess: opts.requestAccess === null ? undefined : (opts.requestAccess ?? (async () => access)),
     storage,
     clock: () => now,
@@ -349,6 +349,99 @@ describe('app wiring (v2)', () => {
       changed.app.dispatch({ type: 'lessonStart', lessonId: 'life' });
       expect(changed.app.status().lesson).toEqual({ id: 'life', step: 0 });
     });
+  });
+
+  it('metronome / transport / tempo modifiers: clicks on beats while playing; exit stops and restores tempo', async () => {
+    const base = loadLibrary();
+    const lesson: Lesson = {
+      protocol: 1, id: 'met', unit: 'u06', title: 'Met', objective: 'o', concepts: [], prerequisites: [],
+      competence: 'explore', unlocks: [],
+      steps: [
+        { id: 'pulse', kind: 'hear', title: 'pulse', body: 'pulse',
+          modifiers: [{ type: 'tempo', bpm: 90 }, { type: 'transport', play: true }, { type: 'metronome', on: true }],
+          check: { op: 'equals', target: 'metronome.on', value: 1 } },
+        { id: 'quiet', kind: 'hear', title: 'quiet', body: 'quiet',
+          check: { op: 'equals', target: 'metronome.on', value: 0 } },
+      ],
+    };
+    const library = loadLibrary({
+      courseJson: { ...base.course, stages: [{ id: 'I', title: 'x', units: [{ id: 'u06', title: 'y', lessons: ['met'] }] }] },
+      lessonJson: { met: lesson },
+    });
+    expect(library.lessons.met.errors).toEqual([]);
+    // record the metronome's click oscillators (the spy instruments create none)
+    const ctx = new OfflineAudioContext(2, 4410, 44100) as unknown as BaseAudioContext;
+    const clicks: number[] = [];
+    const createOscillator = ctx.createOscillator.bind(ctx);
+    ctx.createOscillator = () => {
+      const o = createOscillator();
+      const start = o.start.bind(o);
+      o.start = (when?: number) => { clicks.push(when ?? 0); start(when); };
+      return o;
+    };
+    const r = await rig({ library, ctx });
+    // a pattern note on every beat of track A, so the running scheduler shows in the log
+    const project = r.app.getState().project;
+    const lane = [0, 4, 8, 12].map((step) => ({ step, note: 60, vel: 100, len: 1 }));
+    r.app.dispatch({ type: 'loadProject', project: { ...project, tempo: 130,
+      patterns: project.patterns.map((p, i) => (i === 0 ? { ...p, lanes: p.lanes.map((l, t) => (t === 0 ? lane : l)) } : p)) } });
+    expect(r.app.getState().playing).toBe(false);
+
+    r.at(0);
+    r.app.dispatch({ type: 'lessonStart', lessonId: 'met' });
+    expect(r.app.getState().playing).toBe(true);
+    expect(r.app.getState().project.tempo).toBe(90);
+    for (let t = 0.025; t <= 1.5 + 1e-9; t += 0.025) { r.at(t); r.app.tick(); }
+    // 90 BPM: a beat every 2/3 s; the 0.1 s lookahead schedules up to 1.6 s
+    expect(clicks.length).toBe(3);
+    clicks.forEach((c, i) => expect(c).toBeCloseTo((i * 2) / 3, 6));
+    expect(ons(r.log).length).toBe(3);
+    r.ms(16);
+    expect(r.app.lesson().passed).toBe(true); // metronome.on reads 1
+
+    // the next step does not repeat the modifier: the click stops, the transport keeps playing
+    r.app.dispatch({ type: 'lessonNext' });
+    for (let t = 1.525; t <= 3 + 1e-9; t += 0.025) { r.at(t); r.app.tick(); }
+    expect(clicks.length).toBe(3);
+    expect(ons(r.log).length).toBeGreaterThan(3);
+    r.ms(32);
+    expect(r.app.lesson().passed).toBe(true); // metronome.on reads 0
+
+    r.app.dispatch({ type: 'lessonExit' });
+    expect(r.app.getState().playing).toBe(false);
+    expect(r.app.getState().project.tempo).toBe(130);
+    const heard = ons(r.log).length;
+    for (let t = 3.025; t <= 4; t += 0.025) { r.at(t); r.app.tick(); }
+    expect(ons(r.log).length).toBe(heard);
+    expect(clicks.length).toBe(3);
+  });
+
+  it('exiting a lesson with the metronome on silences it', async () => {
+    const base = loadLibrary();
+    const lesson: Lesson = {
+      protocol: 1, id: 'met2', unit: 'u06', title: 'Met', objective: 'o', concepts: [], prerequisites: [],
+      competence: 'explore', unlocks: [],
+      steps: [{ id: 'pulse', kind: 'hear', title: 'pulse', body: 'pulse',
+        modifiers: [{ type: 'transport', play: true }, { type: 'metronome', on: true, accent: false }] }],
+    };
+    const library = loadLibrary({
+      courseJson: { ...base.course, stages: [{ id: 'I', title: 'x', units: [{ id: 'u06', title: 'y', lessons: ['met2'] }] }] },
+      lessonJson: { met2: lesson },
+    });
+    const ctx = new OfflineAudioContext(2, 4410, 44100) as unknown as BaseAudioContext;
+    let clicks = 0;
+    const createOscillator = ctx.createOscillator.bind(ctx);
+    ctx.createOscillator = () => { clicks++; return createOscillator(); };
+    const r = await rig({ library, ctx });
+    r.at(0);
+    r.app.dispatch({ type: 'lessonStart', lessonId: 'met2' });
+    expect(clicks).toBe(1);
+    r.app.dispatch({ type: 'lessonExit' });
+    // the user plays on after the lesson: no click
+    r.app.dispatch({ type: 'play' });
+    for (let t = 0.025; t <= 2; t += 0.025) { r.at(t); r.app.tick(); }
+    expect(r.app.getState().playing).toBe(true);
+    expect(clicks).toBe(1);
   });
 
   it('applies step modifiers: knobAssign with limits, ghost props, and drops them on the next step', async () => {

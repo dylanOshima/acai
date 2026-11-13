@@ -46,6 +46,8 @@ export interface ModifierPlan {
   ghosts: Record<string, Record<string, unknown>>;
   snapshots: { slot: 'A' | 'B'; compare: boolean }[];
   view: string | null;
+  /** Metronome for this step; null = off (like drones, it does not carry between steps). */
+  metronome: { on: boolean; accent: boolean } | null;
 }
 
 export interface RestorePlan {
@@ -80,7 +82,7 @@ export function initialLessonState(): LessonState {
 }
 
 function emptyPlan(): ModifierPlan {
-  return { sets: [], limits: {}, knobAssign: {}, drones: {}, ghosts: {}, snapshots: [], view: null };
+  return { sets: [], limits: {}, knobAssign: {}, drones: {}, ghosts: {}, snapshots: [], view: null, metronome: null };
 }
 
 /** Pure modifier planner: what entering `step` should apply. */
@@ -112,6 +114,16 @@ export function modifiersFor(step: Step): ModifierPlan {
         break;
       case 'view':
         plan.view = m.view;
+        break;
+      case 'metronome':
+        plan.metronome = { on: m.on, accent: m.accent ?? true };
+        break;
+      // transport / tempo are plain sets: they persist across steps and the lesson-start snapshot undoes them
+      case 'transport':
+        plan.sets.push({ path: 'transport.playing', value: m.play });
+        break;
+      case 'tempo':
+        plan.sets.push({ path: 'transport.tempo', value: m.bpm });
         break;
     }
   }

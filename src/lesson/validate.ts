@@ -2,6 +2,7 @@
 // prefixed with the JSON path of the offending value ("$.steps[1].quiz.answer: ...").
 import { CONDITION_OPS, MODIFIER_TYPES, PROTOCOL, STEP_KINDS, TRACK_IDS } from './types';
 import type { Course, Lesson } from './types';
+import { MAX_TEMPO, MIN_TEMPO } from '../session/session';
 
 export interface PropSchema {
   kind: 'number' | 'string' | 'boolean' | 'enum';
@@ -275,6 +276,17 @@ function modifiers(c: Ctx, v: unknown, path: string, widgetIds: ReadonlySet<stri
       case 'view':
         if (!isStr(m.view)) c.e.push(`${p}.view: expected a view name, got ${q(m.view)}`);
         else if (!c.known.has(`view.${m.view}`)) c.e.push(`${p}.view: unknown view ${q(m.view)}`);
+        break;
+      case 'metronome':
+        if (typeof m.on !== 'boolean') c.e.push(`${p}.on: expected a boolean, got ${q(m.on)}`);
+        if (m.accent !== undefined && typeof m.accent !== 'boolean') c.e.push(`${p}.accent: expected a boolean, got ${q(m.accent)}`);
+        break;
+      case 'transport':
+        if (typeof m.play !== 'boolean') c.e.push(`${p}.play: expected a boolean, got ${q(m.play)}`);
+        break;
+      case 'tempo':
+        if (!isNum(m.bpm) || m.bpm < MIN_TEMPO || m.bpm > MAX_TEMPO)
+          c.e.push(`${p}.bpm: expected a tempo ${MIN_TEMPO}–${MAX_TEMPO} BPM, got ${q(m.bpm)}`);
         break;
       default:
         c.e.push(`${p}.type: unknown modifier type ${q(m.type)} (expected one of ${MODIFIER_TYPES.join(', ')})`);
