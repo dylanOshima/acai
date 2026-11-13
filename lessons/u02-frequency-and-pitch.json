@@ -1,0 +1,285 @@
+{
+  "protocol": 1,
+  "id": "u02-frequency-and-pitch",
+  "unit": "u02",
+  "title": "Frequency & Pitch",
+  "objective": "Hear how frequency sets pitch, find octaves by doubling the frequency (220, 440, 880 Hz), and see that each key plays a fixed frequency.",
+  "concepts": ["frequency", "hertz", "pitch", "frequency-ratio", "octave"],
+  "prerequisites": ["u01-sound-as-a-wave"],
+  "competence": "understand",
+  "setup": {
+    "selectTrack": "A",
+    "instrument": {
+      "track": "A",
+      "id": "lab",
+      "params": { "wave": 0, "follow": 0, "freq": 220, "amp": 0.5, "phase": 0 }
+    },
+    "transport": "stopped"
+  },
+  "scope": [
+    "view.track",
+    "view.learn",
+    "view.map",
+    "view.sound",
+    "track.select",
+    "instrument.lab",
+    "param.lab.freq",
+    "param.lab.follow",
+    "widget.oscilloscope",
+    "widget.readout"
+  ],
+  "unlocks": ["param.lab.freq", "param.lab.follow", "widget.oscilloscope", "widget.readout"],
+  "steps": [
+    {
+      "id": "hear",
+      "kind": "hear",
+      "title": "Hear a low tone",
+      "body": "Listen to this steady tone. The readout says **220 Hz**: the wave repeats 220 times every second.\nOn the scope, count how many cycles fit in the window.",
+      "widgets": [
+        {
+          "id": "scope",
+          "type": "oscilloscope",
+          "props": { "mode": "computed", "windowMs": 10, "showPeriod": true },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz",
+            "amplitude": "track.A.param.amp",
+            "phaseRad": "track.A.param.phase"
+          }
+        },
+        {
+          "id": "numbers",
+          "type": "readout",
+          "props": { "fields": ["hz"] },
+          "bind": { "frequencyHz": "track.A.sounding.hz" }
+        }
+      ],
+      "grant": ["widget.oscilloscope", "widget.readout"],
+      "highlight": ["widget:scope", "widget:numbers"],
+      "modifiers": [
+        { "type": "set", "target": "track.A.param.freq", "value": 220 },
+        { "type": "set", "target": "track.A.param.amp", "value": 0.5 },
+        { "type": "set", "target": "track.A.param.phase", "value": 0 },
+        { "type": "drone", "track": "A", "on": true }
+      ],
+      "reveal": "About two cycles fit in 10 ms. Keep this tone in your ear: you will come back to it."
+    },
+    {
+      "id": "predict-sweep",
+      "kind": "predict",
+      "title": "Predict: more cycles",
+      "body": "Next you will raise the frequency, so more cycles happen each second. Guess first: what will you hear?",
+      "highlight": ["widget:scope"],
+      "modifiers": [
+        { "type": "set", "target": "track.A.param.freq", "value": 220 },
+        { "type": "drone", "track": "A", "on": true }
+      ],
+      "quiz": {
+        "question": "If the frequency goes up, what happens to the tone?",
+        "choices": ["It sounds higher", "It sounds lower", "It sounds the same"]
+      }
+    },
+    {
+      "id": "sweep",
+      "kind": "modify",
+      "title": "Sweep the frequency",
+      "body": "Turn **K2 FREQ** slowly all the way up, then all the way down. Listen to the tone and watch the cycles squeeze together and spread apart.",
+      "grant": ["param.lab.freq"],
+      "highlight": ["knob.2", "param.lab.freq", "widget:scope"],
+      "modifiers": [
+        { "type": "knobAssign", "knob": 2, "target": "track.A.param.freq" },
+        { "type": "limit", "target": "track.A.param.freq", "min": 110, "max": 880 },
+        { "type": "set", "target": "track.A.param.freq", "value": 220 },
+        { "type": "drone", "track": "A", "on": true }
+      ],
+      "check": { "op": "changedBy", "target": "track.A.param.freq", "ratio": 1.5 },
+      "hints": [
+        { "afterS": 20, "text": "K2 is the second knob from the left." },
+        { "afterS": 45, "text": "Turn it a long way, nearly to the top or the bottom." }
+      ],
+      "reveal": "More cycles per second gives a higher pitch; fewer gives a lower pitch."
+    },
+    {
+      "id": "measure-or-hear",
+      "kind": "explain",
+      "title": "Measured or heard?",
+      "body": "Frequency is a number you can measure. Pitch is how high or low the tone sounds to you. They move together, but they are not the same thing.",
+      "highlight": ["widget:numbers"],
+      "modifiers": [
+        { "type": "knobAssign", "knob": 2, "target": "track.A.param.freq" },
+        { "type": "limit", "target": "track.A.param.freq", "min": 110, "max": 880 },
+        { "type": "drone", "track": "A", "on": true }
+      ],
+      "quiz": {
+        "question": "What does the readout show?",
+        "choices": ["The frequency, in Hz", "The pitch you hear"],
+        "answer": 0,
+        "feedback": {
+          "correct": "Right. A screen can count cycles per second; only a listener hears pitch.",
+          "incorrect": "Not quite. The readout counts cycles per second. Pitch happens in your ears."
+        }
+      },
+      "check": { "op": "quiz", "result": "correct" },
+      "reveal": "Pitch follows frequency closely, but it is a perception: loudness, the kind of sound and your own ears can all shift it a little."
+    },
+    {
+      "id": "predict-double",
+      "kind": "predict",
+      "title": "Predict: twice as fast",
+      "body": "The tone is back at **220 Hz**. Next you will double it to **440 Hz**: twice as many cycles each second. Guess first.",
+      "highlight": ["widget:numbers"],
+      "modifiers": [
+        { "type": "set", "target": "track.A.param.freq", "value": 220 },
+        { "type": "drone", "track": "A", "on": true }
+      ],
+      "quiz": {
+        "question": "How will 440 Hz sound next to 220 Hz?",
+        "choices": ["Like the same tone, only higher", "Twice as loud", "Like a completely different tone"]
+      }
+    },
+    {
+      "id": "double",
+      "kind": "modify",
+      "title": "Double it: 440 Hz",
+      "body": "Turn **K2 FREQ** until your wave sits on the dim ghost and the readout shows about **440 Hz**. Hold it there for a second and listen.",
+      "highlight": ["knob.2", "widget:scope", "widget:numbers"],
+      "modifiers": [
+        { "type": "knobAssign", "knob": 2, "target": "track.A.param.freq" },
+        { "type": "limit", "target": "track.A.param.freq", "min": 110, "max": 880 },
+        { "type": "set", "target": "track.A.param.freq", "value": 220 },
+        {
+          "type": "ghost",
+          "widget": "scope",
+          "props": { "ghostFrequencyHz": 440, "ghostAmplitude": 0.5, "ghostPhaseRad": 0 }
+        },
+        { "type": "drone", "track": "A", "on": true }
+      ],
+      "check": {
+        "op": "holdFor",
+        "s": 1,
+        "cond": { "op": "equals", "target": "track.A.param.freq", "value": 440, "tolerance": 6 }
+      },
+      "hints": [
+        { "afterS": 20, "text": "440 is about halfway along K2." },
+        { "afterS": 45, "text": "Watch the readout and stop between 434 and 446 Hz." }
+      ],
+      "introduces": ["frequency-ratio", "octave"],
+      "reveal": "440 Hz is 2 × 220 Hz: a frequency ratio of 2:1. Two tones in a 2:1 ratio sound like the same tone, higher. That distance is an **octave**."
+    },
+    {
+      "id": "up-again",
+      "kind": "apply",
+      "title": "One more octave up",
+      "body": "Go up one more octave from 440 Hz. Work out the number first, then turn **K2 FREQ** to it and hold it for a second.",
+      "highlight": ["knob.2", "widget:numbers"],
+      "modifiers": [
+        { "type": "knobAssign", "knob": 2, "target": "track.A.param.freq" },
+        { "type": "limit", "target": "track.A.param.freq", "min": 110, "max": 880 },
+        { "type": "set", "target": "track.A.param.freq", "value": 440 },
+        { "type": "drone", "track": "A", "on": true }
+      ],
+      "check": {
+        "op": "holdFor",
+        "s": 1,
+        "cond": { "op": "equals", "target": "track.A.param.freq", "value": 880, "tolerance": 6 }
+      },
+      "hints": [
+        { "afterS": 20, "text": "An octave up doubles the frequency: 2 × 440." },
+        { "afterS": 45, "text": "880 Hz is at the very top of K2." }
+      ],
+      "reveal": "220 to 440 adds 220 Hz; 440 to 880 adds 440 Hz. Yet both jumps sound the same size, because each one doubles. Musical distance follows ratios, not differences."
+    },
+    {
+      "id": "octave-below",
+      "kind": "predict",
+      "title": "Check yourself",
+      "body": "Use what you found: an octave is a 2:1 frequency ratio.",
+      "highlight": ["widget:numbers"],
+      "modifiers": [
+        { "type": "set", "target": "track.A.param.freq", "value": 440 },
+        { "type": "drone", "track": "A", "on": true }
+      ],
+      "quiz": {
+        "question": "Which frequency is one octave below 440 Hz?",
+        "choices": ["220 Hz", "340 Hz", "430 Hz", "880 Hz"],
+        "answer": 0,
+        "feedback": {
+          "correct": "Right: an octave down halves the frequency.",
+          "incorrect": "Not quite. Going up an octave doubles the frequency, so going down halves it."
+        }
+      },
+      "check": { "op": "quiz", "result": "correct" }
+    },
+    {
+      "id": "keys-fixed",
+      "kind": "observe",
+      "title": "Keys are fixed",
+      "body": "**FOLLOW** is on now, so the keys play the tone. Press one key twice and read the number each time.",
+      "grant": ["param.lab.follow"],
+      "highlight": ["keys", "param.lab.follow", "widget:numbers"],
+      "modifiers": [
+        { "type": "set", "target": "track.A.param.follow", "value": 1 },
+        { "type": "drone", "track": "A", "on": false }
+      ],
+      "check": { "op": "noteOn", "count": 2 },
+      "hints": [
+        { "afterS": 20, "text": "No keyboard connected? The Z, X, C, V keys on your computer play notes." }
+      ],
+      "reveal": "Same key, same number, every time. Each key is fixed to one frequency. K2 slides smoothly through every frequency; the keys jump between fixed points."
+    },
+    {
+      "id": "find-440",
+      "kind": "apply",
+      "title": "Find 440 Hz",
+      "body": "Find the key that plays **440 Hz**. Try keys and watch the readout: move right for higher, left for lower.",
+      "highlight": ["keys", "widget:numbers"],
+      "modifiers": [
+        { "type": "set", "target": "track.A.param.follow", "value": 1 },
+        { "type": "drone", "track": "A", "on": false }
+      ],
+      "check": { "op": "equals", "target": "track.A.sounding.hz", "value": 440, "tolerance": 1 },
+      "hints": [
+        { "afterS": 25, "text": "On a computer keyboard, try the N key." },
+        { "afterS": 50, "text": "Hold the key down while you read the number." }
+      ],
+      "reveal": "Found it: that key always plays 440 Hz."
+    },
+    {
+      "id": "find-220",
+      "kind": "apply",
+      "title": "One octave down",
+      "body": "Now find the key one octave below it: the key that plays **220 Hz**.",
+      "highlight": ["keys", "widget:numbers"],
+      "modifiers": [
+        { "type": "set", "target": "track.A.param.follow", "value": 1 },
+        { "type": "drone", "track": "A", "on": false }
+      ],
+      "check": { "op": "equals", "target": "track.A.sounding.hz", "value": 220, "tolerance": 1 },
+      "hints": [
+        { "afterS": 25, "text": "Count 12 keys to the left of the 440 Hz key, black and white." },
+        { "afterS": 50, "text": "On a computer keyboard, press , (comma) to drop one octave, then press N." }
+      ],
+      "reveal": "Twelve keys down, half the frequency. Every octave on the keyboard is a 2:1 jump."
+    },
+    {
+      "id": "play",
+      "kind": "play",
+      "title": "Free play",
+      "body": "Play keys anywhere. Watch the readout: an octave up doubles the number, an octave down halves it.\nPress **Next** when you are done.",
+      "highlight": ["keys", "widget:scope", "widget:numbers"],
+      "modifiers": [
+        { "type": "set", "target": "track.A.param.follow", "value": 1 },
+        { "type": "drone", "track": "A", "on": false }
+      ],
+      "check": { "op": "noteOn", "count": 1 },
+      "hints": [
+        { "afterS": 20, "text": "No keyboard connected? The Z, X, C, V keys on your computer play notes." }
+      ],
+      "advance": "manual",
+      "timerS": 120
+    }
+  ],
+  "finish": {
+    "keep": ["track.A.param.follow"],
+    "set": [{ "target": "track.A.param.follow", "value": 1 }]
+  }
+}
