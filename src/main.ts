@@ -45,6 +45,8 @@ if (root) {
         scheduleRender: (draw) => requestAnimationFrame(() => draw()),
         requestFrame: (cb) => requestAnimationFrame(cb),
       });
+      // Diagnostics handle for the console and the browser e2e tests (local app, no secrets).
+      (window as unknown as { acai?: App }).acai = app;
       const bar = document.createElement('div');
       root.before(bar);
       controls = mountFileControls(bar, app, files, browserPickFile);

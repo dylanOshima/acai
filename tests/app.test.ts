@@ -420,3 +420,4 @@ describe('app wiring (v2)', () => {
     expect(r.seen.at(-1)).toEqual({ type: 'exportMidi' });
   });
 });
+

@@ -122,6 +122,8 @@ export type App = {
   capabilities(): Capabilities;
   progress(): Progress;
   lesson(): LessonState;
+  /** RMS of the live output (master, or one track letter): a diagnostic for "is anything sounding". */
+  level(track?: string): number;
   /** One scheduler lookahead window (called by the timer unless tickMs is 0). */
   tick(): void;
   /** One animation frame: transport position, lesson tick, widget frames. */
@@ -975,6 +977,13 @@ export function createApp(options: AppOptions): App {
     capabilities: () => caps(),
     progress: () => progress,
     lesson: () => lessonState,
+    level(track) {
+      const buf = engine?.analysis.timeDomain(track);
+      if (!buf || !buf.length) return 0;
+      let sum = 0;
+      for (const v of buf) sum += v * v;
+      return Math.sqrt(sum / buf.length);
+    },
     tick: () => scheduler?.tick(),
     frame,
     flush: () => autosaver?.flush(),
