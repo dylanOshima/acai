@@ -66,6 +66,18 @@ describe('scheduler (v2 patterns)', () => {
     ]);
   });
 
+  it('plays each track notes shifted by its transpose (clamped to 0..127), on and off', () => {
+    const r = rig();
+    let s = session({ 0: { 0: [ev(0, 60)], 1: [ev(0, 120)] } });
+    s = { ...s, project: { ...s.project, tracks: s.project.tracks.map((t, i) => (i === 0 ? { ...t, transpose: 7 } : i === 1 ? { ...t, transpose: 12 } : t)) } };
+    r.sched.setState(s);
+    r.run(0.2);
+    const on = r.log.filter((e) => e.type === 'on' && e.time < 0.1);
+    expect(on.find((e) => e.track === 0)?.note).toBe(67);
+    expect(on.find((e) => e.track === 1)?.note).toBe(127);
+    expect(r.log.find((e) => e.type === 'off' && e.track === 0)?.note).toBe(67);
+  });
+
   it('turns notes off after len steps and passes velocity through', () => {
     const r = rig();
     r.sched.setState(session({ 0: { 2: [ev(0, 48, 3, 90), ev(8, 50, 1, 70)] } }));

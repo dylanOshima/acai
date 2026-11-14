@@ -55,6 +55,7 @@ export function resolve(path: string, state: SessionState, live: LiveState): Pat
     switch (rest[0]) {
       case 'volume': return t.volume;
       case 'mute': return num(t.mute);
+      case 'transpose': return t.transpose ?? 0;
       case 'instrument': return t.instrument.id;
       default: return undefined;
     }
@@ -108,7 +109,7 @@ export function toAction(path: string, value: number | string): Action | undefin
       case 'track':
         if (letter(p[1]) < 0) return false;
         if (p[2] === 'param') return p.length === 4 && ID.test(p[3]);
-        return p.length === 3 && (p[2] === 'volume' || p[2] === 'mute' || p[2] === 'instrument');
+        return p.length === 3 && (p[2] === 'volume' || p[2] === 'mute' || p[2] === 'instrument' || p[2] === 'transpose');
       case 'selected':
         if (p[1] === 'param') return p.length === 3 && ID.test(p[2]);
         return p.length === 2 && p[1] === 'track';

@@ -77,9 +77,16 @@ function keyNote(midi: number) {
   return Math.max(0, Math.min(127, Math.round(midi)));
 }
 
+/** Keys sound `key + transpose` on the selected track; lessons check what is heard. */
+function keyFor(d: Pick<SolveDriver, 'getState'>, heard: number): number {
+  const s = d.getState();
+  return keyNote(heard - (s.project.tracks[s.selectedTrack]?.transpose ?? 0));
+}
+
 function tapNote(d: SolveDriver, n: number): void {
-  d.noteOn(n);
-  d.noteOff(n);
+  const k = keyFor(d, n);
+  d.noteOn(k);
+  d.noteOff(k);
 }
 
 /** Does `c` hold for value `v` at `target` (other paths read live)? */
@@ -129,7 +136,7 @@ function solveValue(d: SolveDriver, step: Step, plan: Plan, target: string, pred
     // sounding.* follows the held key (follow = 1): hold the note it should read.
     const want = ideal(0, 127, entry);
     if (typeof want !== 'number') return;
-    const n = keyNote(sounding[1] === 'hz' ? ftom(want) : want);
+    const n = keyFor(d, sounding[1] === 'hz' ? ftom(want) : want);
     d.noteOn(n);
     plan.held.push(n);
     return;

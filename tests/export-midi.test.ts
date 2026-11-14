@@ -72,6 +72,12 @@ describe('exportMidi', () => {
     expect(m.trks[0].end).toBe(3840);
   });
 
+  it('exports notes as heard: shifted by the track transpose', () => {
+    const shifted = { ...project, tracks: project.tracks.map((t, i) => (i === 0 ? { ...t, transpose: -12 } : t)) };
+    const m = parse(exportMidi(shifted));
+    expect(m.trks[0].notes.map((n: { note: number }) => n.note)).toEqual([48, 48, 52, 52]);
+  });
+
   it('clamps velocity to 1..127', () => {
     const m = parse(exportMidi(project));
     expect(m.trks[1].notes[0]).toEqual({ tick: 480, on: true, note: 48, vel: 1 });

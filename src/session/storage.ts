@@ -89,6 +89,8 @@ function checkTrack(v: unknown, index: number): Track {
     volume: expectNum(o.volume, `${where}.volume`),
     mute: expectBool(o.mute, `${where}.mute`),
     solo: expectBool(o.solo, `${where}.solo`),
+    // added after v2 shipped: older files have no transpose
+    transpose: o.transpose === undefined ? 0 : expectNum(o.transpose, `${where}.transpose`),
   };
 }
 

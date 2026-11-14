@@ -36,7 +36,7 @@ const T = '[A-H]';
 const ID = '[A-Za-z0-9_-]+';
 const WRITABLE_TARGETS = [
   new RegExp(`^track\\.${T}\\.param\\.${ID}$`),
-  new RegExp(`^track\\.${T}\\.(volume|mute|instrument)$`),
+  new RegExp(`^track\\.${T}\\.(volume|mute|instrument|transpose)$`),
   new RegExp(`^selected\\.param\\.${ID}$`),
   /^selected\.track$/,
   /^transport\.(tempo|playing)$/,

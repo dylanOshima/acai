@@ -74,6 +74,7 @@ export function createProject(catalog: Catalog = noCatalog): Project {
     volume: 1,
     mute: false,
     solo: false,
+    transpose: 0,
   }));
   return {
     version: 2,
@@ -104,6 +105,8 @@ export function createSession(project: Project = createProject()): SessionState 
 
 // ---- helpers ----
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+export const MAX_TRANSPOSE = 24;
+const clampTranspose = (v: number) => clamp(Math.round(v), -MAX_TRANSPOSE, MAX_TRANSPOSE);
 const unit = (v: number) => clamp(v, 0, 1);
 /** map normalised 0..1 onto an index 0..n-1 */
 const pick = (v: number, n: number) => Math.min(n - 1, Math.floor(unit(v) * n));
@@ -207,6 +210,8 @@ function setTarget(s: SessionState, path: string, value: number | string, catalo
         return withProject(s, updateTrack(s.project, track, (t) => ({ ...t, mute: value >= 0.5 })));
       case 'solo':
         return withProject(s, updateTrack(s.project, track, (t) => ({ ...t, solo: value >= 0.5 })));
+      case 'transpose':
+        return withProject(s, updateTrack(s.project, track, (t) => ({ ...t, transpose: clampTranspose(value) })));
       default:
         return s;
     }
@@ -252,6 +257,9 @@ export function reduce(state: SessionState, action: Action, catalog: Catalog = n
     case 'toggleSolo':
       if (!validTrack(action.track)) return s;
       return withProject(s, updateTrack(s.project, action.track, (t) => ({ ...t, solo: !t.solo })));
+    case 'setTrackTranspose':
+      if (!validTrack(action.track)) return s;
+      return withProject(s, updateTrack(s.project, action.track, (t) => ({ ...t, transpose: clampTranspose(action.semitones) })));
     case 'setTrackVolume':
       if (!validTrack(action.track)) return s;
       return withProject(s, updateTrack(s.project, action.track, (t) => ({ ...t, volume: unit(action.value) })));

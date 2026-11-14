@@ -25,7 +25,7 @@ const DELAY_PARAMS = ['time', 'feedback', 'mix', 'tone', 'width', 'sync', 'extra
 /** Every feature, as with Explore-all. */
 const ALL_FEATURES = new Set<string>([
   ...VIEWS.map((v) => `view.${v}`),
-  'track.select', 'track.mute', 'track.volume', 'track.solo',
+  'track.select', 'track.mute', 'track.volume', 'track.solo', 'track.transpose',
   'pattern.select', 'pattern.bars',
   'step.edit', 'step.vel', 'step.len',
   'rec.live', 'transport.tempo', 'ui.explore-all',
@@ -186,7 +186,7 @@ describe('STEP view', () => {
   });
 
   it('unassigned knobs do nothing', () => {
-    expect(act('step', turn('knob.5', 0.5))).toEqual([]);
+    expect(act('step', turn('knob.6', 0.5))).toEqual([]);
   });
 });
 
@@ -415,7 +415,7 @@ describe('knobLabels', () => {
   it('labels each view', () => {
     const ctx = makeCtx();
     expect(knobLabels('track', ctx)).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']);
-    expect(knobLabels('step', ctx)).toEqual(['Page', 'Bars', 'Vel', 'Len', '', '', '', 'Tempo']);
+    expect(knobLabels('step', ctx)).toEqual(['Page', 'Bars', 'Vel', 'Len', 'Transp', '', '', 'Tempo']);
     expect(knobLabels('sound', ctx)).toEqual(['Instrument', ...LAB_PARAMS.slice(0, 7).map((p) => p.label)]);
     expect(knobLabels('fx', ctx)).toEqual(['Slot', 'Effect', ...DELAY_PARAMS.slice(0, 6).map((p) => p.label)]);
     expect(knobLabels('learn', ctx)).toEqual(['Lessons', '', '', '', '', '', '', '']);
@@ -423,7 +423,7 @@ describe('knobLabels', () => {
 
   it('locks step knobs whose features are missing', () => {
     const ctx = makeCtx({ caps: without('step.vel', 'transport.tempo') });
-    expect(knobLabels('step', ctx)).toEqual(['Page', 'Bars', LOCKED_LABEL, 'Len', '', '', '', LOCKED_LABEL]);
+    expect(knobLabels('step', ctx)).toEqual(['Page', 'Bars', LOCKED_LABEL, 'Len', 'Transp', '', '', LOCKED_LABEL]);
     expect(act('step', turn('knob.8', 0.5), ctx)).toEqual([]);
   });
 });

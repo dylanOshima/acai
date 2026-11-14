@@ -42,6 +42,8 @@ export type Track = {
   volume: number;
   mute: boolean;
   solo: boolean;
+  /** Playback offset in semitones (-24..24) for this track's pattern and live keys. Raw step notes stay as recorded. */
+  transpose: number;
 };
 export type Project = {
   version: 2;
@@ -60,6 +62,7 @@ export type Action =
   | { type: 'toggleMute'; track: number }
   | { type: 'toggleSolo'; track: number }
   | { type: 'setTrackVolume'; track: number; value: number }
+  | { type: 'setTrackTranspose'; track: number; semitones: number }
   // patterns and steps
   | { type: 'queuePattern'; pattern: number } // switch at the end of the current bar
   | { type: 'setPatternBars'; bars: number }

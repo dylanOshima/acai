@@ -250,7 +250,8 @@ export function createApp(options: AppOptions): App {
   let rec: RecPass | null = null;
   /** True while the rec press that armed the current pass is still held (hold rec + pad cancels it). */
   let recPressArmed = false;
-  const liveHeld = new Set<number>();
+  /** Keys held now: the key pressed -> the note it is sounding (after the track's transpose at press time). */
+  const liveHeld = new Map<number, number>();
 
   const lab: LabState = createLabState({ session: state, paramDefault: (inst, id) => paramsOf(catalog.instruments, inst).find((q) => q.id === id)?.default, ...(options.labScheduler ? { scheduler: options.labScheduler } : {}) });
   const labReader = { get: (path: string) => lab.get(path) };
@@ -714,9 +715,10 @@ export function createApp(options: AppOptions): App {
   function liveNoteOn(note: number, velocity: number): void {
     const now = clock();
     const vel = clamp(Math.round(velocity), 1, 127);
-    liveHeld.add(note);
-    engine?.liveNoteOn(note, vel, now);
-    lab.noteOn(note, undefined, state.selectedTrack);
+    const sounding = clamp(note + (state.project.tracks[state.selectedTrack]?.transpose ?? 0), 0, 127);
+    liveHeld.set(note, sounding);
+    engine?.liveNoteOn(sounding, vel, now);
+    lab.noteOn(sounding, undefined, state.selectedTrack);
     if (state.recording && rec) {
       const at = stepAt(now);
       if (at) {
@@ -725,14 +727,16 @@ export function createApp(options: AppOptions): App {
         rec.held.set(note, { step: at.step, vel, on: now, stepDur: at.dur });
       }
     }
-    if (lessonState.lessonId) runLesson({ type: 'noteOn', note });
+    // lessons check what you hear; recording above keeps the key pressed (transpose is a playback offset)
+    if (lessonState.lessonId) runLesson({ type: 'noteOn', note: sounding });
   }
 
   function liveNoteOff(note: number): void {
     const now = clock();
+    const sounding = liveHeld.get(note) ?? note;
     liveHeld.delete(note);
-    engine?.liveNoteOff(note, now);
-    lab.noteOff(note);
+    engine?.liveNoteOff(sounding, now);
+    lab.noteOff(sounding);
     const h = rec?.held.get(note);
     if (rec && h) {
       rec.held.delete(note);
@@ -741,7 +745,7 @@ export function createApp(options: AppOptions): App {
   }
 
   function releaseLiveNotes(): void {
-    for (const note of [...liveHeld]) liveNoteOff(note);
+    for (const note of [...liveHeld.keys()]) liveNoteOff(note);
   }
 
   function onInput(r: DecodeResult): void {

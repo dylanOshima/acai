@@ -2,7 +2,7 @@
 
 export const STATIC_FEATURES: readonly string[] = [
   'view.track', 'view.step', 'view.sound', 'view.fx', 'view.learn', 'view.map',
-  'track.select', 'track.mute', 'track.volume', 'track.solo',
+  'track.select', 'track.mute', 'track.volume', 'track.solo', 'track.transpose',
   'pattern.select', 'pattern.bars',
   'step.edit', 'step.vel', 'step.len',
   'rec.live',

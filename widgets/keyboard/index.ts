@@ -46,6 +46,8 @@ const keyboard: WidgetModule = {
     key: { kind: 'string', bindable: true },
     labels: { kind: 'enum', values: [...LABELS], default: 'none' },
     interactive: { kind: 'boolean', default: true },
+    // Track transpose in semitones: names show the note each key sounds, and a key lights for its sounding note.
+    shift: { kind: 'number', default: 0, bindable: true },
   },
   concepts: (props) => {
     const c = LABEL_CONCEPT[labelsOf(props)];
@@ -88,6 +90,7 @@ const keyboard: WidgetModule = {
       const labels = labelsOf(props);
       const hl = new Set(toNumbers(props.highlightPcs).map((n) => ((n % 12) + 12) % 12));
       const root = rootPc(props, key);
+      const shift = typeof props.shift === 'number' && Number.isFinite(props.shift) ? Math.round(props.shift) : 0;
       const active = activeNow();
       const interactive = props.interactive !== false;
       const keyGiven = typeof props.key === 'string' && props.key !== '';
@@ -110,7 +113,7 @@ const keyboard: WidgetModule = {
       for (const n of notes) {
         const black = BLACK_PCS.has(pc(n));
         const k = doc.createElement('div');
-        const down = active.has(n);
+        const down = active.has(n + shift);
         const lit = hl.has(pc(n));
         const isRoot = root !== null && pc(n) === root;
         k.className = `key ${black ? 'black' : 'white'}`;
@@ -133,9 +136,10 @@ const keyboard: WidgetModule = {
         let text = '';
         const off = root === null ? ((n % 12) + 12) % 12 : (((n - root) % 12) + 12) % 12;
         if (labels === 'names') {
-          text = spell(n, keySafe);
-          // A white key outside the key (B in F major) reads "B", not the odd respelling "Cb".
-          if (!black && text.length > 1 && degreeOf(n, keySafe) === null) text = WHITE_NAMES[pc(n)];
+          const s = n + shift;
+          text = spell(s, keySafe);
+          // A white-key pitch outside the key (B in F major) reads "B", not the odd respelling "Cb".
+          if (!BLACK_PCS.has(pc(s)) && text.length > 1 && degreeOf(s, keySafe) === null) text = WHITE_NAMES[pc(s)];
         }
         else if (labels === 'degrees') {
           // An explicit key labels by that key's own notes (major or natural minor); otherwise the major pattern from the root.

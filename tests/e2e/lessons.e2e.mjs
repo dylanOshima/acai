@@ -225,6 +225,15 @@ async function runLesson(browser, url, bundle, id) {
         break;
       }
       await sleep(SETTLE_MS);
+      if (process.env.E2E_DUMP) {
+        // Diagnostics: what the selected track's lane and the live note log hold on this step.
+        const d = await page.evaluate(() => {
+          const s = window.acai.getState();
+          const p = s.project.patterns[s.project.current];
+          return { track: 'ABCDEFGH'[s.selectedTrack], bars: p.bars, lane: p.lanes[s.selectedTrack].map((e) => `${e.step}:${e.note}`), playing: s.playing, recording: s.recording };
+        });
+        console.log(`     dump ${s.id}: ${JSON.stringify(d)}`);
+      }
 
       // layout
       fails.push(...layoutFailures(await layout(page, s.widgets.map((w) => w.id))).map((m) => `layout: ${m}`));

@@ -34,7 +34,9 @@
     },
     "transport": "stopped"
   },
-  "unlocks": [],
+  "unlocks": [
+    "track.transpose"
+  ],
   "steps": [
     {
       "id": "tune-c",
@@ -616,6 +618,104 @@
       "reveal": "E, F♯, G♯, E. In the key of E both of those are sharps, so they are spelled F♯ and G♯."
     },
     {
+      "id": "box-transpose",
+      "kind": "apply",
+      "title": "Let the box transpose it",
+      "body": "The box can make this move for you. Turn **K5 TRANSPOSE** to **+7**, then play the first tune on the same keys: C, D, E, C. Listen: it now starts on G, seven semitones up, with the same shape.",
+      "widgets": [
+        {
+          "id": "hz",
+          "type": "readout",
+          "props": {
+            "fields": [
+              "note",
+              "hz"
+            ]
+          },
+          "bind": {
+            "frequencyHz": "track.A.sounding.hz"
+          }
+        },
+        {
+          "id": "kb",
+          "type": "keyboard",
+          "props": {
+            "startNote": 60,
+            "octaves": 1,
+            "labels": "names",
+            "key": "C major",
+            "root": 60
+          },
+          "bind": {
+            "shift": "track.A.transpose"
+          }
+        }
+      ],
+      "grant": [
+        "track.transpose"
+      ],
+      "highlight": [
+        "knob.5",
+        "widget:hz",
+        "keys"
+      ],
+      "modifiers": [
+        {
+          "type": "set",
+          "target": "track.A.param.follow",
+          "value": 1
+        },
+        {
+          "type": "set",
+          "target": "track.A.transpose",
+          "value": 0
+        },
+        {
+          "type": "knobAssign",
+          "knob": 5,
+          "target": "track.A.transpose"
+        },
+        {
+          "type": "limit",
+          "target": "track.A.transpose",
+          "min": -12,
+          "max": 12
+        }
+      ],
+      "check": {
+        "op": "all",
+        "conds": [
+          {
+            "op": "equals",
+            "target": "track.A.transpose",
+            "value": 7,
+            "tolerance": 0.5
+          },
+          {
+            "op": "notesPlayed",
+            "notes": [
+              67,
+              69,
+              71,
+              67
+            ],
+            "ordered": true
+          }
+        ]
+      },
+      "hints": [
+        {
+          "afterS": 25,
+          "text": "Watch the readout's note name while you turn K5: +7 makes the C key say G."
+        },
+        {
+          "afterS": 50,
+          "text": "On a computer: Z, X, C, then Z again, with K5 at +7."
+        }
+      ],
+      "reveal": "Transposing adds the same number of semitones to every note, so the tune keeps its shape. **K5** (Transp) now lives in the STEP view for any track."
+    },
+    {
       "id": "play",
       "kind": "play",
       "title": "Free play: any home note",
@@ -674,6 +774,10 @@
       {
         "target": "track.A.param.follow",
         "value": 1
+      },
+      {
+        "target": "track.A.transpose",
+        "value": 0
       }
     ]
   }

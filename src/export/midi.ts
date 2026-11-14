@@ -26,16 +26,18 @@ type Raw = { tick: number; order: number; bytes: number[] };
 export function exportMidi(project: Project, pattern: number = project.current): Uint8Array {
   const pat = project.patterns[pattern];
   const endBar = (pat?.bars ?? 1) * STEPS_PER_BAR * TICKS_PER_STEP;
-  const tracks: number[][] = project.tracks.map((_, i) => {
+  const tracks: number[][] = project.tracks.map((track, i) => {
     const raws: Raw[] = [];
+    // exported as heard: the track's transpose applied (stored step notes are raw)
+    const shift = (n: number) => Math.min(127, Math.max(0, n + (track.transpose ?? 0)));
     let endTick = endBar;
     const ch = i & 15;
     for (const e of pat?.lanes[i] ?? []) {
       const on = e.step * TICKS_PER_STEP;
       const off = on + Math.max(1, e.len) * TICKS_PER_STEP;
       const vel = Math.min(127, Math.max(1, Math.round(e.vel)));
-      raws.push({ tick: on, order: 1, bytes: [0x90 | ch, e.note, vel] });
-      raws.push({ tick: off, order: 0, bytes: [0x80 | ch, e.note, 0] });
+      raws.push({ tick: on, order: 1, bytes: [0x90 | ch, shift(e.note), vel] });
+      raws.push({ tick: off, order: 0, bytes: [0x80 | ch, shift(e.note), 0] });
       endTick = Math.max(endTick, off);
     }
     raws.sort((a, b) => a.tick - b.tick || a.order - b.order);

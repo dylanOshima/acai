@@ -149,6 +149,7 @@ export function featureOf(action: Action): string | null {
     case 'toggleMute': return 'track.mute';
     case 'toggleSolo': return 'track.solo';
     case 'setTrackVolume': return 'track.volume';
+    case 'setTrackTranspose': return 'track.transpose';
     case 'queuePattern': return 'pattern.select';
     case 'setPatternBars': return 'pattern.bars';
     case 'toggleStep':
@@ -281,6 +282,12 @@ function viewKnob(view: View, n: number, ctx: ControlMapContext, state: ControlM
             label: 'Len',
             feature: 'step.len',
             act: (v) => (held === null ? null : { type: 'setStepLen', track, step: held, len: 1 + pick(v, MAX_KNOB_LEN) }),
+          };
+        case 5:
+          return {
+            label: 'Transp',
+            feature: 'track.transpose',
+            act: (v) => ({ type: 'setTrackTranspose', track, semitones: Math.round(-24 + unit(v) * 48) }),
           };
         case 8:
           return { label: 'Tempo', feature: 'transport.tempo', act: (value) => ({ type: 'setTempo', value }) };

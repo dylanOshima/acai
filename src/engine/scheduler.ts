@@ -142,8 +142,10 @@ export function createScheduler(opts: SchedulerOptions): Scheduler {
       if (t.mute || (anySolo && !t.solo)) continue;
       for (const e of pat.lanes[i] ?? []) {
         if (e.step !== pos) continue;
-        sink.noteOn(i, e.note, e.vel, time);
-        pending.push({ track: i, note: e.note, on: time, off: time + Math.max(1, e.len) * dur });
+        // transpose is a playback offset; the stored step note is never changed
+        const note = Math.min(127, Math.max(0, e.note + (t.transpose ?? 0)));
+        sink.noteOn(i, note, e.vel, time);
+        pending.push({ track: i, note, on: time, off: time + Math.max(1, e.len) * dur });
       }
     }
   }

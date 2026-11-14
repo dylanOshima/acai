@@ -94,6 +94,14 @@ describe('keyboard widget', () => {
     expect(mountKb({ labels: 'none' }).el.querySelectorAll('.key-label').length).toBe(0);
   });
 
+  it('shift (the track transpose) relabels keys with the note they sound, and lights the pressed key', () => {
+    // +7: the C4 key sounds G4; lab notes.active holds sounding notes
+    const { el } = mountKb({ labels: 'names', shift: 7 }, [67]);
+    expect(labelOf(el, 60)).toBe('G');
+    expect(keyEl(el, 60).dataset.state).toBe('down');
+    expect(keyEl(el, 67).dataset.state).toBe('up');
+  });
+
   it('shows the interval name for two held notes only', () => {
     expect(mountKb({}, [60, 67]).el.querySelector('.interval-name')?.textContent).toBe('perfect 5th');
     expect(mountKb({}, [60]).el.querySelector('.interval-name')).toBeNull();

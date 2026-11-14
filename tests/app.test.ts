@@ -436,6 +436,17 @@ describe('app wiring (v2)', () => {
     expect(again.root.querySelector('[data-widget="default-oscilloscope"]')).not.toBeNull();
   });
 
+  it('live keys sound transposed, and release the note they started even if transpose changes', async () => {
+    const r = await rig();
+    r.app.dispatch({ type: 'setTrackTranspose', track: 0, semitones: 7 });
+    r.log.length = 0;
+    r.noteOn(60);
+    r.app.dispatch({ type: 'setTrackTranspose', track: 0, semitones: 0 });
+    r.noteOff(60);
+    const mine = r.log.filter((e) => e.track === 0 && (e.what === 'on' || e.what === 'off'));
+    expect(mine.map((e) => [e.what, e.note])).toEqual([['on', 67], ['off', 67]]);
+  });
+
   it('MPK disconnect switches the source to SCREEN and back on reconnect', async () => {
     const r = await rig();
     expect(r.app.status().source).toBe('mpk');

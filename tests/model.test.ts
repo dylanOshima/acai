@@ -28,7 +28,7 @@ describe('model constants', () => {
 
 describe('v2 project shape', () => {
   it('is a version 2 project with NUM_TRACKS tracks and NUM_PATTERNS patterns', () => {
-    const track = { instrument: { id: 'lab', params: {} }, effects: [null, null], volume: 1, mute: false, solo: false };
+    const track = { instrument: { id: 'lab', params: {} }, effects: [null, null], volume: 1, mute: false, solo: false, transpose: 0 };
     const p: Project = {
       version: 2,
       tempo: 120,
