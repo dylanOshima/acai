@@ -50,6 +50,17 @@ export function renderLessonPanel(
     el('div', 'ls-t', step.title),
     rich('ls-b', step.body),
   ];
+  // Live values of the knobs this step assigns: a task that asks for a number shows that number.
+  if (v.knobValues?.length) {
+    const row = el('div', 'ls-values');
+    for (const k of v.knobValues) {
+      const chip = el('span', 'ls-value');
+      chip.dataset.knob = String(k.knob);
+      chip.append(el('b', '', `K${k.knob} ${k.label}`), el('span', '', k.text));
+      row.append(chip);
+    }
+    kids.push(row);
+  }
 
   if (step.quiz) {
     const quiz = el('div', 'quiz');

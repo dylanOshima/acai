@@ -26,6 +26,8 @@ export type WidgetModule = {
   mount(el: HTMLElement, ctx: WidgetContext): WidgetInstance;
   /** Concept ids (lessons/concepts.json) the visible parts need, given resolved props. */
   concepts?(props: Record<string, unknown>): string[];
+  /** Target paths this instance shows as readable numbers (lesson rule: a range a check asks for must be visible). */
+  displays?(spec: { props?: Record<string, unknown>; bind?: Record<string, string> }): string[];
 };
 
 export type WidgetSpec = { id: string; type: string; props?: Record<string, unknown>; bind?: Record<string, string> };

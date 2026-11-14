@@ -7,6 +7,7 @@ import { discoverWidgets } from '../widgets/registry';
 import { courseLessonIds, validateCourse, validateLesson, type WidgetSchemas } from './validate';
 import { introducedBy, validateLessonConcepts, validateRegistry, type ConceptRegistry, type WidgetConcepts } from './concepts';
 import type { Course, Lesson } from './types';
+import { validateVisibleValues, type WidgetDisplays } from './visible-values';
 
 const globbed = import.meta.glob('../../lessons/*.json', { eager: true, import: 'default' }) as Record<string, unknown>;
 
@@ -39,6 +40,7 @@ export interface LibraryOptions {
   widgetConcepts?: WidgetConcepts;
   featureIds?: Iterable<string>;
   widgetSchemas?: WidgetSchemas;
+  widgetDisplays?: WidgetDisplays;
 }
 
 function bundled(): { course: unknown; concepts: unknown; lessons: Record<string, unknown> } {
@@ -76,6 +78,12 @@ export function defaultWidgetConcepts(): WidgetConcepts {
   return out;
 }
 
+export function defaultWidgetDisplays(): WidgetDisplays {
+  const out: WidgetDisplays = {};
+  for (const [type, w] of Object.entries(discoverWidgets())) if (w.displays) out[type] = w.displays.bind(w);
+  return out;
+}
+
 const EMPTY_CONCEPTS: ConceptRegistry = { protocol: 1, concepts: [] };
 
 const EMPTY_COURSE: Course = { protocol: 1, baseline: [], stages: [] };
@@ -110,6 +118,7 @@ export function loadLibrary(opts: LibraryOptions = {}): Library {
   const featureIds = [...(opts.featureIds ?? defaultFeatureIds())];
   const widgetSchemas = opts.widgetSchemas ?? defaultWidgetSchemas();
   const widgetConcepts = opts.widgetConcepts ?? defaultWidgetConcepts();
+  const widgetDisplays = opts.widgetDisplays ?? defaultWidgetDisplays();
   const rawConcepts = opts.conceptsJson ?? bundled().concepts;
   const conceptsErrors = rawConcepts === undefined
     ? ['lessons/concepts.json is missing']
@@ -167,6 +176,7 @@ export function loadLibrary(opts: LibraryOptions = {}): Library {
     if (unit === undefined) errors.push(`$.id: lesson ${JSON.stringify(id)} is not listed in the course`);
     else if (lesson?.unit !== unit) errors.push(`$.unit: expected ${JSON.stringify(unit)} (the course lists it there), got ${JSON.stringify(lesson?.unit)}`);
     errors.push(...(conceptErrors[id] ?? []));
+    errors.push(...validateVisibleValues(lesson, widgetDisplays));
     lessons[id] = { id, lesson, errors };
   }
   return { course, courseErrors, concepts, lessons };

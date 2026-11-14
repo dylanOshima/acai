@@ -42,6 +42,14 @@ export function envelopePoints(p: EnvParams, count = 256): EnvPoint[] {
   return [...ts].sort((x, y) => x - y).map((t) => ({ t, v: levelAt(p, t) }));
 }
 
+const STAGES = [['attack', 'A'], ['decay', 'D'], ['sustain', 'S'], ['release', 'R']] as const;
+type Stage = (typeof STAGES)[number][0];
+
+/** Times in seconds ("0.05 s"), sustain as a level ("0.80"). */
+export function formatStage(stage: Stage, v: number): string {
+  return stage === 'sustain' ? Math.min(1, Math.max(0, v)).toFixed(2) : `${v.toFixed(2)} s`;
+}
+
 function paramsOf(props: Record<string, unknown>): EnvParams {
   return {
     attack: num(props.attack, 0.05), decay: num(props.decay, 0.2),
@@ -61,7 +69,22 @@ function mount(el: HTMLElement, ctx: WidgetContext): WidgetInstance {
   const canvas = document.createElement('canvas');
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', 'ADSR envelope plot');
-  root.append(tag, canvas);
+  // The stage values as numbers: a lesson that asks for "decay 0.2–0.6 s" must show the decay.
+  const values = document.createElement('div');
+  values.className = 'env-values';
+  values.style.cssText = `display:flex;gap:16px;font-family:${theme.fontMono};font-size:12px;color:${theme.txt};padding:2px 0 4px 36px;`;
+  const cells = STAGES.map(([key, letter]) => {
+    const c = document.createElement('span');
+    c.dataset.stage = key;
+    c.title = key;
+    values.appendChild(c);
+    return { key, letter, el: c };
+  });
+  const renderValues = (): void => {
+    const p = paramsOf(props);
+    for (const c of cells) c.el.textContent = `${c.letter} ${formatStage(c.key, p[c.key])}`;
+  };
+  root.append(tag, values, canvas);
   el.appendChild(root);
   const fit = fitCanvas(canvas, root, { onResize: () => draw(lastNow) });
 
@@ -100,9 +123,10 @@ function mount(el: HTMLElement, ctx: WidgetContext): WidgetInstance {
     const offW = g.measureText('NOTE OFF').width;
     g.fillText('NOTE ON', padL + 8, labelY);
     g.fillText('NOTE OFF', Math.min(X(off) + 6, padL + w - offW - 4), labelY);
-    g.fillText('s', padL + w - 6, HEIGHT - 4);
     g.fillText('0', padL, HEIGHT - 4);
-    g.fillText(end.toFixed(2), padL + w - 30, HEIGHT - 4);
+    // The axis end is the whole note's length, labelled as such so it is not read as a stage value.
+    const endLabel = `total ${end.toFixed(2)} s`;
+    g.fillText(endLabel, padL + w - g.measureText(endLabel).width - 2, HEIGHT - 4);
     g.fillText('1', 22, padT + 8);
     g.fillText('0', 22, padT + h);
     g.fillText('level', 2, padT + h / 2);
@@ -117,8 +141,9 @@ function mount(el: HTMLElement, ctx: WidgetContext): WidgetInstance {
   }
 
   draw();
+  renderValues();
   return {
-    update(next) { props = { ...props, ...next }; draw(lastNow); },
+    update(next) { props = { ...props, ...next }; renderValues(); draw(lastNow); },
     frame(now) {
       lastNow = now;
       const active = isActive();
@@ -136,6 +161,7 @@ function mount(el: HTMLElement, ctx: WidgetContext): WidgetInstance {
 const envelope: WidgetModule = {
   type: 'envelope',
   name: 'Envelope',
+  displays: (w) => STAGES.map(([k]) => w.bind?.[k]).filter((t): t is string => typeof t === 'string'),
   props: {
     attack: { kind: 'number', default: 0.05, bindable: true },
     decay: { kind: 'number', default: 0.2, bindable: true },

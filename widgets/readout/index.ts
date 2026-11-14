@@ -57,6 +57,7 @@ const readout: WidgetModule = {
     // Optional heading that says what the number is (e.g. "Cutoff"). Plain text.
     title: { kind: 'string' },
   },
+  displays: (w) => (w.bind?.frequencyHz ? [w.bind.frequencyHz] : []),
   concepts: (props) => [...new Set(visibleFields(props).map((f) => CONCEPTS[f]))],
   mount(el, ctx) {
     const doc = el.ownerDocument;

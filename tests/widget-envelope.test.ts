@@ -46,6 +46,19 @@ describe('envelope widget', () => {
     expect(el.querySelector('canvas')).toBeTruthy();
     inst.destroy();
   });
+  it('shows each stage value as a number, so "decay 0.2–0.6 s" is readable', () => {
+    const el = document.createElement('div');
+    const inst = env.mount(el, { props: { attack: 0.005, decay: 0.05, sustain: 1, release: 0.05 }, lab, dispatch: () => {}, theme: DEFAULT_TOKENS });
+    const text = (k: string) => el.querySelector(`.env-values [data-stage="${k}"]`)?.textContent;
+    expect(text('decay')).toBe('D 0.05 s');
+    expect(text('sustain')).toBe('S 1.00');
+    inst.update({ decay: 0.4 });
+    expect(text('decay')).toBe('D 0.40 s');
+    inst.destroy();
+  });
+  it('declares the bound stages as displayed', () => {
+    expect(env.displays!({ bind: { decay: 'track.A.param.decay', noteOffS: 'lesson.var.x' } })).toEqual(['track.A.param.decay']);
+  });
   describe('canvas sizing', () => {
     let restore: () => void = () => {};
     afterEach(() => restore());

@@ -20,7 +20,9 @@ export type LearnLesson = {
 };
 export type LearnUnit = { id: string; title: string; stage: string; comingSoon: boolean; lessons: LearnLesson[] };
 
-export type LessonView = { lesson: Lesson; state: LessonState; canAdvance: boolean };
+/** A knob the current step assigns, with its live value ("K6 DECAY 0.05 s" on the card). */
+export type KnobValue = { knob: number; label: string; text: string };
+export type LessonView = { lesson: Lesson; state: LessonState; canAdvance: boolean; knobValues?: KnobValue[] };
 
 export type ScreenModel = {
   session: SessionState;

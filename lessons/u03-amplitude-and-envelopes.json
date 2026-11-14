@@ -316,7 +316,7 @@
       "modifiers": [
         { "type": "knobAssign", "knob": 6, "target": "track.A.param.decay" },
         { "type": "knobAssign", "knob": 7, "target": "track.A.param.sustain" },
-        { "type": "limit", "target": "track.A.param.decay", "min": 0.05, "max": 2 },
+        { "type": "limit", "target": "track.A.param.decay", "min": 0.05, "max": 1 },
         { "type": "limit", "target": "track.A.param.sustain", "min": 0, "max": 1 },
         { "type": "set", "target": "track.A.param.attack", "value": 0.005 },
         { "type": "set", "target": "track.A.param.decay", "value": 0.05 },
@@ -335,7 +335,7 @@
         }
       },
       "hints": [
-        { "afterS": 30, "text": "Turn K7 fully left first, then bring K6 up a little." },
+        { "afterS": 30, "text": "Turn K7 fully left first. Decay starts at 0.05 s, so turn K6 **up** until the card shows 0.2–0.6 s." },
         { "afterS": 60, "text": "K6 is the second knob in the second row. A small turn is enough." }
       ],
       "reveal": "A pluck: instant attack, a short decay, no sustain. Play a key and hear it ping."

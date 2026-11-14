@@ -36,6 +36,7 @@ const widget: WidgetModule = {
     sliders: { kind: 'string' },
     presets: { kind: 'string' },
   },
+  displays: (w) => list<SliderSpec>(w.props?.sliders).map((s) => s?.target).filter((t): t is string => typeof t === 'string'),
   mount(el, ctx) {
     const doc = el.ownerDocument;
     let sliders = list<SliderSpec>(ctx.props.sliders);

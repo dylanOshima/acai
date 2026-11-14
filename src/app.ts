@@ -72,7 +72,8 @@ import { mountSetup, type SetupScreen } from './ui/setup';
 import { themeTokens } from './ui/theme';
 import { createActivity } from './ui/mpk-activity';
 import { HIT_MS } from './ui/mpk-map';
-import type { Caps } from './ui/screen-types';
+import type { Caps, KnobValue } from './ui/screen-types';
+import { formatTargetValue } from './ui/value-format';
 import { TRANSPORT_CONTROLS, type ControlName } from './types';
 import { discoverWidgets, type WidgetRegistry, type WidgetSpec } from './widgets/registry';
 
@@ -341,6 +342,13 @@ export function createApp(options: AppOptions): App {
   }
 
   const rangeOf = (path: string): [number, number] => mods.limits[path] ?? paramRange(path) ?? [0, 1];
+
+  /** Assigned knobs with their live, formatted values, for the lesson card. */
+  function lessonKnobValues(labels: string[]): KnobValue[] {
+    return knobAssigns()
+      .sort((a, b) => a.knob - b.knob)
+      .map((a) => ({ knob: a.knob, label: labels[a.knob - 1] || a.target.split('.').pop()!.toUpperCase(), text: formatTargetValue(a.target, lab.get(a.target)) }));
+  }
 
   function knobAssigns(): KnobAssign[] {
     return Object.entries(mods.knobAssign).map(([k, target]) => {
@@ -935,7 +943,7 @@ export function createApp(options: AppOptions): App {
       knobs: { labels: knobs, ...(knobsNL ? { notLearned: knobsNL } : {}) },
       pads: { labels: pads, ...(padsNL ? { notLearned: padsNL } : {}) },
       highlight: lesson ? mergedHighlight(lesson, lessonState.stepIndex, lessonState, advance) : [],
-      lesson: lesson ? { lesson, state: lessonState, canAdvance: advance } : null,
+      lesson: lesson ? { lesson, state: lessonState, canAdvance: advance, knobValues: lessonKnobValues(knobs) } : null,
       learn: learnList(library.course, lessonIndex, progress.completed, resumeSteps()),
       learnSelection,
       widgets: lesson ? lessonWidgets(lesson) : defaultWidgets(c, readoutProps()),

@@ -378,6 +378,8 @@ describe('app wiring (v2)', () => {
     expect(r.root.querySelector('[data-knob="2"] .kl')?.textContent).toBe('FREQ');
     r.knob('knob.2', 1);
     expect(freqA(r.app)).toBe(880);
+    // the lesson card shows the assigned knob's live value
+    expect(r.root.querySelector('.ls-value[data-knob="2"]')?.textContent).toBe('K2 FREQ880.0 Hz');
     r.knob('knob.2', 0);
     expect(freqA(r.app)).toBe(110);
     // a direct write is clamped to the limit too

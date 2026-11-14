@@ -23,6 +23,12 @@ Write for a beginner who has never heard the word.
 - **Body length.** Keep a step body to 60 words or fewer.
 - **Only taught things.** Widgets, knobs and feature ids are unlocked by `grant` and `unlocks`
   as they are taught. Do not point a learner at something they have not been given yet.
+- **No impossible tasks: show the number you ask for.** If a `check` asks for a value in a range
+  (`between`, or a numeric `equals`), the learner must be able to read that value. It counts as shown
+  when the step `knobAssign`s it (the card shows a live chip such as `K6 DECAY 0.05 s`), when an
+  on-screen widget `displays` it (envelope stages, readout, controls sliders), or for tempo. Ranges
+  at an end of the step's `limit` ("turn it fully left") are exempt. The validator checks this.
+  Otherwise the only number in view, such as the envelope's total time, gets read as the answer.
 - **Accurate distinctions.** Frequency is not the same as perceived pitch. Amplitude is not the
   same as loudness. Cutoff, damping and release are related but separate, so teach them apart.
   Follow the guardrails in §3 of `docs/curriculum/music_theory_lab_implementation_brief.md`.

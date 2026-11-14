@@ -69,6 +69,9 @@
 .screen .ls-k { font-size: 9px; letter-spacing: .12em; color: var(--dim); text-transform: uppercase; }
 .screen .ls-t { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
 .screen .ls-b { line-height: 1.45; font-size: 11px; white-space: pre-wrap; }
+.screen .ls-values { display: flex; flex-wrap: wrap; gap: 6px; }
+.screen .ls-value { display: inline-flex; gap: 6px; align-items: baseline; border: 1px solid var(--line); padding: 2px 6px; font-size: 11px; font-variant-numeric: tabular-nums; }
+.screen .ls-value b { font-weight: 600; font-size: 9px; letter-spacing: .08em; color: var(--dim); }
 .screen .quiz { display: flex; flex-direction: column; gap: 4px; }
 .screen .quiz-choice { text-align: left; padding: 3px 6px; cursor: pointer; }
 .screen .quiz-choice.chosen { background: var(--teal2); }
