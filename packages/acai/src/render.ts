@@ -2,7 +2,7 @@ import { truePeakDb } from '../../dsp/src/index'
 import { fromDb, mixInto, momentaryDb, roomOf, SAMPLE_RATE, samples, scale, silence, subSeed, type Stereo } from './audio'
 import type { SourcePlace } from './findings'
 import type { RuleCode } from './rules'
-import { renderTrack } from './mixdown'
+import { master as toLoudness, MUSIC_PEAK_DB, renderTrack, shaped } from './mixdown'
 import type { Score, SfxScore } from './score'
 
 /** Peak of a finished sound effect. Loudness meters are unreliable on sounds this short. */
@@ -19,6 +19,8 @@ export interface RenderedLayer {
   /** Loudest moment before balancing, in dB. */
   rawDb: number
   nonFinite: number
+  /** A voice whose source had nothing high enough to shape. */
+  dull?: boolean
   /** Where in the sound file it was placed. */
   place?: SourcePlace
 }
@@ -47,10 +49,10 @@ export const render = (score: Score): Rendered => (score.type === 'track' ? rend
 const renderSfx = (score: SfxScore): Rendered => {
   const length = samples(score.duration)
   const layers = score.layers.map((layer, i): RenderedLayer => {
-    const { left, right, nonFinite = 0 } = layer.sound.render({ seed: subSeed(score.seed, i) })
+    const { left, right, nonFinite = 0, dull } = layer.sound.render({ seed: subSeed(score.seed, i) })
     const loudest = momentaryDb({ left, right })
     const gain = Number.isFinite(loudest) ? fromDb(REFERENCE_DB - loudest + (layer.sound.trim ?? 0) + layer.level) : 0
-    return { name: layer.name, start: layer.start, audio: scale({ left, right }, gain), pan: layer.pan, rawDb: loudest, nonFinite, ...(layer.place === undefined ? {} : { place: layer.place }) }
+    return { name: layer.name, start: layer.start, audio: scale({ left, right }, gain), pan: layer.pan, rawDb: loudest, nonFinite, ...(dull ? { dull } : {}), ...(layer.place === undefined ? {} : { place: layer.place }) }
   })
 
   const place = (l: RenderedLayer, into: Stereo): Stereo => {
@@ -61,6 +63,16 @@ const renderSfx = (score: SfxScore): Rendered => {
   for (const l of layers) place(l, mix)
   const reflections = score.room > 0 ? roomOf(mix, score.room, score.seed) : null
   if (reflections !== null) mixInto(mix, reflections, 0)
+
+  if (score.loudness !== undefined) {
+    const { curve, reductionDb } = toLoudness(mix, score.loudness)
+    const finished = layers.map((l) => ({ ...l, audio: shaped(place(l, silence(length)), curve), start: 0, pan: 0 }))
+    return {
+      ...shaped(mix, curve),
+      sampleRate: SAMPLE_RATE, targetDb: MUSIC_PEAK_DB, reductionDb, allow: score.allow, layers: finished,
+      stems: () => [...finished.map((l) => ({ name: l.name, audio: l.audio })), ...(reflections === null ? [] : [{ name: 'room', audio: shaped(reflections, curve) }])],
+    }
+  }
 
   const peak = truePeakDb(mix.left, mix.right, SAMPLE_RATE)
   const master = Number.isFinite(peak) ? fromDb(SFX_PEAK_DB - peak) : 1

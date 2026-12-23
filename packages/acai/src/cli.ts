@@ -11,7 +11,7 @@ import { suggest, type Field } from './options'
 
 const HELP = `acai ${pkg.version}: write sound as code, render it to WAV
 
-  acai init <name> [--kind track]   create <name>.acai.ts: a sound effect, or a beat to build on
+  acai init <name> [--kind k]       create <name>.acai.ts: a sound effect, a beat (track) or speech (voice)
   acai lint <file> [--json]         check a sound file and its audio
   acai render <file> [-o out.wav]   check, then write a WAV
               [--stems] [--mp3]     also one WAV per sound, or an MP3 (needs ffmpeg)
@@ -107,9 +107,13 @@ const commands: Record<string, (argv: string[]) => Promise<number> | number> = {
   init(argv) {
     const { positionals, values } = args(argv, { kind: { type: 'string', default: 'sfx' } })
     const name = one(positionals, 'name, for example: acai init my-sound').replace(/\.acai\.ts$/, '')
-    if (values.kind !== 'sfx' && values.kind !== 'track') throw new Usage(`--kind is sfx or track, not "${values.kind}".`)
+    if (!['sfx', 'track', 'voice'].includes(values.kind)) throw new Usage(`--kind is sfx, track or voice, not "${values.kind}".`)
     const file = `${name}.acai.ts`
-    const body = values.kind === 'track' ? `import { track, drums, synths } from 'acai-audio'
+    const body = values.kind === 'voice' ? `import { voice } from 'acai-audio'
+
+// ${basename(name)}: see "acai list voice.say" for every option.
+export default voice({ text: 'Hello. This voice is made of code.', preset: 'narrator' })
+` : values.kind === 'track' ? `import { track, drums, synths } from 'acai-audio'
 
 // ${basename(name)}: x is a hit, X an accent, o a soft hit, . a rest; 16 steps make a bar.
 export default track({ bpm: 100, bars: 4, seed: 1 }, (t) => {

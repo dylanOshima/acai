@@ -21,6 +21,8 @@ export interface SfxScore {
   room: number
   /** Seconds, including the room's tail. */
   duration: number
+  /** Speech is set to this loudness, in LUFS. Other effects are set by their peak. */
+  loudness?: number
   allow: RuleCode[]
   layers: Layer[]
 }

@@ -71,6 +71,7 @@ export const lintAudio = (r: Rendered): Finding[] => {
       out.push(finding('audio/silent', `"${l.name}" makes no sound.`, 'Check its envelope and gate, or raise the output of the custom graph.', where))
       return false
     }
+    if (l.dull) out.push(finding('voice/dull-source', `The sound behind "${l.name}" is too dull to form words.`, 'Use one with more high frequencies, such as noise, strings or metal.', where))
     for (const ch of [l.audio.left, l.audio.right]) {
       const rms = Math.sqrt(power(ch))
       const peak = ch.reduce((m, v) => Math.max(m, Math.abs(v)), 0)

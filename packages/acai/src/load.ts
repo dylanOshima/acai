@@ -77,7 +77,7 @@ const loadNow = async (path: string): Promise<Loaded> => {
     const loaded = await collectFindingsAsync(findings, () => import(/* @vite-ignore */ pathToFileURL(file).href + mark) as Promise<{ default?: unknown }>)
     const score = loaded.default as Score | undefined
     if (typeof score !== 'object' || score === null || score.kind !== 'score') {
-      return failed('The file does not export a score.', 'Write: export default sfx({ seed: 1 }, (s) => { ... }), or use track.')
+      return failed('The file does not export a score.', 'Write: export default sfx({ seed: 1 }, (s) => { ... }), or use track or voice.')
     }
     for (const f of findings) f.file ??= file
     return { score, findings: findings.filter((f) => !score.allow.includes(f.code)) }

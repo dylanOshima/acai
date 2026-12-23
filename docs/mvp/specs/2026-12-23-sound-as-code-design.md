@@ -145,8 +145,10 @@ text -> words -> phonemes -> timing and pitch -> vocal-tract filter <- source wa
 - **Filter:** moving formants with interpolation between phonemes. Nasals, bursts, frication and
   aspiration have their own paths. Written for Acai, using klatt-syn (MIT) and Klatt (1980) as
   references, because klatt-syn cannot take an outside source.
-- **Source:** `glottal` (default), `saw`, `strings`, `noise` (a whisper), or `wav('file.wav')`.
-  Built-in tonal sources follow the pitch curve; a WAV keeps its own pitch. The source is
+- **Source:** `glottal` (default), `saw`, `strings`, `noise` (a whisper), or any Acai sound, including
+  `wav('file.wav')`. Vowels carry no added breath when another sound speaks, so that the sound itself
+  has to form the words.
+  Built-in tonal sources follow the pitch curve; other sounds keep their own pitch. The source is
   spectrally evened out first, because a dull wave has nothing for the filter to shape. Consonant
   noise is always added.
 - **Presets:** `narrator`, `bright`, `deep`, `robot`, `whisper`. Options `pitch`, `speed`,
@@ -176,6 +178,7 @@ exit 1 and stop `render`; warnings do not. A rule is switched off per file with
 | `score/note-clash` | warning | two layers hold notes a semitone (or an octave and a semitone) apart for a beat |
 | `score/empty` | error | no layers, or a layer with no events |
 | `score/past-end` | warning | event after the end of the track |
+| `voice/unread-text` | warning | part of the text cannot be said |
 | `voice/guessed-word` | info | pronunciation came from rules; prints the phonemes |
 
 **Audio pass** (on rendered layers and mix)
@@ -246,6 +249,8 @@ to npm and the skill to GitHub are separate steps for the owner.
    at least 50% with one other source. The unfiltered source is scored too, as a control, to show
    the recognizer is not guessing. If this is missed after focused iteration, the measured result
    goes to the owner before phase 4.
+   Result, 2026-12-23, Whisper large v3 turbo: held-out accuracy 99% `glottal`, 99% `strings`, 96% with
+   a recorded splash cymbal. Controls: unfiltered source 1% and 0%, consonants without a source 5%.
 4. **Skill.** Local skillz builds succeed for Claude and Codex. A fresh agent given only the skill
    and an installed engine makes one effect, one beat and one voice line that pass lint.
 

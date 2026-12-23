@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { analyze } from '../../dsp/src/index'
-import { bell, camera, custom, drums, synths, track, keyboard, material, motion, sfx, typewriter, ui } from '../src/index'
+import { bell, camera, custom, drums, synths, track, keyboard, material, motion, sfx, typewriter, ui, voice } from '../src/index'
 import { recipes, type Schema } from '../src/options'
 import { collectFindings } from '../src/findings'
 import { render } from '../src/render'
@@ -17,7 +17,7 @@ const presses = (a: Stereo) => findOnsets(a, -8).map((o) => o.time)
 const rms = (x: Float32Array) => Math.sqrt(x.reduce((a, v) => a + v * v, 0) / x.length)
 
 const all: Record<string, (o?: never) => Sound> = {}
-for (const [group, ns] of Object.entries({ keyboard, bell, material, ui, motion, camera, typewriter, drums }))
+for (const [group, ns] of Object.entries({ keyboard, bell, material, ui, motion, camera, typewriter, drums, voice: { say: (o: object) => voice.say({ text: 'Some words.', ...o }) } }))
   for (const [k, f] of Object.entries(ns)) all[`${group}.${k}`] = f as (o?: never) => Sound
 
 describe('every recipe', () => {

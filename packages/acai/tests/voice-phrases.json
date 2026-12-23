@@ -1,0 +1,27 @@
+{
+ "about": "Speech is tuned on the first list only. The second is for the final score. Written for this project, so a recognizer cannot know them by heart.",
+ "tuning": [
+  "Welcome to the garden behind our kitchen.",
+  "Seven green boats are waiting near the bridge.",
+  "Please save your work before you close the window.",
+  "My brother bought a cheap leather jacket yesterday.",
+  "The thunder shook every window on the third floor.",
+  "Can you hear the music from the other room?",
+  "She found a small key under the wooden chair.",
+  "This video shows how to build a paper lamp.",
+  "Fresh coffee is ready, so grab a cup.",
+  "We should leave early because the road is icy."
+ ],
+ "held_out": [
+  "Thank you for watching, and see you next week.",
+  "The old farmer keeps his tools in a red shed.",
+  "Press the button twice to start the recording.",
+  "Is there enough water for all the horses?",
+  "A yellow bird sang outside my bedroom this morning.",
+  "Our new project turns simple code into sound.",
+  "He dropped five coins behind the ticket machine.",
+  "Let me show you a much faster way to do this.",
+  "Children laughed while the puppy chased its tail.",
+  "Turn left at the church and follow the river."
+ ]
+}

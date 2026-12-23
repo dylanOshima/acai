@@ -106,6 +106,19 @@ describe('tracks', () => {
   })
 })
 
+describe('speech', () => {
+  it('init --kind voice writes a file that lints clean', () => {
+    expect(acai('init', 'talk', '--kind', 'voice').code).toBe(0)
+    expect(JSON.parse(acai('lint', 'talk.acai.ts', '--json').out)).toEqual([])
+  })
+  it('wav() finds files next to the sound file, wherever the command runs', () => {
+    acai('render', 'talk.acai.ts', '-o', 'talk.wav')
+    file('again.acai.ts', "import { voice, wav } from 'acai-audio'\nexport default voice({ text: 'Hello.', source: wav('talk.wav') })\n")
+    const r = spawnSync(process.execPath, [CLI, 'lint', join(dir, 'again.acai.ts'), '--json'], { cwd: tmpdir(), encoding: 'utf8' })
+    expect(JSON.parse(r.stdout)).toEqual([])
+  })
+})
+
 describe('other commands', () => {
   it('init writes a file that passes lint and never overwrites', () => {
     expect(acai('init', 'fresh').code).toBe(0)
@@ -160,9 +173,9 @@ describe('other commands', () => {
     const one = acai('list', 'bell.ding').out
     for (const s of ['pitch', '200 to 6000 Hz', 'default 1760']) expect(one).toContain(s)
     expect(acai('list', 'bell.dong')).toMatchObject({ code: 1 })
-    expect(JSON.parse(acai('list', '--json').out)).toHaveLength(28)
+    expect(JSON.parse(acai('list', '--json').out)).toHaveLength(29)
   })
-  it('prints its version', () => expect(acai('--version').out.trim()).toBe('0.2.0'))
+  it('prints its version', () => expect(acai('--version').out.trim()).toBe('0.3.0'))
   it('explains a wrong command, a missing file and an unknown flag', () => {
     for (const args of [['rendr'], ['render'], ['render', 'missing.acai.ts'], ['render', 'ding.acai.ts', '--stemz'], ['init', 'x', '--kind', 'opera']]) {
       const r = acai(...args)

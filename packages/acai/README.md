@@ -1,6 +1,6 @@
 # acai-audio
 
-Write a sound or a piece of music as a short TypeScript file and render it to WAV. Made for people
+Write a sound, a piece of music or speech as a short TypeScript file and render it to WAV. Made for people
 and programs that want audio from code: the recipes are balanced by default, the same file always gives the
 same audio, and `acai lint` explains problems in text.
 
@@ -70,6 +70,25 @@ export default track({ bpm: 100, seed: 1 }, (t) => {
 
 Music is brought to -14 LUFS with peaks under -1 dBTP. `acai inspect` prints how loud each layer is
 in each section, and `acai render --stems` writes one WAV per layer.
+
+## Speech
+
+```ts
+import { voice } from 'acai-audio'
+
+export default voice({ text: 'Welcome back.', preset: 'narrator' })
+```
+
+- `voice(options)` is a whole file. `voice.say(options)` is the same speech as a sound, to place with
+  `s.at` or `t.at`.
+- `preset`: `narrator`, `bright`, `deep`, `robot`, `whisper`. Adjust with `pitch`, `speed`, `tract`
+  (size of the speaker), `breath` and `expression`.
+- `source` is the raw sound that gets shaped into words: `'glottal'`, `'saw'`, `'strings'`, `'noise'`,
+  or any other sound, such as `drums.crash()` or `wav('crowd.wav')`. Bright, steady sounds work best.
+- Words come from the CMU Pronouncing Dictionary. `acai lint` lists words it had to guess; correct
+  them in the text with exact sounds: `'Welcome to {AH0 S AA0 IY1}.'`
+- The voice is understandable and synthetic. It does not imitate real people.
+- `wav(path)` also places a recording in any sound file. The path starts from that file's folder.
 
 From a program: `loadScore`, `checkFile`, `render`, `lintAudio`, `inspect` and `drawPng` are
 exported from the same package.

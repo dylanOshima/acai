@@ -43,13 +43,13 @@ const limiterCurve = (peaks: Float32Array, gain: number, ceiling: number): { cur
   return { curve, reductionDb: -20 * Math.log10(least) }
 }
 
-const shaped = (a: Stereo, curve: Float32Array): Stereo => ({ left: a.left.map((v, i) => v * curve[i]!), right: a.right.map((v, i) => v * curve[i]!) })
+export const shaped = (a: Stereo, curve: Float32Array): Stereo => ({ left: a.left.map((v, i) => v * curve[i]!), right: a.right.map((v, i) => v * curve[i]!) })
 
 /** More than this and drums lose their punch, so a spiky mix stays quieter instead. */
 const MOST_REDUCTION_DB = 6
 
-/** Bring a mix to streaming loudness with its peaks held down. */
-export const master = (mix: Stereo): { curve: Float32Array; reductionDb: number; quietDb: number } => {
+/** Bring a mix to a loudness with its peaks held down. */
+export const master = (mix: Stereo, target = MUSIC_LUFS): { curve: Float32Array; reductionDb: number; quietDb: number } => {
   const peaks = mix.left.map((v, i) => Math.max(Math.abs(v), Math.abs(mix.right[i]!)))
   const top = peaks.reduce((m, v) => Math.max(m, v), 0)
   if (!(top > 0)) return { curve: new Float32Array(peaks.length).fill(1), reductionDb: 0, quietDb: 0 }
@@ -61,11 +61,11 @@ export const master = (mix: Stereo): { curve: Float32Array; reductionDb: number;
   const measured = integratedLufs(mix.left, mix.right, SAMPLE_RATE)
   // Too short to measure: go by the peak.
   if (!Number.isFinite(measured)) return { ...limiterCurve(peaks, ceiling / top, ceiling), quietDb: 0 }
-  let gain = 1, best = limiterCurve(peaks, gain, ceiling), missing = MUSIC_LUFS - measured
+  let gain = 1, best = limiterCurve(peaks, gain, ceiling), missing = target - measured
   for (let i = 0; i < 5 && Math.abs(missing) > 0.1 && (missing < 0 || gain < most); i++) {
     gain = Math.min(most, gain * fromDb(missing))
     best = limiterCurve(peaks, gain, ceiling)
-    missing = MUSIC_LUFS - loudness(best.curve)
+    missing = target - loudness(best.curve)
   }
   const done = shaped(mix, best.curve)
   const over = Math.max(0, truePeakDb(done.left, done.right, SAMPLE_RATE) - MUSIC_PEAK_DB)
@@ -90,7 +90,7 @@ const echoOf = (send: Stereo, step: number): Stereo => {
   return highPass(out, 250)
 }
 
-interface Played { audio: Stereo; rawDb: number; nonFinite: number }
+interface Played { audio: Stereo; rawDb: number; nonFinite: number; dull?: boolean }
 
 /** One clip at its balanced loudness, before its level. */
 const play = (clip: Clip, seed: number, length: number, stops: number[]): Played => {
@@ -113,7 +113,7 @@ const play = (clip: Clip, seed: number, length: number, stops: number[]): Played
       }
       mixInto(audio, take, samples(h.time), even * fromDb(h.db))
     })
-    return { audio, rawDb, nonFinite }
+    return { audio, rawDb, nonFinite, dull: takes.some((t) => t.dull) }
   }
   const made = new Map<string, Stereo>()
   hits.forEach((h, i) => {
@@ -151,13 +151,14 @@ export const renderTrack = (score: TrackScore): Rendered => {
   const roomSend = silence(length), echoSend = silence(length)
   let echoes = false
   score.clips.forEach((clip, i) => {
-    const { audio, rawDb, nonFinite } = play(clip, subSeed(score.seed, i), length, isSound(clip.source) ? stopsOf.get(clip.source.chokes ?? '') ?? [] : [])
+    const { audio, rawDb, nonFinite, dull } = play(clip, subSeed(score.seed, i), length, isSound(clip.source) ? stopsOf.get(clip.source.chokes ?? '') ?? [] : [])
     const duck = duckOf.get(clip.channel)
     const own = duck === undefined ? audio : shaped(audio, duck)
     let channel = channels.get(clip.channel)
     if (channel === undefined) channels.set(clip.channel, (channel = { name: clip.channel, start: 0, pan: 0, audio: silence(length), rawDb: -Infinity, nonFinite: 0, ...(clip.place === undefined ? {} : { place: clip.place }) }))
     channel.rawDb = Math.max(channel.rawDb, rawDb)
     channel.nonFinite += nonFinite
+    if (dull) channel.dull = true
     const level = fromDb(clip.level)
     mixInto(channel.audio, own, 0, level, clip.pan)
     mixInto(roomSend, own, 0, level * clip.room, clip.pan)
