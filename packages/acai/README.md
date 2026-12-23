@@ -1,7 +1,7 @@
 # acai-audio
 
-Write a sound as a short TypeScript file and render it to WAV. Made for people and programs that
-want sound effects from code: the recipes are balanced by default, the same file always gives the
+Write a sound or a piece of music as a short TypeScript file and render it to WAV. Made for people
+and programs that want audio from code: the recipes are balanced by default, the same file always gives the
 same audio, and `acai lint` explains problems in text.
 
 ```ts
@@ -33,6 +33,43 @@ permissions, so only render files you trust.
   length, `allow` switches off lint rules by name.
 - `custom({ duration, pitch, hold }, ({ note, gate, adsr, saw, svf }) => ...)` builds a sound from
   oscillators, filters and envelopes when no recipe fits.
+
+## Writing music
+
+```ts
+import { track, drums, synths } from 'acai-audio'
+
+export default track({ bpm: 100, seed: 1 }, (t) => {
+  t.section('intro', 4, (t) => {
+    t.chords('pad', synths.pad(), '<Am7 Fmaj7 C G/B>', { fade: 'in' })
+  })
+  t.section('main', 8, (t) => {
+    t.steps('kick',  drums.kick(),  'x... x... x... x...')
+    t.steps('snare', drums.snare(), '.... x... .... x..o')
+    t.steps('hat',   drums.hat(),   'x.x. x.x. x.x. x.x.')
+    t.notes('bass',  synths.bass(), '<a1 f1 c2 b1>', { rhythm: 'x-.. ..x- x-.. ..x-' })
+    t.chords('pad',  synths.pad(),  '<Am7 Fmaj7 C G/B>')
+  })
+  t.duck('bass', { by: 'kick' })
+})
+```
+
+- `t.steps(name, sound, steps)`: `x` hit, `X` accent, `o` soft, `.` rest. Sixteen steps make a bar
+  of four beats; spaces and `|` are ignored. Steps loop to fill the section. `grid: 12` gives triplets.
+- `t.notes(name, synth, notes)`: `'a3 c4 e4'` shares one bar, `'<a3 c4>'` plays one per bar,
+  `[a3 b3]` splits a step, `a3@3` is three times as long, `~` is a rest. `c4` is middle C.
+- `t.chords(name, synth, chords)`: the same with chord names. Chords are arranged to move smoothly;
+  `arp: 'up'` plays them one note at a time.
+- `rhythm` replays the current note or chord: `x` starts it, `-` holds it, `.` is silent.
+- `t.at(bar, sound)` places any sound once. Bars count from 1, again in each section.
+- `t.section(name, bars, build)`: sections play in order, and layers with one name share a channel.
+  Without sections, set `bars` in the options.
+- `t.duck(names, { by, amount, recover })` turns layers down at each hit of another.
+- Layer options: `level` (dB, 0 is balanced), `pan`, `room`, `echo`, and `fade: 'in'` or `'out'`.
+- `track` options: `bpm`, `bars`, `beats` in a bar, `swing`, `seed`, `room`, `allow`.
+
+Music is brought to -14 LUFS with peaks under -1 dBTP. `acai inspect` prints how loud each layer is
+in each section, and `acai render --stems` writes one WAV per layer.
 
 From a program: `loadScore`, `checkFile`, `render`, `lintAudio`, `inspect` and `drawPng` are
 exported from the same package.

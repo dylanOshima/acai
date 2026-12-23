@@ -1,5 +1,5 @@
 import { fft, truePeakDb } from '../../dsp/src/index'
-import { SAMPLE_RATE, samples, toDb, type Stereo } from './audio'
+import { peakOf, SAMPLE_RATE, samples, toDb, type Stereo } from './audio'
 import { finding, type Finding } from './findings'
 import type { Rendered, RenderedLayer } from './render'
 
@@ -41,6 +41,20 @@ const heardShare = (index: number, layers: RenderedLayer[], energies: Float64Arr
   return total === 0 ? 1 : heard / total
 }
 
+/** Pairs of layers that hold on below 120 Hz together. A drum hit is too short to count. */
+const lowEndClashes = (layers: RenderedLayer[], energies: Float64Array[][], ducks: { channel: string; by: string }[]): Finding[] => {
+  const top = Math.max(...energies.flatMap((e) => e.map((b) => b[0]!)))
+  const strong = energies.map((e) => e.map((b) => b[0]! > top * 0.03))
+  const out: Finding[] = []
+  layers.forEach((a, i) => layers.forEach((b, j) => {
+    if (j <= i || ducks.some((d) => (d.channel === a.name && d.by === b.name) || (d.channel === b.name && d.by === a.name))) return
+    let run = 0, longest = 0
+    strong[i]!.forEach((s, f) => { run = s && strong[j]![f] ? run + 1 : 0; longest = Math.max(longest, run) })
+    if ((longest * FRAME) / SAMPLE_RATE > 0.4) out.push(finding('mix/low-end-clash', `"${a.name}" and "${b.name}" are both strong below 120 Hz, which turns to mud.`, `Write t.duck('${b.name}', { by: '${a.name}' }), or move one of them up an octave.`, { layer: b.name, ...b.place }))
+  }))
+  return out
+}
+
 const mean = (x: Float32Array): number => x.reduce((a, v) => a + v, 0) / Math.max(1, x.length)
 const power = (x: Float32Array): number => x.reduce((a, v) => a + v * v, 0) / Math.max(1, x.length)
 
@@ -80,6 +94,11 @@ export const lintAudio = (r: Rendered): Finding[] => {
         out.push(finding('mix/masked-layer', `"${l.name}" is buried under the other sounds.`, 'Raise its level, move it in time, or lower what plays over it.', { layer: l.name, time: l.start, ...l.place }))
       }
     })
+    if (r.ducks !== undefined) out.push(...lowEndClashes(alive, energies, r.ducks))
+  }
+  if ((r.quietDb ?? 0) > 6 && alive.length > 1) {
+    const tallest = alive.reduce((m, l) => (peakOf(l.audio) > peakOf(m.audio) ? l : m), alive[0]!)
+    out.push(finding('mix/spiky-layer', `Peaks in "${tallest.name}" keep the mix ${r.quietDb!.toFixed(0)} dB quieter than music usually is.`, 'Lower its level, or raise the others.', { layer: tallest.name, ...tallest.place }))
   }
 
   const peak = truePeakDb(r.left, r.right, r.sampleRate)

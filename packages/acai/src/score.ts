@@ -2,14 +2,19 @@ import { roomSeconds } from './audio'
 import { report, sourcePlace, type SourcePlace } from './findings'
 import { num, readOptions, suggest, text } from './options'
 import { RULES, type RuleCode } from './rules'
+import { isInstrument } from './instrument'
 import { isSound, type Sound } from './sound'
+import type { TrackScore } from './track'
+
+/** What a sound file exports. */
+export type Score = SfxScore | TrackScore
 
 export const MAX_SECONDS = 300
 
 export interface Layer { name: string; start: number; level: number; pan: number; sound: Sound; place?: SourcePlace }
 
-/** A finished description of what to render. Plain data plus the sounds themselves. */
-export interface Score {
+/** A finished sound effect. Plain data plus the sounds themselves. */
+export interface SfxScore {
   kind: 'score'
   type: 'sfx'
   seed: number
@@ -56,7 +61,7 @@ const PLACE = {
   pan: num(0, -1, 1, 'Left to right'),
 }
 
-const readAllow = (allow: unknown): RuleCode[] => {
+export const readAllow = (allow: unknown): RuleCode[] => {
   if (allow === undefined) return []
   if (!Array.isArray(allow)) {
     report('code/out-of-range', '"allow" must be a list of rule names.', "Write allow: ['audio/tail-cut'].")
@@ -70,7 +75,7 @@ const readAllow = (allow: unknown): RuleCode[] => {
 }
 
 /** Build a sound effect by placing sounds on a timeline. */
-export const sfx = (options: SfxOptions, build: (s: SfxTimeline) => void): Score => {
+export const sfx = (options: SfxOptions, build: (s: SfxTimeline) => void): SfxScore => {
   const { allow, duration, ...rest } = options ?? {}
   const { seed, room } = readOptions('sfx', SCORE, rest)
   const fixed = duration === undefined ? undefined : readOptions('sfx', { duration: num(1, 0.01, MAX_SECONDS, 'Length', 'seconds') }, { duration }).duration
@@ -85,7 +90,7 @@ export const sfx = (options: SfxOptions, build: (s: SfxTimeline) => void): Score
         time = 0
       }
       if (!isSound(sound)) {
-        report('code/not-a-sound', 's.at needs a sound as its second value.', 'Call the recipe, for example s.at(0, bell.ding()).')
+        report('code/not-a-sound', 's.at needs a sound as its second value.', isInstrument(sound) ? 'Synths play notes, so they need track() with t.notes.' : 'Call the recipe, for example s.at(0, bell.ding()).')
         return { start: time, end: time }
       }
       const base = name === undefined ? sound.name : readOptions('s.at', { name: text(sound.name, 80, 'Name') }, { name }).name

@@ -62,10 +62,12 @@ const windowEnergies = (a: Stereo): number[] => {
       power[i]! += x * x
     }
   }
+  const hops = new Float64Array(Math.ceil(n / HOP) + WINDOW / HOP)
+  for (let i = 0; i < n; i++) hops[Math.floor(i / HOP)]! += power[i]!
   const out: number[] = []
   for (let start = 0; start === 0 || start + WINDOW <= n + HOP; start += HOP) {
     let e = 0
-    for (let i = start; i < Math.min(n, start + WINDOW); i++) e += power[i]!
+    for (let k = 0; k < WINDOW / HOP; k++) e += hops[start / HOP + k]!
     out.push(e / WINDOW)
   }
   return out
@@ -103,8 +105,8 @@ export const convolve = (x: Float32Array, ir: Float32Array): Float32Array => {
 export const roomSeconds = (room: number): number => (room === 0 ? 0 : 0.15 + 1.35 * room * room)
 
 /** The reflections of a room around `dry` (reflections only, not the dry sound). */
-export const roomOf = (dry: Stereo, room: number, seed: number): Stereo => {
-  const n = samples(roomSeconds(room))
+export const roomOf = (dry: Stereo, room: number, seed: number, seconds = roomSeconds(room)): Stereo => {
+  const n = samples(seconds)
   const pre = samples(0.004 + 0.012 * room)
   const wet = fromDb(-26 + 18 * room)
   const impulse = (random: () => number): Float32Array => {

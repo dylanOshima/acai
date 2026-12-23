@@ -117,3 +117,38 @@ export const paint = (duration: number, draw: (out: Stereo) => void, fadeOut?: n
 
 /** Interpolate between a and b by ear: equal steps sound equal. */
 export const between = (a: number, b: number, t: number): number => a * (b / a) ** t
+
+/** A sine whose pitch falls to `freq`: a drum skin after the hit. `drop` is [how far above, as a multiple; seconds to settle]. */
+export const skin = (out: Stereo, at: number, { freq, drop, t60, gain, bend = 1, drive = 0, attack = 0.0008 }:
+  { freq: number; drop: readonly (readonly [number, number])[]; t60: number; gain: number; /** Over 1 holds the level before it falls. */ bend?: number; drive?: number; attack?: number }): void => {
+  const start = samples(at), end = Math.min(out.left.length, start + samples(t60 * 1.3))
+  let phase = 0
+  for (let i = start; i < end; i++) {
+    const t = (i - start) / SAMPLE_RATE
+    let f = freq
+    for (const [amount, time] of drop) f += freq * amount * Math.exp(-t / time)
+    phase += (2 * Math.PI * Math.min(f, 18000)) / SAMPLE_RATE
+    let v = Math.sin(phase) * Math.min(1, t / attack) * 10 ** (-3 * (t / t60) ** bend)
+    if (drive > 0) v = Math.tanh(v * (1 + 4 * drive)) / Math.tanh(1 + 4 * drive)
+    out.left[i]! += v * gain
+    out.right[i]! += v * gain
+  }
+}
+
+/** Correction that keeps the corner of a saw or square wave from ringing back as wrong notes. */
+const corner = (t: number, step: number): number =>
+  t < step ? -((1 - t / step) ** 2) : t > 1 - step ? ((t - 1) / step + 1) ** 2 : 0
+
+export type Wave = 'saw' | 'square' | 'sine'
+/** An oscillator: call it once per sample with the frequency. */
+export const oscillator = (wave: Wave, phase = 0) => {
+  let t = phase
+  return (freq: number): number => {
+    const step = freq / SAMPLE_RATE
+    t += step
+    t -= Math.floor(t)
+    if (wave === 'sine') return Math.sin(2 * Math.PI * t)
+    if (wave === 'saw') return 2 * t - 1 - corner(t, step)
+    return (t < 0.5 ? 1 : -1) + corner(t, step) - corner((t + 0.5) % 1, step)
+  }
+}

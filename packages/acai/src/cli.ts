@@ -11,7 +11,7 @@ import { suggest, type Field } from './options'
 
 const HELP = `acai ${pkg.version}: write sound as code, render it to WAV
 
-  acai init <name>                  create <name>.acai.ts
+  acai init <name> [--kind track]   create <name>.acai.ts: a sound effect, or a beat to build on
   acai lint <file> [--json]         check a sound file and its audio
   acai render <file> [-o out.wav]   check, then write a WAV
               [--stems] [--mp3]     also one WAV per sound, or an MP3 (needs ffmpeg)
@@ -107,9 +107,20 @@ const commands: Record<string, (argv: string[]) => Promise<number> | number> = {
   init(argv) {
     const { positionals, values } = args(argv, { kind: { type: 'string', default: 'sfx' } })
     const name = one(positionals, 'name, for example: acai init my-sound').replace(/\.acai\.ts$/, '')
-    if (values.kind !== 'sfx') throw new Usage(`This version makes "sfx" files, not "${values.kind}".`)
+    if (values.kind !== 'sfx' && values.kind !== 'track') throw new Usage(`--kind is sfx or track, not "${values.kind}".`)
     const file = `${name}.acai.ts`
-    const body = `import { sfx, bell, ui } from 'acai-audio'
+    const body = values.kind === 'track' ? `import { track, drums, synths } from 'acai-audio'
+
+// ${basename(name)}: x is a hit, X an accent, o a soft hit, . a rest; 16 steps make a bar.
+export default track({ bpm: 100, bars: 4, seed: 1 }, (t) => {
+  t.steps('kick', drums.kick(), 'x... x... x... x...')
+  t.steps('snare', drums.snare(), '.... x... .... x...')
+  t.steps('hat', drums.hat(), 'x.x. x.x. x.x. x.x.')
+  t.notes('bass', synths.bass(), '<c2 c2 ab1 bb1>', { rhythm: 'x-.x ..x- x-.x ..x-' })
+  t.chords('keys', synths.keys(), '<Cm7 Cm7 Abmaj7 Bb>')
+  t.duck('bass', { by: 'kick' })
+})
+` : `import { sfx, bell, ui } from 'acai-audio'
 
 // ${basename(name)}: times are in seconds. See "acai list" for every sound and its options.
 export default sfx({ seed: 1 }, (s) => {
@@ -195,8 +206,16 @@ export default sfx({ seed: 1 }, (s) => {
     print(`Length      ${seen.durationSeconds} s`)
     print(`Peak        ${seen.peakDb} dBTP, loudness ${seen.loudnessLufs ?? 'too short to measure'}${seen.loudnessLufs === null ? '' : ' LUFS'}`)
     print(`Brightness  ${seen.brightnessHz} Hz; low ${seen.balance.low}, mid ${seen.balance.mid}, high ${seen.balance.high}`)
-    print(`Onsets      ${seen.onsets.map((o) => `${o.time}s (${o.db} dB)`).join(', ')}`)
+    if (checked.score?.type === 'track') print(`Tempo       ${checked.score.bpm} bpm, ${checked.score.bars} bars`)
+    else print(`Onsets      ${seen.onsets.map((o) => `${o.time}s (${o.db} dB)`).join(', ')}`)
     for (const l of seen.layers) print(`  ${l.name}: ${l.start} to ${l.end} s, loudest ${l.loudestDb} dB, peak ${l.peakDb} dB`)
+    if (seen.sections !== undefined) {
+      const wide = Math.max(12, ...seen.layers.map((l) => l.name.length + 2)), column = (v: string) => v.slice(0, 9).padStart(10)
+      print(`\nLoudest moment of each layer in each section, in dB\n${' '.repeat(wide)}${seen.sections.map((p) => column(p.name)).join('')}`)
+      print(`${'starts at'.padEnd(wide)}${seen.sections.map((p) => column(`${p.start.toFixed(1)}s`)).join('')}`)
+      for (const l of seen.layers) print(`${l.name.padEnd(wide)}${seen.sections.map((p) => column(String(p.layers[l.name] ?? '-'))).join('')}`)
+      print(`${'whole mix'.padEnd(wide)}${seen.sections.map((p) => column(`${p.loudnessLufs ?? '-'}`)).join('')}  LUFS`)
+    }
     printFindings(seen.findings)
     return 0
   },
@@ -273,7 +292,7 @@ export default sfx({ seed: 1 }, (s) => {
       print('\nRun "acai list <recipe>" for options. For anything else, import "custom" and build it from oscillators and filters,\nor run "acai trace" on a recording, which writes it as "struck".')
     } else {
       const range = (f: Field) => (f.type === 'number' ? `${f.min} to ${f.max}${f.unit === undefined ? '' : ` ${f.unit}`}` : f.type === 'choice' ? f.values.join(' | ') : `text, up to ${f.maxLength} characters`)
-      print(`${name}: ${chosen[0]!.doc}`)
+      print(`${name}: ${chosen[0]!.doc}${chosen[0]!.plays === 'notes' ? '. Play it with t.notes or t.chords' : ''}`)
       for (const [k, f] of Object.entries(chosen[0]!.schema)) print(`  ${k.padEnd(12)}${f.doc}. ${range(f)}, default ${JSON.stringify(f.default).replaceAll('"', f.type === 'text' ? '"' : '')}`)
     }
     return 0

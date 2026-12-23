@@ -70,15 +70,15 @@ export const readOptions = <S extends Schema>(where: string, schema: S, input: u
   return out as Values<S>
 }
 
-export interface RecipeInfo { name: string; doc: string; schema: Schema }
+export interface RecipeInfo { name: string; doc: string; schema: Schema; /** 'notes' for a synth, which needs t.notes or t.chords. */ plays: 'once' | 'notes' }
 /** Every recipe by name, for `acai list`. */
 export const recipes = new Map<string, RecipeInfo>()
 
-export type SoundParts = Pick<Sound, 'duration' | 'trim' | 'render'>
+export type SoundParts = Pick<Sound, 'duration' | 'trim' | 'chokes' | 'room' | 'render'>
 
 /** Declare a recipe: a documented, validated function that returns a sound. */
 export const recipe = <const S extends Schema>(name: string, doc: string, schema: S, make: (o: Values<S>) => SoundParts) => {
-  recipes.set(name, { name, doc, schema })
+  recipes.set(name, { name, doc, schema, plays: 'once' })
   return (options?: Partial<Values<S>>): Sound => ({ kind: 'sound', name, ...make(readOptions(name, schema, options)) })
 }
 

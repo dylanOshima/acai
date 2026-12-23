@@ -10,6 +10,10 @@ export interface Sound {
   readonly duration: number
   /** dB added to the automatic balance: negative for sounds that should sit back. */
   readonly trim?: number
+  /** In a track, sounds of one group cut each other off, as a closing hi-hat does. */
+  readonly chokes?: string
+  /** In a track, how much goes to the room, 0 to 1. Default 0.5. */
+  readonly room?: number
   render(ctx: RenderContext): Stereo & { nonFinite?: number }
 }
 

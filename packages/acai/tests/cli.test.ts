@@ -89,6 +89,23 @@ describe('acai render', () => {
   })
 })
 
+describe('tracks', () => {
+  it('init --kind track writes a beat that lints clean, and inspect describes it', () => {
+    expect(acai('init', 'beat', '--kind', 'track').code).toBe(0)
+    expect(JSON.parse(acai('lint', 'beat.acai.ts', '--json').out)).toEqual([])
+    expect(acai('inspect', 'beat.acai.ts').out).toMatch(/100 bpm, 4 bars/)
+  })
+  it('points at the line of a wrong step string', () => {
+    const body = "import { track, drums } from 'acai-audio'\n\nexport default track({}, (t) => {\n  t.section('a', 2, (t) => {\n    t.steps('kick', drums.kick(), 'x... x...')\n  })\n  t.duck('kick', { by: 'kick' })\n})\n"
+    expect(lint(body).findings.map((f) => [f.code, f.line])).toEqual([['score/step-length', 5]])
+  })
+  it('inspect lists each layer in each section', () => {
+    file('parts.acai.ts', "import { track, drums } from 'acai-audio'\nexport default track({ bpm: 120 }, (t) => {\n  t.section('a', 2, (t) => t.steps('kick', drums.kick(), 'x... x... x... x...'))\n  t.section('b', 2, (t) => t.steps('hat', drums.hat(), 'x.x. x.x. x.x. x.x.'))\n})\n")
+    const { sections } = JSON.parse(acai('inspect', 'parts.acai.ts', '--json').out)
+    expect(sections.map((x: { name: string; start: number; layers: object }) => [x.name, x.start, Object.keys(x.layers)])).toEqual([['a', 0, ['kick']], ['b', 4, ['hat']]])
+  })
+})
+
 describe('other commands', () => {
   it('init writes a file that passes lint and never overwrites', () => {
     expect(acai('init', 'fresh').code).toBe(0)
@@ -143,9 +160,9 @@ describe('other commands', () => {
     const one = acai('list', 'bell.ding').out
     for (const s of ['pitch', '200 to 6000 Hz', 'default 1760']) expect(one).toContain(s)
     expect(acai('list', 'bell.dong')).toMatchObject({ code: 1 })
-    expect(JSON.parse(acai('list', '--json').out)).toHaveLength(14)
+    expect(JSON.parse(acai('list', '--json').out)).toHaveLength(28)
   })
-  it('prints its version', () => expect(acai('--version').out.trim()).toBe('0.1.0'))
+  it('prints its version', () => expect(acai('--version').out.trim()).toBe('0.2.0'))
   it('explains a wrong command, a missing file and an unknown flag', () => {
     for (const args of [['rendr'], ['render'], ['render', 'missing.acai.ts'], ['render', 'ding.acai.ts', '--stemz'], ['init', 'x', '--kind', 'opera']]) {
       const r = acai(...args)

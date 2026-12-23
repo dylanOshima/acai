@@ -81,12 +81,15 @@ export default voice({ text: 'Welcome to Acai.', preset: 'narrator', source: 'gl
 - `sfx(options, build)` places sounds on a timeline in seconds. `s.at(time, sound, { level, pan })`
   returns `{ start, end }`. Duration is the end of the last sound including its tail.
 - `track(options, build)` works in bars and beats. `t.steps` takes a step string: `x` hit,
-  `X` accent, `.` rest, spaces ignored. The grid is 16 steps per bar; `grid` changes it. The
+  `X` accent, `o` soft, `.` rest, spaces and `|` ignored. The grid is 16 steps per bar; `grid` changes it. The
   string covers a whole number of bars and loops to fill the track.
-- `t.notes` and `t.chords` take rondocode mini-notation, one cycle per bar.
+- `t.notes` and `t.chords` take rondocode mini-notation, one cycle per bar. `rhythm` is a step string
+  that replays the current note, with `-` to hold. Chords are voiced to move as little as possible;
+  `arp` plays them one note at a time.
+- Layer options: `level`, `pan`, `room`, `echo`, `fade`. Track options also include `beats` and `swing`.
 - `t.section(name, bars, build)` calls run in order, for a score with an intro, verse and so on.
-  A track uses either sections or top-level layers.
-- `t.at(bar, sound)` places any one-shot sound, including a voice, in a track.
+  A track uses either sections or top-level layers; `t.at` and `t.duck` may stay outside sections.
+- `t.at(bar, sound)` places any one-shot sound, including a voice, in a track. Bars count from 1.
 - `voice(options)` is a whole file. `voice.say(options)` is the same thing as a sound that can be
   placed inside `sfx` or `track`.
 - `custom(options, synth => ...)` exposes the raw DSP nodes when no recipe fits.
@@ -108,7 +111,7 @@ export default voice({ text: 'Welcome to Acai.', preset: 'narrator', source: 'gl
 - **Effects:** `keyboard.typing`, `keyboard.key`, `typewriter.typing`, `typewriter.key`, `typewriter.return`, `bell.ding`, `bell.chime`, `ui.click`, `ui.pop`,
   `motion.whoosh`, `motion.riser`, `motion.impact`, `camera.shutter`.
 - **Materials:** `material.strike({ material, size, hardness })` for wood, metal, glass, plastic.
-- **Drums:** kick, snare, clap, hat, open hat, tom, shaker.
+- **Drums:** kick, snare, clap, hat, open hat, crash, tom, shaker.
 - **Synths:** bass, pluck, pad, keys, lead, bell.
 
 Repeated hits must not be identical: each key press differs slightly in pitch, tone and level.
@@ -123,7 +126,8 @@ Repeated hits must not be identical: each key press differs slightly in pitch, t
 4. **Mix.** Levels, pan, ducking and shared reverb are applied, then layers are summed.
 5. **Master.** Gain is set to the target, then a limiter holds true peak at -1 dBTP.
    Targets: music -14 LUFS, voice -16 LUFS, effects -3 dBTP peak, because loudness readings are
-   unreliable on very short sounds.
+   unreliable on very short sounds. The music limiter takes off at most 6 dB, so drums keep their
+   punch; a mix with sharper peaks than that stays quieter, and lint names the layer responsible.
 6. **Write.** 24-bit WAV. `--stems` writes one file per layer. `--mp3` uses ffmpeg if installed.
 
 Maximum length is 300 seconds, the vendored renderer's own limit.
@@ -168,6 +172,8 @@ exit 1 and stop `render`; warnings do not. A rule is switched off per file with
 | `code/not-a-sound` | error | something other than a sound placed on the timeline |
 | `score/step-length` | error | step string not a whole number of bars |
 | `score/bad-note` | error | unreadable note, chord or mini-notation |
+| `score/mixed-sections` | error | layers both inside and outside sections |
+| `score/note-clash` | warning | two layers hold notes a semitone (or an octave and a semitone) apart for a beat |
 | `score/empty` | error | no layers, or a layer with no events |
 | `score/past-end` | warning | event after the end of the track |
 | `voice/guessed-word` | info | pronunciation came from rules; prints the phonemes |
@@ -182,7 +188,7 @@ exit 1 and stop `render`; warnings do not. A rule is switched off per file with
 | `audio/dc-offset` | warning | constant offset |
 | `audio/edge-click` | warning | file starts or ends away from zero |
 | `audio/tail-cut` | warning | still audible at the last sample |
-| `mix/over-limited` | warning | limiter reducing by more than 6 dB |
+| `mix/spiky-layer` | warning | one layer's peaks keep the mix more than 6 dB under its loudness target |
 | `mix/masked-layer` | warning | layer too quiet in every band to be noticed |
 | `mix/low-end-clash` | warning | two sustained layers both strong below 120 Hz without ducking |
 | `mix/mono-loss` | warning | loses more than 6 dB when summed to mono |
@@ -198,7 +204,7 @@ produce no errors or warnings.
 | `acai init <name> --kind sfx\|track\|voice` | starter file that already passes lint |
 | `acai lint <file> [--json]` | findings |
 | `acai render <file> [-o out.wav] [--stems] [--mp3]` | lints, then writes audio |
-| `acai inspect <file> [--json]` | waveform and spectrogram PNG, plus loudness, peak, duration, brightness, onsets and per-layer levels |
+| `acai inspect <file> [--json]` | waveform and spectrogram PNG, plus loudness, peak, duration, brightness, onsets and per-layer levels; for a track, how loud each layer is in each section |
 | `acai compare <file> <recording>` | how loudness differs from a real recording, by frequency band and time after the hit; and the share of its clear tones that yours has at the same pitch |
 | `acai trace <recording> [--at s] [--length s]` | a sound file for one recorded hit, written as `struck`: fading tones plus noise in eight bands, with `pitch`, `length`, `brightness` and `noiseLevel` to change it. Says so when the copy is not close. For things that are hit and ring, not speech, pitch slides or mixtures; the result is mono |
 | `acai list [name]` | recipes, their options, ranges and defaults, generated from the validators |

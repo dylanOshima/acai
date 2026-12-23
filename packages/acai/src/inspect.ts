@@ -1,5 +1,5 @@
 import { analyze, fft, integratedLufs, truePeakDb } from '../../dsp/src/index'
-import { momentaryDb, peakOf, SAMPLE_RATE, type Stereo } from './audio'
+import { momentaryDb, peakOf, SAMPLE_RATE, samples, type Stereo } from './audio'
 import { Canvas, type Colour } from './png'
 import type { Rendered } from './render'
 
@@ -47,6 +47,15 @@ export interface Inspection {
   /** Beginnings of sounds. Quieter ones, such as a key coming back up, have a lower `db`. */
   onsets: Onset[]
   layers: { name: string; start: number; end: number; loudestDb: number; peakDb: number }[]
+  /** Tracks with sections: loudness of the mix, and the loudest moment of each layer that plays, in dB. */
+  sections?: { name: string; start: number; end: number; loudnessLufs: number | null; layers: Record<string, number> }[]
+}
+
+const sectionOf = (r: Rendered, { name, start, end }: { name: string; start: number; end: number }) => {
+  const part = (a: Stereo): Stereo => ({ left: a.left.subarray(samples(start), samples(end)), right: a.right.subarray(samples(start), samples(end)) })
+  const whole = part(r), lufs = integratedLufs(whole.left, whole.right, r.sampleRate)
+  const heard = r.layers.map((l) => [l.name, round(momentaryDb(part(l.audio)), 1)] as const).filter(([, v]) => v > -60)
+  return { name, start: round(start), end: round(end), loudnessLufs: Number.isFinite(lufs) ? round(lufs, 1) : null, layers: Object.fromEntries(heard) }
 }
 
 /** Describe rendered audio in numbers, for a reader who cannot hear it. */
@@ -71,6 +80,7 @@ export const inspect = (r: Rendered): Inspection => {
       loudestDb: db(momentaryDb(l.audio)),
       peakDb: db(20 * Math.log10(peakOf(l.audio))),
     })),
+    ...(r.sections === undefined || r.sections.length === 0 ? {} : { sections: r.sections.map((s) => sectionOf(r, s)) }),
   }
 }
 

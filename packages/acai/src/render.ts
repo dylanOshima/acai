@@ -2,12 +2,13 @@ import { truePeakDb } from '../../dsp/src/index'
 import { fromDb, mixInto, momentaryDb, roomOf, SAMPLE_RATE, samples, scale, silence, subSeed, type Stereo } from './audio'
 import type { SourcePlace } from './findings'
 import type { RuleCode } from './rules'
-import type { Score } from './score'
+import { renderTrack } from './mixdown'
+import type { Score, SfxScore } from './score'
 
 /** Peak of a finished sound effect. Loudness meters are unreliable on sounds this short. */
 export const SFX_PEAK_DB = -3
 /** Every sound is brought to this loudest moment before its level is applied. */
-const REFERENCE_DB = -20
+export const REFERENCE_DB = -20
 
 export interface RenderedLayer {
   name: string
@@ -28,12 +29,22 @@ export interface Rendered extends Stereo {
   targetDb: number
   layers: RenderedLayer[]
   allow: RuleCode[]
+  /** Tracks only: the most the limiter turned the mix down, in dB. */
+  reductionDb?: number
+  /** Tracks only: how far the loudness stayed below its target, in dB. */
+  quietDb?: number
+  /** Tracks only: which layers make room for which. */
+  ducks?: { channel: string; by: string }[]
+  /** Tracks only: the parts of the arrangement, in seconds. */
+  sections?: { name: string; start: number; end: number }[]
   /** One full-length track per sound, plus the room. They add up to the mix. */
   stems(): { name: string; audio: Stereo }[]
 }
 
 /** Turn a score into audio. The same score always gives the same samples. */
-export const render = (score: Score): Rendered => {
+export const render = (score: Score): Rendered => (score.type === 'track' ? renderTrack(score) : renderSfx(score))
+
+const renderSfx = (score: SfxScore): Rendered => {
   const length = samples(score.duration)
   const layers = score.layers.map((layer, i): RenderedLayer => {
     const { left, right, nonFinite = 0 } = layer.sound.render({ seed: subSeed(score.seed, i) })

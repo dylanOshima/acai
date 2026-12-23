@@ -8,7 +8,11 @@ export const RULES = {
   'code/out-of-range': ['error', 'A value is outside its allowed range or has the wrong type.'],
   'code/not-a-sound': ['error', 'Something other than a sound was placed on the timeline.'],
   'score/empty': ['error', 'The score has no sounds.'],
-  'score/past-end': ['warning', 'A sound runs past the fixed duration of the score.'],
+  'score/step-length': ['error', 'A step string is not a whole number of bars.'],
+  'score/bad-note': ['error', 'A step, note or chord cannot be read.'],
+  'score/mixed-sections': ['error', 'A track has layers both inside and outside its sections.'],
+  'score/note-clash': ['warning', 'Two layers hold notes a semitone apart.'],
+  'score/past-end': ['warning', 'A sound or a pattern runs past the end of the score.'],
   'audio/invalid': ['error', 'A sound produced NaN or infinite samples.'],
   'audio/silent': ['error', 'A sound, or the whole mix, is silent.'],
   'audio/clipped': ['error', 'The finished mix peaks above its target.'],
@@ -16,6 +20,8 @@ export const RULES = {
   'audio/edge-click': ['warning', 'A sound starts or ends away from zero, which clicks.'],
   'audio/tail-cut': ['warning', 'The mix is still audible at its last moment.'],
   'mix/masked-layer': ['warning', 'A sound is buried under the others.'],
+  'mix/spiky-layer': ['warning', 'One layer has such sharp peaks that the mix cannot be made loud.'],
+  'mix/low-end-clash': ['warning', 'Two held layers are both strong below 120 Hz.'],
   'mix/mono-loss': ['warning', 'The mix loses more than 6 dB when played in mono.'],
 } as const satisfies Record<string, readonly [Severity, string]>
 

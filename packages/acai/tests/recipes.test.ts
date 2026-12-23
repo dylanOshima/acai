@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { analyze } from '../../dsp/src/index'
-import { bell, camera, custom, keyboard, material, motion, sfx, typewriter, ui } from '../src/index'
+import { bell, camera, custom, drums, synths, track, keyboard, material, motion, sfx, typewriter, ui } from '../src/index'
 import { recipes, type Schema } from '../src/options'
 import { collectFindings } from '../src/findings'
 import { render } from '../src/render'
@@ -17,11 +17,11 @@ const presses = (a: Stereo) => findOnsets(a, -8).map((o) => o.time)
 const rms = (x: Float32Array) => Math.sqrt(x.reduce((a, v) => a + v * v, 0) / x.length)
 
 const all: Record<string, (o?: never) => Sound> = {}
-for (const [group, ns] of Object.entries({ keyboard, bell, material, ui, motion, camera, typewriter }))
+for (const [group, ns] of Object.entries({ keyboard, bell, material, ui, motion, camera, typewriter, drums }))
   for (const [k, f] of Object.entries(ns)) all[`${group}.${k}`] = f as (o?: never) => Sound
 
 describe('every recipe', () => {
-  it('is registered for acai list', () => expect([...recipes.keys()].sort()).toEqual(Object.keys(all).sort()))
+  it('is registered for acai list', () => expect([...recipes.keys()].sort()).toEqual([...Object.keys(all), ...Object.keys(synths).map((k) => `synths.${k}`)].sort()))
 
   const settings = (schema: Schema, end: 'min' | 'max') =>
     Object.fromEntries(Object.entries(schema).flatMap(([k, f]) => (f.type === 'number' ? [[k, f[end]]] : [])))
@@ -32,6 +32,14 @@ describe('every recipe', () => {
   })
   it.each(cases)('%s %j renders and lints clean', (name, options) => {
     const { value, findings } = collectFindings(() => sfx({}, (s) => { s.at(0, all[name]!(options as never)) }))
+    expect([...findings, ...lintAudio(render(value))]).toEqual([])
+  })
+  const synthCases = Object.keys(synths).flatMap((name) => {
+    const { schema } = recipes.get(`synths.${name}`)!
+    return [{}, settings(schema, 'min'), settings(schema, 'max')].map((o) => [name as keyof typeof synths, o] as const)
+  })
+  it.each(synthCases)('synths.%s %j renders and lints clean from low to high', (name, options) => {
+    const { value, findings } = collectFindings(() => track({ bars: 2 }, (t) => t.notes('x', synths[name](options as never), '<[a1 c3] [a4 c6]>')))
     expect([...findings, ...lintAudio(render(value))]).toEqual([])
   })
 })
