@@ -174,10 +174,26 @@ const takeTones = (x: Float64Array): Atom[] => {
 const FRAME = samples(0.0025)
 const FLOOR = -70
 
+const LOOK = 4096
+/** The level of true noise in each band, every 43 ms. Remains of a tone are narrow spikes, which a median ignores. */
+const trueNoise = (x: Float64Array): number[][] =>
+  Array.from({ length: Math.max(1, Math.ceil(x.length / (LOOK / 2))) }, (_, w) => {
+    const re = new Float64Array(LOOK), im = new Float64Array(LOOK)
+    for (let i = 0; i < LOOK; i++) re[i] = (x[w * (LOOK / 2) + i] ?? 0) * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / LOOK))
+    fft(re, im)
+    return RATTLE_BANDS.map((hz) => {
+      const from = Math.round((hz / Math.SQRT2 / SAMPLE_RATE) * LOOK), to = Math.round(((hz * Math.SQRT2) / SAMPLE_RATE) * LOOK)
+      const power = Array.from({ length: to - from + 1 }, (_, i) => re[from + i]! ** 2 + im[from + i]! ** 2)
+      // Median to mean of random noise, then undo the window (3/8 of its length), then what the band filter would pass.
+      return (median(power) / Math.LN2 / (LOOK * 0.375)) * noiseGain(hz)
+    })
+  })
+
 /** Level of every noise band every 2.5 ms, in dB, with the recording's background taken away. */
 const noiseLevels = (x: Float64Array, background: Float64Array): number[][] => {
   const frames = Math.max(1, Math.floor(x.length / FRAME))
-  const heard = RATTLE_BANDS.map((hz) => {
+  const real = trueNoise(x)
+  const heard = RATTLE_BANDS.map((hz, band) => {
     const energies = (y: Float64Array, warm: Float64Array): Float64Array => {
       const f = filter(BAND_Q)
       warm.forEach((v) => f(v, hz))
@@ -194,7 +210,10 @@ const noiseLevels = (x: Float64Array, background: Float64Array): number[][] => {
       let s = 0
       for (let j = a; j <= b; j++) s += e[j]!
       const level = s / (b - a + 1)
-      return level > still * 1.8 ? level - still : 0
+      // The hit itself is too brief to judge, so leave the first 40 ms alone.
+      const noise = k * FRAME < samples(0.04) ? level : real[Math.min(real.length - 1, Math.floor((k * FRAME) / (LOOK / 2)))]![band]!
+      const kept = level > noise * 2.5 ? noise : level
+      return kept > still * 1.8 ? kept - still : 0
     })
   })
   // Bands overlap: find the levels that, played together, measure the same.

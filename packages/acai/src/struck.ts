@@ -119,7 +119,7 @@ export const struck = (options: StruckOptions): Sound => {
           const part = next === undefined ? 0 : Math.max(0, (t - times[k]!) / (next - times[k]!))
           const level = db[k]! + ((db[k + 1] ?? db[k]!) - db[k]!) * part - loudest
           const over = next === undefined ? Math.max(0, 1 - (t - times[k]!) / 0.01) : 1
-          const v = f(random() * 2 - 1, hz).band * unit * fromDb(level) * over
+          const v = f(random() * 2 - 1, hz).band * unit * (level < SILENT_DB - 5 ? 0 : fromDb(level) * over)
           out.left[i]! += v
           out.right[i]! += v
         }

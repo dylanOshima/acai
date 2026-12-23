@@ -39,6 +39,21 @@ describe('trace', () => {
     expect(t.sound.tones.length).toBeLessThan(3)
     for (const seed of [1, 2, 3]) expect(compareSounds(play(t.sound, seed), knock).errorDb).toBeLessThan(4)
   })
+  it('does not turn an unsteady tone into hiss, but keeps hiss that is really there', () => {
+    const late = (hiss: number) => {
+      const out = silence(samples(2)), r = rng(8)
+      for (let i = 0, ph = 0; i < out.left.length; i++) {
+        const t = i / 48000
+        ph += (2 * Math.PI * 1500 * (1 + 0.002 * Math.sin(2 * Math.PI * 3 * t))) / 48000
+        out.left[i] = out.right[i] = 10 ** (-1.5 * t) * (0.4 * Math.sin(ph) + hiss * (r() * 2 - 1))
+      }
+      const { times, bands } = trace(place(out, [0.2], 2.3)).sound.noise
+      const i = times.findLastIndex((t) => t <= 0.3), part = (0.3 - times[i]!) / (times[i + 1]! - times[i]!)
+      return Math.max(...bands.map((b) => b.db[i]! + (b.db[i + 1]! - b.db[i]!) * part))
+    }
+    expect(late(0)).toBeLessThan(-45)
+    expect(late(0.2)).toBeGreaterThan(-30)
+  })
   it('does not copy background hiss into the sound', () =>
     expect(struck(trace(place(knock, [0.5], 3, 0.01)).sound).duration).toBeLessThan(0.6))
   it('takes one hit out of several, and can be told which', () => {
