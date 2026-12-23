@@ -9,6 +9,8 @@ export { motion } from './recipes/motion'
 export { camera } from './recipes/camera'
 
 // The engine: for programs that load, check and render sound files.
+export { loadScore, checkFile } from './load'
+export type { Loaded, Checked } from './load'
 export { render } from './render'
 export { lintAudio } from './lint'
 export { inspect, drawPng, findOnsets } from './inspect'

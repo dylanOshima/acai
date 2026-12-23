@@ -13,6 +13,14 @@ describe('inspect', () => {
     expect(on).toHaveLength(2)
     expect(on[0]!.time).toBeCloseTo(0.1, 1); expect(on[1]!.time).toBeCloseTo(0.6, 1)
   })
+  it('does not lose a strong sound that follows a weak one closely', () => {
+    const close = render(sfx({ room: 0 }, (s) => {
+      s.at(0, tone(1000, 0.05, 0.5)); s.at(0.2, tone(1000, 0.02, 0.5), { level: -14 }); s.at(0.23, tone(1000, 0.05, 0.5))
+    }))
+    const times = findOnsets(close).map((o) => o.time)
+    expect(times).toHaveLength(3)
+    expect(times[2]).toBeCloseTo(0.23, 2)
+  })
   it('summarises in numbers', () => {
     const s = inspect(r)
     expect(s).toMatchObject({ durationSeconds: 0.9, peakDb: -3 })

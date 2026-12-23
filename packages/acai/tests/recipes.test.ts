@@ -53,6 +53,11 @@ describe('keyboard', () => {
     let dot = 0; for (let i = 0; i < 2400; i++) dot += p![i]! * q![i]!
     expect(dot / (rms(p!) * rms(q!) * 2400)).toBeLessThan(0.98)
   })
+  it('has enough top end to be heard on small speakers', () => {
+    const [, mid, high] = stats(keyboard.typing()).lowMidHighRatio
+    expect(mid + high).toBeGreaterThan(0.5)
+    expect(high).toBeGreaterThan(0.02)
+  })
   it('makes the space bar lower than a letter', () =>
     expect(stats(keyboard.key({ key: ' ' })).spectralCentroidHz).toBeLessThan(stats(keyboard.key({ key: 'g' })).spectralCentroidHz))
 })

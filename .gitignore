@@ -6,3 +6,5 @@ dist/
 
 .mvp/
 **/docs/mvp/e2e/
+
+renders/

@@ -10,7 +10,7 @@ const SWITCHES: Record<Switch, Build> = {
   // A blue-style switch: a sharp click just before a firm landing.
   clicky: { modes: [[240, 0.5, 0.045], [520, 0.45, 0.04], [1150, 0.4, 0.03], [2350, 0.35, 0.022], [3900, 0.25, 0.016]], contact: 3200, contactT60: 0.018, contactGain: 0.9, click: 0.9, release: 0.2 },
   // A lubricated switch in a heavy case: low and round.
-  thock: { modes: [[165, 0.8, 0.07], [330, 0.8, 0.055], [610, 0.5, 0.04], [1250, 0.22, 0.025], [2300, 0.08, 0.015]], contact: 1500, contactT60: 0.02, contactGain: 0.6, click: 0, release: 0.17 },
+  thock: { modes: [[165, 0.65, 0.065], [330, 0.7, 0.05], [610, 0.55, 0.04], [1250, 0.35, 0.028], [2300, 0.2, 0.018]], contact: 2300, contactT60: 0.018, contactGain: 1.1, click: 0, release: 0.17 },
   // Short travel: light, papery, little body.
   laptop: { modes: [[420, 0.3, 0.025], [1050, 0.35, 0.02], [2100, 0.25, 0.014], [4200, 0.12, 0.01]], contact: 2600, contactT60: 0.014, contactGain: 1, click: 0, release: 0.17 },
 }

@@ -1,0 +1,188 @@
+#!/usr/bin/env node
+import { spawnSync } from 'node:child_process'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { basename, join, relative } from 'node:path'
+import { parseArgs, type ParseArgsConfig } from 'node:util'
+import { encodeWav } from '../../dsp/src/index'
+import pkg from '../package.json' with { type: 'json' }
+import type { Stereo } from './audio'
+import { checkFile, drawPng, inspect, recipes, type Checked, type Finding } from './index'
+import { suggest, type Field } from './options'
+
+const HELP = `acai ${pkg.version}: write sound as code, render it to WAV
+
+  acai init <name>                  create <name>.acai.ts
+  acai lint <file> [--json]         check a sound file and its audio
+  acai render <file> [-o out.wav]   check, then write a WAV
+              [--stems] [--mp3]     also one WAV per sound, or an MP3 (needs ffmpeg)
+  acai inspect <file> [-o out.png]  draw waveform and spectrogram, print measurements
+              [--json]
+  acai list [recipe] [--json]       recipes and their options
+`
+
+/** A problem with how the command was used. Printed without a stack trace. */
+class Usage extends Error {}
+
+const args = <T extends NonNullable<ParseArgsConfig['options']>>(argv: string[], options: T) => {
+  try {
+    return parseArgs({ args: argv, options, allowPositionals: true })
+  } catch (e) {
+    throw new Usage((e as Error).message)
+  }
+}
+const one = (positionals: string[], what: string): string => {
+  if (positionals.length !== 1) throw new Usage(`Give one ${what}.`)
+  return positionals[0]!
+}
+
+const shown = (path: string): string => relative(process.cwd(), path) || path
+const print = (text: string): void => { process.stdout.write(`${text}\n`) }
+
+const printFindings = (findings: Finding[]): void => {
+  for (const f of findings) {
+    const where = `${f.file === undefined ? '' : shown(f.file)}${f.line === undefined ? '' : `:${f.line}`}`
+    print(`${where}  ${f.severity}  ${f.code}\n    ${f.message}\n    Fix: ${f.fix}`)
+  }
+}
+const count = (findings: Finding[]): string => {
+  const n = (severity: string) => findings.filter((f) => f.severity === severity).length
+  return `${n('error')} errors, ${n('warning')} warnings`
+}
+const failed = ({ findings }: Checked): boolean => findings.some((f) => f.severity === 'error')
+
+const outputFor = (file: string, extension: string): string => `${file.replace(/(\.acai)?\.[cm]?[jt]s$/, '')}${extension}`
+const writeWav = (path: string, a: Stereo, rate: number): void => writeFileSync(path, encodeWav(a.left, a.right, rate, { bits: 24 }))
+
+const commands: Record<string, (argv: string[]) => Promise<number> | number> = {
+  init(argv) {
+    const { positionals, values } = args(argv, { kind: { type: 'string', default: 'sfx' } })
+    const name = one(positionals, 'name, for example: acai init my-sound').replace(/\.acai\.ts$/, '')
+    if (values.kind !== 'sfx') throw new Usage(`This version makes "sfx" files, not "${values.kind}".`)
+    const file = `${name}.acai.ts`
+    const body = `import { sfx, bell, ui } from 'acai-audio'
+
+// ${basename(name)}: times are in seconds. See "acai list" for every sound and its options.
+export default sfx({ seed: 1 }, (s) => {
+  const click = s.at(0, ui.click())
+  s.at(click.end, bell.ding({ brightness: 0.6 }))
+})
+`
+    try {
+      writeFileSync(file, body, { flag: 'wx' })
+    } catch (e) {
+      throw new Usage((e as NodeJS.ErrnoException).code === 'EEXIST' ? `${file} already exists.` : (e as Error).message)
+    }
+    print(`Created ${file}\nNext: acai render ${file}`)
+    return 0
+  },
+
+  async lint(argv) {
+    const { positionals, values } = args(argv, { json: { type: 'boolean', default: false } })
+    const checked = await checkFile(one(positionals, 'file to lint'))
+    const findings = checked.findings.map((f) => ({ ...f, ...(f.file === undefined ? {} : { file: shown(f.file) }) }))
+    if (values.json) print(JSON.stringify(findings, null, 2))
+    else {
+      printFindings(findings)
+      print(count(findings))
+    }
+    return failed(checked) ? 1 : 0
+  },
+
+  async render(argv) {
+    const { positionals, values } = args(argv, {
+      output: { type: 'string', short: 'o' }, stems: { type: 'boolean', default: false }, mp3: { type: 'boolean', default: false },
+    })
+    const file = one(positionals, 'file to render')
+    const checked = await checkFile(file)
+    printFindings(checked.findings)
+    if (failed(checked) || checked.rendered === null) {
+      print(`Nothing written: ${count(checked.findings)}.`)
+      return 1
+    }
+    const r = checked.rendered
+    const out = values.output ?? outputFor(file, '.wav')
+    writeWav(out, r, r.sampleRate)
+    print(`Wrote ${out} (${(r.left.length / r.sampleRate).toFixed(2)} s)`)
+    if (values.stems) {
+      const folder = out.replace(/\.wav$/i, '') + '.stems'
+      mkdirSync(folder, { recursive: true })
+      const used = new Set<string>()
+      for (const stem of r.stems()) {
+        const safe = stem.name.replace(/[^\w.-]+/g, '_') || 'sound'
+        let name = safe
+        for (let i = 2; used.has(name.toLowerCase()); i++) name = `${safe}-${i}`
+        used.add(name.toLowerCase())
+        writeWav(join(folder, `${name}.wav`), stem.audio, r.sampleRate)
+      }
+      print(`Wrote ${used.size} stems to ${folder}`)
+    }
+    if (values.mp3) {
+      const mp3 = out.replace(/\.wav$/i, '') + '.mp3'
+      const done = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', out, '-b:a', '256k', mp3], { encoding: 'utf8' })
+      if (done.status !== 0) throw new Usage(`The WAV is written, but the MP3 is not: ${done.error ? 'ffmpeg is not installed.' : done.stderr.trim()}`)
+      print(`Wrote ${mp3}`)
+    }
+    return 0
+  },
+
+  async inspect(argv) {
+    const { positionals, values } = args(argv, { output: { type: 'string', short: 'o' }, json: { type: 'boolean', default: false } })
+    const file = one(positionals, 'file to inspect')
+    const checked = await checkFile(file)
+    if (checked.rendered === null) {
+      if (values.json) print(JSON.stringify({ findings: checked.findings }, null, 2))
+      else printFindings(checked.findings)
+      return 1
+    }
+    const picture = values.output ?? outputFor(file, '.png')
+    writeFileSync(picture, drawPng(checked.rendered))
+    const seen = { picture, ...inspect(checked.rendered), findings: checked.findings }
+    if (values.json) {
+      print(JSON.stringify(seen, null, 2))
+      return 0
+    }
+    print(`Picture     ${picture}`)
+    print(`Length      ${seen.durationSeconds} s`)
+    print(`Peak        ${seen.peakDb} dBTP, loudness ${seen.loudnessLufs ?? 'too short to measure'}${seen.loudnessLufs === null ? '' : ' LUFS'}`)
+    print(`Brightness  ${seen.brightnessHz} Hz; low ${seen.balance.low}, mid ${seen.balance.mid}, high ${seen.balance.high}`)
+    print(`Onsets      ${seen.onsets.map((o) => `${o.time}s (${o.db} dB)`).join(', ')}`)
+    for (const l of seen.layers) print(`  ${l.name}: ${l.start} to ${l.end} s, loudest ${l.loudestDb} dB, peak ${l.peakDb} dB`)
+    printFindings(seen.findings)
+    return 0
+  },
+
+  list(argv) {
+    const { positionals, values } = args(argv, { json: { type: 'boolean', default: false } })
+    const [name] = positionals
+    const all = [...recipes.values()].sort((a, b) => a.name.localeCompare(b.name))
+    const chosen = name === undefined ? all : all.filter((r) => r.name === name)
+    if (chosen.length === 0) throw new Usage(`There is no recipe "${name}". ${suggest(name!, all.map((r) => r.name))}`)
+    if (values.json) print(JSON.stringify(chosen, null, 2))
+    else if (name === undefined) {
+      for (const r of all) print(`${r.name.padEnd(18)}${r.doc}`)
+      print('\nRun "acai list <recipe>" for options. For anything else, import "custom" and build it from oscillators and filters.')
+    } else {
+      const range = (f: Field) => (f.type === 'number' ? `${f.min} to ${f.max}${f.unit === undefined ? '' : ` ${f.unit}`}` : f.type === 'choice' ? f.values.join(' | ') : `text, up to ${f.maxLength} characters`)
+      print(`${name}: ${chosen[0]!.doc}`)
+      for (const [k, f] of Object.entries(chosen[0]!.schema)) print(`  ${k.padEnd(12)}${f.doc}. ${range(f)}, default ${JSON.stringify(f.default).replaceAll('"', f.type === 'text' ? '"' : '')}`)
+    }
+    return 0
+  },
+}
+
+const main = async (): Promise<number> => {
+  const [command, ...rest] = process.argv.slice(2)
+  if (command === '--version' || command === '-v') { print(pkg.version); return 0 }
+  if (command === undefined || command === '--help' || command === '-h' || command === 'help') { print(HELP); return 0 }
+  const run = Object.hasOwn(commands, command) ? commands[command] : undefined
+  if (run === undefined) throw new Usage(`There is no command "${command}". ${suggest(command, Object.keys(commands))}`)
+  return run(rest)
+}
+
+try {
+  process.exitCode = await main()
+} catch (e) {
+  const code = (e as NodeJS.ErrnoException).code
+  process.stderr.write(`acai: ${e instanceof Usage || code !== undefined ? (e as Error).message : ((e as Error).stack ?? String(e))}\n`)
+  process.exitCode = 1
+}

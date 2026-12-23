@@ -24,6 +24,7 @@ describe('sfx', () => {
   it('leaves space for the room to ring out', () => {
     expect(sfx({ room: 1 }, (s) => { s.at(0, beep(1)) }).duration).toBeGreaterThan(2)
   })
+  it('reports a name that is not text', () => expect(codes(() => sfx({}, (s) => { s.at(0, beep(1), { name: 5 as never }) }))).toEqual(['code/out-of-range']))
   it('reports an empty score', () => expect(codes(() => sfx({}, () => {}))).toEqual(['score/empty']))
   it('reports a negative time', () => expect(codes(() => sfx({}, (s) => { s.at(-1, beep(1)) }))).toEqual(['code/out-of-range']))
   it('reports something that is not a sound', () =>

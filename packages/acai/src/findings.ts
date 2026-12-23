@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { RULES, type RuleCode, type Severity } from './rules'
 
 export interface Finding {
@@ -22,17 +23,23 @@ export class AcaiError extends Error {
 }
 
 let collector: Finding[] | null = null
-let sourceUrl: string | null = null
+let sourceMark: string | null = null
 
-/** While loading a sound file, its URL: findings then carry the line that caused them. */
-export const setSourceUrl = (url: string | null): void => { sourceUrl = url }
+/** While loading a sound file: the text that marks its modules in a stack trace. */
+export const setSourceMark = (mark: string | null): void => { sourceMark = mark }
 
-/** Line of the innermost stack frame inside the sound file, if there is one. */
-export const sourceLine = (stack = new Error().stack ?? ''): number | undefined => {
-  if (sourceUrl === null) return undefined
-  const frame = stack.split('\n').find((l) => l.includes(sourceUrl!))
-  const m = frame?.slice(frame.indexOf(sourceUrl) + sourceUrl.length).match(/:(\d+)/)
-  return m ? Number(m[1]) : undefined
+export interface SourcePlace { file: string; line: number }
+
+/** The innermost line of the sound file (or a helper it imports) in a stack trace. */
+export const sourcePlace = (stack = new Error().stack ?? ''): SourcePlace | undefined => {
+  if (sourceMark === null) return undefined
+  for (const text of stack.split('\n')) {
+    const at = text.indexOf(sourceMark)
+    const url = text.slice(0, Math.max(0, at)).match(/file:\/\/\S*$/)?.[0]
+    const line = text.slice(at + sourceMark.length).match(/^:(\d+)/)?.[1]
+    if (url !== undefined && line !== undefined) return { file: fileURLToPath(url), line: Number(line) }
+  }
+  return undefined
 }
 
 export const finding = (code: RuleCode, message: string, fix: string, where: Partial<Finding> = {}): Finding =>
@@ -40,8 +47,7 @@ export const finding = (code: RuleCode, message: string, fix: string, where: Par
 
 /** Record a problem. With no collector active (plain library use) errors throw instead. */
 export const report = (code: RuleCode, message: string, fix: string, where: Partial<Finding> = {}): void => {
-  const line = sourceLine()
-  const f = finding(code, message, fix, { ...(line === undefined ? {} : { line }), ...where })
+  const f = finding(code, message, fix, { ...sourcePlace(), ...where })
   if (collector !== null) collector.push(f)
   else if (f.severity === 'error') throw new AcaiError(f)
 }
@@ -57,7 +63,7 @@ export const collectFindings = <T>(fn: () => T): { value: T; findings: Finding[]
   }
 }
 
-/** The same, for code that awaits. Loads must not overlap; loadScore queues them. */
+/** The same, for code that awaits. Calls must not overlap. */
 export const collectFindingsAsync = async <T>(findings: Finding[], fn: () => Promise<T>): Promise<T> => {
   const outer = collector
   collector = findings

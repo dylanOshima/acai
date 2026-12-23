@@ -165,6 +165,7 @@ exit 1 and stop `render`; warnings do not. A rule is switched off per file with
 | `code/nondeterministic` | error | `Math.random`, `Date.now`, `performance.now` or `fetch` called while building; these are trapped, not text-matched |
 | `code/unknown-option` | error | misspelt option or recipe, with a suggestion |
 | `code/out-of-range` | error | value outside the allowed range |
+| `code/not-a-sound` | error | something other than a sound placed on the timeline |
 | `score/step-length` | error | step string not a whole number of bars |
 | `score/bad-note` | error | unreadable note, chord or mini-notation |
 | `score/empty` | error | no layers, or a layer with no events |

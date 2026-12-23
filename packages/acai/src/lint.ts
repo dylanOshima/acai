@@ -48,7 +48,7 @@ const power = (x: Float32Array): number => x.reduce((a, v) => a + v * v, 0) / Ma
 export const lintAudio = (r: Rendered): Finding[] => {
   const out: Finding[] = []
   const alive = r.layers.filter((l) => {
-    const where = { layer: l.name, time: l.start, ...(l.line === undefined ? {} : { line: l.line }) }
+    const where = { layer: l.name, time: l.start, ...l.place }
     if (l.nonFinite > 0) {
       out.push(finding('audio/invalid', `"${l.name}" produced ${l.nonFinite} samples that are not numbers.`, 'Look for division by zero, or feedback of 1 or more.', where))
       return false
@@ -77,7 +77,7 @@ export const lintAudio = (r: Rendered): Finding[] => {
     const energies = alive.map((l) => bandEnergies(l.audio))
     alive.forEach((l, i) => {
       if (heardShare(i, alive, energies) < 0.05) {
-        out.push(finding('mix/masked-layer', `"${l.name}" is buried under the other sounds.`, 'Raise its level, move it in time, or lower what plays over it.', { layer: l.name, time: l.start, ...(l.line === undefined ? {} : { line: l.line }) }))
+        out.push(finding('mix/masked-layer', `"${l.name}" is buried under the other sounds.`, 'Raise its level, move it in time, or lower what plays over it.', { layer: l.name, time: l.start, ...l.place }))
       }
     })
   }

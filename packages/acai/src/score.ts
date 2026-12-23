@@ -1,12 +1,12 @@
 import { roomSeconds } from './audio'
-import { report, sourceLine } from './findings'
-import { num, readOptions, suggest } from './options'
+import { report, sourcePlace, type SourcePlace } from './findings'
+import { num, readOptions, suggest, text } from './options'
 import { RULES, type RuleCode } from './rules'
 import { isSound, type Sound } from './sound'
 
 export const MAX_SECONDS = 300
 
-export interface Layer { name: string; start: number; level: number; pan: number; sound: Sound; line?: number }
+export interface Layer { name: string; start: number; level: number; pan: number; sound: Sound; place?: SourcePlace }
 
 /** A finished description of what to render. Plain data plus the sounds themselves. */
 export interface Score {
@@ -79,7 +79,7 @@ export const sfx = (options: SfxOptions, build: (s: SfxTimeline) => void): Score
 
   build({
     at(time, sound, placeOptions = {}) {
-      const { name, ...place } = placeOptions
+      const { name, ...mixing } = placeOptions
       if (typeof time !== 'number' || !(time >= 0 && time <= MAX_SECONDS)) {
         report('code/out-of-range', `s.at cannot start a sound at ${String(time)}.`, `Use seconds from 0 to ${MAX_SECONDS}.`)
         time = 0
@@ -88,11 +88,11 @@ export const sfx = (options: SfxOptions, build: (s: SfxTimeline) => void): Score
         report('code/not-a-sound', 's.at needs a sound as its second value.', 'Call the recipe, for example s.at(0, bell.ding()).')
         return { start: time, end: time }
       }
-      const base = name ?? sound.name
+      const base = name === undefined ? sound.name : readOptions('s.at', { name: text(sound.name, 80, 'Name') }, { name }).name
       const count = (uses.get(base) ?? 0) + 1
       uses.set(base, count)
-      const line = sourceLine()
-      const layer: Layer = { name: count === 1 ? base : `${base}-${count}`, start: time, ...readOptions('s.at', PLACE, place), sound, ...(line === undefined ? {} : { line }) }
+      const place = sourcePlace()
+      const layer: Layer = { name: count === 1 ? base : `${base}-${count}`, start: time, ...readOptions('s.at', PLACE, mixing), sound, ...(place === undefined ? {} : { place }) }
       layers.push(layer)
       const end = time + sound.duration
       if (fixed !== undefined && end > fixed + 0.001) {

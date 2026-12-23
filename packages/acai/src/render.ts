@@ -1,5 +1,6 @@
 import { truePeakDb } from '../../dsp/src/index'
 import { fromDb, mixInto, momentaryDb, roomOf, SAMPLE_RATE, samples, scale, silence, subSeed, type Stereo } from './audio'
+import type { SourcePlace } from './findings'
 import type { RuleCode } from './rules'
 import type { Score } from './score'
 
@@ -17,8 +18,8 @@ export interface RenderedLayer {
   /** Loudest moment before balancing, in dB. */
   rawDb: number
   nonFinite: number
-  /** Line of the sound file that placed it. */
-  line?: number
+  /** Where in the sound file it was placed. */
+  place?: SourcePlace
 }
 
 export interface Rendered extends Stereo {
@@ -38,7 +39,7 @@ export const render = (score: Score): Rendered => {
     const { left, right, nonFinite = 0 } = layer.sound.render({ seed: subSeed(score.seed, i) })
     const loudest = momentaryDb({ left, right })
     const gain = Number.isFinite(loudest) ? fromDb(REFERENCE_DB - loudest + (layer.sound.trim ?? 0) + layer.level) : 0
-    return { name: layer.name, start: layer.start, audio: scale({ left, right }, gain), pan: layer.pan, rawDb: loudest, nonFinite, ...(layer.line === undefined ? {} : { line: layer.line }) }
+    return { name: layer.name, start: layer.start, audio: scale({ left, right }, gain), pan: layer.pan, rawDb: loudest, nonFinite, ...(layer.place === undefined ? {} : { place: layer.place }) }
   })
 
   const place = (l: RenderedLayer, into: Stereo): Stereo => {

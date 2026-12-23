@@ -1,14 +1,17 @@
 # Açaí
 
-Açaí is becoming a sound-as-code framework for coding agents: sound effects, layered music and
-synthetic voices written in TypeScript and rendered to WAV. The design is in
+Açaí is a sound-as-code engine: write a short TypeScript file, render it to WAV. It makes sound
+effects today; layered music and synthetic voices are next. The design is in
 [docs/mvp/specs/2026-12-23-sound-as-code-design.md](docs/mvp/specs/2026-12-23-sound-as-code-design.md).
-The framework is not built yet.
 
+- [`packages/acai`](packages/acai/README.md): the engine and the `acai` command.
+- [`examples`](examples): sound files to start from.
 - [`apps/groovebox`](apps/groovebox/README.md): the MPK Mini Plus groovebox and music-theory lessons.
 
 ```sh
 corepack pnpm install
+corepack pnpm --filter acai-audio build
+node packages/acai/dist/cli.js render examples/typing-then-ding.acai.ts
 corepack pnpm groovebox   # start the groovebox
 corepack pnpm test        # test every package
 corepack pnpm typecheck
