@@ -13,7 +13,12 @@ It must be able to:
 1. make sound effects for video editing, such as keyboard typing and a ding;
 2. synthesize a drum hit once, repeat it, and stack layers into a beat or a simple score;
 3. shape a general sound wave so it is heard as a human speaking words;
-4. teach all of this to Claude and Codex through one skill.
+4. be usable by Claude and Codex through a skill that sits on top of it.
+
+There are two products. The **engine** is the language, renderer, lint and CLI. It is complete on
+its own: a person, a script or CI can use it with no agent. The **skill** is instructions that
+teach an agent to use the engine. The skill depends on the engine; the engine never refers to the
+skill.
 
 Out of scope: neural voices, cloning a real person's voice, realtime playback, a visual editor,
 sample libraries, mastering-grade mixing.
@@ -22,15 +27,21 @@ sample libraries, mastering-grade mixing.
 
 ```
 apps/groovebox/     the existing app, moved unchanged
-packages/engine/    vendored from rondocode @ 17afe8c (MIT)
-packages/pattern/   vendored from rondocode @ 17afe8c (MIT)
-packages/acai/      language, recipes, voice, lint, inspect, CLI
-plugin/             Claude plugin source: .claude-plugin/plugin.json and skills/acai/
-skillz.yaml         source claude, targets claude and codex
+packages/           the engine
+  acai/             language, recipes, voice, lint, inspect, CLI: the installable package
+  dsp/              vendored from rondocode packages/engine @ 17afe8c (MIT)
+  pattern/          vendored from rondocode packages/pattern @ 17afe8c (MIT)
+skill/              the skill: .claude-plugin/plugin.json and skills/acai/, Markdown only
+skillz.yaml         builds skill/ only: source claude, targets claude and codex
 ```
 
 The vendored packages keep the MIT licence and their tests. `VENDORED.md` records the commit and
 every local change. The browser realtime engine and `mic()` are not vendored.
+`packages/acai` builds to one installable package with the vendored code and pronunciation data
+inside. `skill/` holds no engine code, and nothing under `packages/` may import, read or mention
+`skill/`; a test enforces this. Each has its own version, so either can move to its own repository
+later without code changes.
+
 The groovebox does not depend on the new packages, and they do not depend on it.
 
 ## 3. Language
@@ -77,7 +88,7 @@ export default voice({ text: 'Welcome to Acai.', preset: 'narrator', source: 'gl
 - `t.at(bar, sound)` places any one-shot sound, including a voice, in a track.
 - `voice(options)` is a whole file. `voice.say(options)` is the same thing as a sound that can be
   placed inside `sfx` or `track`.
-- `custom(options, synth => ...)` exposes the raw engine nodes when no recipe fits.
+- `custom(options, synth => ...)` exposes the raw DSP nodes when no recipe fits.
 
 ### 3.2 Conventions
 
@@ -88,8 +99,8 @@ export default voice({ text: 'Welcome to Acai.', preset: 'narrator', source: 'gl
 - All variation comes from `seed`. The same file and Acai version give byte-identical WAV on the
   same machine and Node version.
 - Every option is validated at run time. An unknown name fails with the closest valid name. This
-  is what catches mistakes in the skill bundle, which does not carry the TypeScript compiler.
-  `acai.d.ts` ships as well for editors and for projects that run `tsc`.
+  means mistakes are caught without installing the TypeScript compiler. Type declarations ship in
+  the package for editors and for projects that run `tsc`.
 
 ### 3.3 First recipes
 
@@ -106,7 +117,7 @@ Repeated hits must not be identical: each key press differs slightly in pitch, t
 1. **Load.** The CLI imports the file with Node's built-in type stripping (Node 22.18 or later)
    and resolves `acai` to itself. A sound file is code and runs with the user's permissions.
 2. **Score.** The build callback produces plain data: layers, events, levels, sends, duration.
-3. **Layers.** Each layer renders to a stereo buffer at 48 kHz, from an engine synth or a buffer
+3. **Layers.** Each layer renders to a stereo buffer at 48 kHz, from a DSP synth or a buffer
    function (voices use the latter).
 4. **Mix.** Levels, pan, ducking and shared reverb are applied, then layers are summed.
 5. **Master.** Gain is set to the target, then a limiter holds true peak at -1 dBTP.
@@ -114,7 +125,7 @@ Repeated hits must not be identical: each key press differs slightly in pitch, t
    unreliable on very short sounds.
 6. **Write.** 24-bit WAV. `--stems` writes one file per layer. `--mp3` uses ffmpeg if installed.
 
-Maximum length is 300 seconds, the engine's own limit.
+Maximum length is 300 seconds, the vendored renderer's own limit.
 
 ## 5. Voice
 
@@ -163,7 +174,7 @@ exit 1 and stop `render`; warnings do not. A rule is switched off per file with
 
 | Code | Severity | Catches |
 |---|---|---|
-| `audio/invalid` | error | NaN or infinite samples; checked before the engine clears them |
+| `audio/invalid` | error | NaN or infinite samples; checked before the renderer clears them |
 | `audio/silent` | error | silent mix or layer |
 | `audio/clipped` | error | true peak above target after mastering |
 | `audio/dc-offset` | warning | constant offset |
@@ -187,21 +198,35 @@ produce no errors or warnings.
 | `acai render <file> [-o out.wav] [--stems] [--mp3]` | lints, then writes audio |
 | `acai inspect <file> [--json]` | waveform and spectrogram PNG, plus loudness, peak, duration, brightness, onsets and per-layer levels |
 | `acai list [name]` | recipes, their options, ranges and defaults, generated from the validators |
+| `acai --version` | engine version |
+
+The engine also exports `load`, `lint`, `render` and `inspect` for use from other programs. The
+CLI is a thin layer over them.
 
 ## 8. Skill
 
-`plugin/skills/acai/` holds a short `SKILL.md` with the contract and the loop: pick a kind, start
-from a recipe, lint, inspect, render, report. `references/sfx.md`, `music.md` and `voice.md` hold
-worked examples and the choices specific to each output. `scripts/acai.mjs` is the whole CLI in
-one file, with the pronunciation data beside it. It needs Node and no install step.
+`skill/skills/acai/` is Markdown only. `SKILL.md` has the contract and the loop: pick a kind,
+start from a recipe, lint, inspect, render, report. `references/sfx.md`, `music.md` and `voice.md`
+hold worked examples and the choices specific to each output.
 
-The skill tells the agent to say that it has not heard the result, and to hand over the file for
-listening. skillz builds the Claude and Codex versions. Publishing needs a GitHub remote, which
-is the owner's step.
+- **Finding the engine:** the skill runs `acai --version`. If the command is missing or older than
+  the version the skill names, it gives the user the install command and stops; it does not
+  install anything unasked.
+- **No duplicated facts:** recipe names, options and ranges come from `acai list`, and problems
+  from `acai lint`. The skill teaches judgement, such as which recipe suits a video cut.
+- **Honesty:** the skill tells the agent to say it has not heard the result and to hand over the
+  file for listening.
+
+skillz builds the Claude and Codex versions of the skill. More skills can be built on the same
+engine later without changing it.
+
+Until the engine is published, it is installed from a tarball made with `pnpm pack`. Publishing
+the engine to npm and the skill to GitHub are separate steps for the owner. The package name is
+chosen at that point, because `acai` is taken on npm; the command stays `acai`.
 
 ## 9. Phases and acceptance
 
-1. **Effects.** Vendored engine, `sfx`, effect recipes, CLI, core lint. Typing and a ding render
+1. **Effects.** Vendored DSP code, `sfx`, effect recipes, CLI, core lint. Typing and a ding render
    and pass lint; the number of detected key presses equals the characters typed; the ding's
    pitch and decay match its options; two renders are byte-identical.
 2. **Music.** `track`, drums, synths, sections, ducking, stems, mix lint. The beat in section 3
@@ -212,7 +237,11 @@ is the owner's step.
    the recognizer is not guessing. If this is missed after focused iteration, the measured result
    goes to the owner before phase 4.
 4. **Skill.** Local skillz builds succeed for Claude and Codex. A fresh agent given only the skill
-   makes one effect, one beat and one voice line that pass lint.
+   and an installed engine makes one effect, one beat and one voice line that pass lint.
+
+Phases 1 to 3 finish the engine with no skill present. Each of them is accepted by installing the
+packed tarball in an empty folder and running the CLI there, so hidden dependencies on this
+repository show up early.
 
 At the end of each phase the owner receives WAV files to listen to. Tests measure correctness and
 intelligibility, not whether something sounds good.
@@ -220,6 +249,6 @@ intelligibility, not whether something sounds good.
 ## 10. Known risks
 
 - Consonants are the hard part of formant speech, so phase 3 may need several rounds.
-- The engine gives every unseeded noise node the same sequence. Recipes must seed noise per layer
-  and per hit, which may need a small, recorded change to the vendored engine.
+- The vendored DSP code gives every unseeded noise node the same sequence. Recipes must seed noise per layer
+  and per hit, which may need a small, recorded change to that code.
 - Loudness and masking thresholds are starting values, to be tuned against the owner's listening.
