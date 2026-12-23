@@ -1,0 +1,26 @@
+// The language: what a sound file imports.
+export { sfx } from './score'
+export { custom } from './custom'
+export { keyboard } from './recipes/keyboard'
+export { bell } from './recipes/bell'
+export { material } from './recipes/material'
+export { ui } from './recipes/ui'
+export { motion } from './recipes/motion'
+export { camera } from './recipes/camera'
+
+// The engine: for programs that load, check and render sound files.
+export { render } from './render'
+export { lintAudio } from './lint'
+export { inspect, drawPng, findOnsets } from './inspect'
+export { recipes } from './options'
+export { RULES } from './rules'
+export { AcaiError } from './findings'
+
+export type { Score, SfxOptions, SfxTimeline, PlaceOptions, Placed } from './score'
+export type { CustomOptions } from './custom'
+export type { Sound } from './sound'
+export type { Stereo } from './audio'
+export type { Rendered, RenderedLayer } from './render'
+export type { Finding } from './findings'
+export type { Inspection } from './inspect'
+export type { RuleCode, Severity } from './rules'

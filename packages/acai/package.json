@@ -1,0 +1,25 @@
+{
+  "name": "acai-audio",
+  "version": "0.1.0",
+  "description": "Sound as code: write TypeScript, render sound effects to WAV.",
+  "license": "MIT",
+  "type": "module",
+  "bin": { "acai": "dist/cli.js" },
+  "types": "./dist/types/acai/src/index.d.ts",
+  "exports": {
+    ".": { "types": "./dist/types/acai/src/index.d.ts", "default": "./dist/index.js" }
+  },
+  "files": ["dist", "THIRD-PARTY.md", "README.md"],
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node build.mjs && vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "rolldown": "^1.2.19",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0"
+  }
+}
