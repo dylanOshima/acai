@@ -115,7 +115,7 @@ describe('other commands', () => {
     const one = acai('list', 'bell.ding').out
     for (const s of ['pitch', '200 to 6000 Hz', 'default 1760']) expect(one).toContain(s)
     expect(acai('list', 'bell.dong')).toMatchObject({ code: 1 })
-    expect(JSON.parse(acai('list', '--json').out)).toHaveLength(11)
+    expect(JSON.parse(acai('list', '--json').out)).toHaveLength(14)
   })
   it('prints its version', () => expect(acai('--version').out.trim()).toBe('0.1.0'))
   it('explains a wrong command, a missing file and an unknown flag', () => {

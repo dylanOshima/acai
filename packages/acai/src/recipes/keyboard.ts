@@ -1,5 +1,6 @@
 import { mixInto, rng, samples, subSeed, type Stereo } from '../audio'
 import { choice, namespace, num, recipe, text } from '../options'
+import { gapsFor } from '../rhythm'
 import { between, paint, rattle, ring, thump } from '../shape'
 
 type Switch = 'clicky' | 'thock' | 'laptop'
@@ -91,19 +92,6 @@ const FEEL = {
   weight: num(0.5, 0, 1, 'Light board to heavy board on a solid desk'),
   force: num(0.5, 0, 1, 'How hard the keys are hit'),
   brightness: num(0.5, 0, 1, 'Dull to sharp'),
-}
-
-/** Gaps between presses, in seconds. They average exactly the requested speed. */
-const gapsFor = (typed: string, wpm: number, rhythm: number, seed: number): number[] => {
-  const random = rng(seed)
-  const raw = [...typed].slice(1).map((c, i) => {
-    const before = typed[i]!
-    const habit = c === before ? 0.9 : /[.,!?;:\n]/.test(before) ? 1.6 : before === ' ' ? 1.15 : 1
-    const drift = 1 + ((random() + random() - 1) * 0.45)
-    return Math.max(0.65, 1 + (habit * drift - 1) * rhythm * 1.6)
-  })
-  const mean = raw.reduce((a, b) => a + b, 0) / Math.max(1, raw.length)
-  return raw.map((g) => ((g / mean) * 12) / wpm)
 }
 
 export const keyboard = namespace('keyboard', {

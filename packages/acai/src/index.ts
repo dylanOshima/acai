@@ -2,6 +2,7 @@
 export { sfx } from './score'
 export { custom } from './custom'
 export { keyboard } from './recipes/keyboard'
+export { typewriter } from './recipes/typewriter'
 export { bell } from './recipes/bell'
 export { material } from './recipes/material'
 export { ui } from './recipes/ui'

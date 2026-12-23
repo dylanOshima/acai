@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { analyze } from '../../dsp/src/index'
-import { bell, camera, custom, keyboard, material, motion, sfx, ui } from '../src/index'
+import { bell, camera, custom, keyboard, material, motion, sfx, typewriter, ui } from '../src/index'
 import { recipes, type Schema } from '../src/options'
 import { collectFindings } from '../src/findings'
 import { render } from '../src/render'
@@ -17,7 +17,7 @@ const presses = (a: Stereo) => findOnsets(a, -8).map((o) => o.time)
 const rms = (x: Float32Array) => Math.sqrt(x.reduce((a, v) => a + v * v, 0) / x.length)
 
 const all: Record<string, (o?: never) => Sound> = {}
-for (const [group, ns] of Object.entries({ keyboard, bell, material, ui, motion, camera }))
+for (const [group, ns] of Object.entries({ keyboard, bell, material, ui, motion, camera, typewriter }))
   for (const [k, f] of Object.entries(ns)) all[`${group}.${k}`] = f as (o?: never) => Sound
 
 describe('every recipe', () => {
@@ -55,6 +55,30 @@ describe('keyboard', () => {
   })
   it('makes the space bar lower than a letter', () =>
     expect(stats(keyboard.key({ key: ' ' })).spectralCentroidHz).toBeLessThan(stats(keyboard.key({ key: 'g' })).spectralCentroidHz))
+})
+
+describe('typewriter', () => {
+  it.each(['manual', 'electric'] as const)('%s: one strike heard per character', (model) => {
+    for (const wpm of [40, 70]) for (const seed of [1, 2])
+      expect(presses(solo(typewriter.typing({ text: 'It was a dark night', wpm, model }), seed))).toHaveLength(19)
+  })
+  it('the manual machine is heavier than the electric one', () => {
+    const low = (model: 'manual' | 'electric') => stats(typewriter.key({ model })).lowMidHighRatio[0]
+    expect(low('manual')).toBeGreaterThan(3 * low('electric'))
+  })
+  it.each(['one', 'one\ntwo', 'one\n'])('%j ends when the sound does', (text) => {
+    const { left } = solo(typewriter.typing({ text, wpm: 60, rhythm: 0 }))
+    expect(rms(left.slice(-14400))).toBeGreaterThan(1e-5)
+  })
+  it('a new line rings the bell, pulls the carriage back, then typing goes on', () => {
+    const one = typewriter.typing({ text: 'ab', wpm: 60 }), two = typewriter.typing({ text: 'a\nb', wpm: 60 })
+    expect(two.duration - one.duration).toBeGreaterThan(0.8)
+    const a = solo(two), t = presses(a)
+    const part = { left: a.left.slice(12000, 24000), right: a.right.slice(12000, 24000) }
+    expect(peakFreq(part, 1500, 3500)).toBeGreaterThan(1900)
+    expect(peakFreq(part, 1500, 3500)).toBeLessThan(2500)
+    expect(t[0]).toBeLessThan(0.05); expect(t.at(-1)).toBeGreaterThan(1)
+  })
 })
 
 describe('bell', () => {

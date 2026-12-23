@@ -105,7 +105,7 @@ export default voice({ text: 'Welcome to Acai.', preset: 'narrator', source: 'gl
 
 ### 3.3 First recipes
 
-- **Effects:** `keyboard.typing`, `keyboard.key`, `bell.ding`, `bell.chime`, `ui.click`, `ui.pop`,
+- **Effects:** `keyboard.typing`, `keyboard.key`, `typewriter.typing`, `typewriter.key`, `typewriter.return`, `bell.ding`, `bell.chime`, `ui.click`, `ui.pop`,
   `motion.whoosh`, `motion.riser`, `motion.impact`, `camera.shutter`.
 - **Materials:** `material.strike({ material, size, hardness })` for wood, metal, glass, plastic.
 - **Drums:** kick, snare, clap, hat, open hat, tom, shaker.
@@ -199,6 +199,7 @@ produce no errors or warnings.
 | `acai lint <file> [--json]` | findings |
 | `acai render <file> [-o out.wav] [--stems] [--mp3]` | lints, then writes audio |
 | `acai inspect <file> [--json]` | waveform and spectrogram PNG, plus loudness, peak, duration, brightness, onsets and per-layer levels |
+| `acai compare <file> <recording>` | how loudness differs from a real recording, by frequency band and time after the hit; it does not judge pitch |
 | `acai list [name]` | recipes, their options, ranges and defaults, generated from the validators |
 | `acai --version` | engine version |
 

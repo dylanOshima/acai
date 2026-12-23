@@ -16,6 +16,7 @@ export default sfx({ seed: 1 }, (s) => {
 ```sh
 acai render hello.acai.ts      # check, then write hello.wav
 acai inspect hello.acai.ts     # picture and measurements
+acai compare hello.acai.ts recording.wav   # how it differs from a real recording (needs ffmpeg)
 acai list                      # every recipe
 acai list bell.ding            # its options
 ```

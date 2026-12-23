@@ -5,7 +5,7 @@ import { between, hit, paint, ring } from '../shape'
 // A small desk bell: a strong fundamental with inharmonic overtones that die sooner.
 const PARTIALS = [[1, 1], [2.01, 0.34], [2.76, 0.42], [4.07, 0.2], [5.42, 0.26], [8.21, 0.12]] as const
 
-const strike = (out: Stereo, at: number, pitch: number, brightness: number, decay: number, seed: number, gain = 1): void => {
+export const strikeBell = (out: Stereo, at: number, pitch: number, brightness: number, decay: number, seed: number, gain = 1): void => {
   const random = rng(seed)
   const shine = between(0.25, 2.8, brightness)
   ring(out, at, PARTIALS.map(([ratio, amp], i) => ({
@@ -26,7 +26,7 @@ const MOODS = { success: [0, 7], notice: [0, 5, 9], alert: [7, 0], sparkle: [0, 
 export const bell = namespace('bell', {
   /** One clear bell. */
   ding: recipe('bell.ding', 'One clear bell', { ...TONE, decay: num(1.6, 0.1, 8, 'Time to fade away', 'seconds') },
-    (o) => ({ duration: o.decay * 1.1, render: ({ seed }) => paint(o.decay * 1.1, (out) => strike(out, 0, o.pitch, o.brightness, o.decay, seed)) })),
+    (o) => ({ duration: o.decay * 1.1, render: ({ seed }) => paint(o.decay * 1.1, (out) => strikeBell(out, 0, o.pitch, o.brightness, o.decay, seed)) })),
 
   /** Two to four bells as a notification. */
   chime: recipe('bell.chime', 'Two to four bells as a notification', {
@@ -41,7 +41,7 @@ export const bell = namespace('bell', {
     return {
       duration,
       render: ({ seed }) => paint(duration, (out) =>
-        notes.forEach((n, i) => strike(out, i * o.spacing, o.pitch * 2 ** (n / 12), o.brightness, o.decay, seed + i, 1))),
+        notes.forEach((n, i) => strikeBell(out, i * o.spacing, o.pitch * 2 ** (n / 12), o.brightness, o.decay, seed + i, 1))),
     }
   }),
 })

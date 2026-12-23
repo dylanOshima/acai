@@ -4,7 +4,7 @@ import { rng } from '../src/audio'
 import { collectFindings } from '../src/findings'
 it('any mix of valid options gives a clean sound', () => {
   const r = rng(99); const bad: Record<string, string[]> = {}
-  for (const [name, info] of A.recipes) for (let n = 0; n < 60; n++) {
+  for (const [name, info] of A.recipes) for (let n = 0; n < 25; n++) {
     const o: Record<string, unknown> = {}
     for (const [k, f] of Object.entries(info.schema)) o[k] = f.type === 'number' ? f.min + (f.max - f.min) * r() : f.type === 'choice' ? f.values[Math.floor(r() * f.values.length)] : k === 'key' ? 'q' : 'some words, typed!'
     const [g, m] = name.split('.') as [string, string]

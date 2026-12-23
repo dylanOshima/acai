@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { keyboard, sfx, render } from '../src/index'
+import { keyboard, sfx, render, typewriter } from '../src/index'
 import { compareProfiles, profileOf } from '../src/compare'
 import real from './real-profiles.json'
 
@@ -10,6 +10,11 @@ describe('keyboards against measurements of real ones', () => {
   it.each([['thock', 'mxred'], ['clicky', 'mxblue'], ['laptop', 'huntpeck']] as const)('%s is close to %s', (kind, name) => {
     const r = render(sfx({ room: 0, seed: 3 }, (s) => { s.at(0.1, keyboard.typing({ text, wpm: 40, switch: kind })) }))
     const c = compareProfiles(profileOf(r), real[name])
+    expect(c.errorDb, c.differences.map((d) => d.text).join('\n')).toBeLessThan(4)
+  })
+  it('the electric typewriter is close to a Smith-Corona', () => {
+    const r = render(sfx({ room: 0, seed: 3 }, (s) => { s.at(0.1, typewriter.typing({ text, wpm: 40, model: 'electric' })) }))
+    const c = compareProfiles(profileOf(r), real.smithcorona)
     expect(c.errorDb, c.differences.map((d) => d.text).join('\n')).toBeLessThan(4)
   })
   it('gets heavier with weight', () => {
