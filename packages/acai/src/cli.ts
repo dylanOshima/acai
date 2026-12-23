@@ -6,7 +6,7 @@ import { parseArgs, type ParseArgsConfig } from 'node:util'
 import { encodeWav } from '../../dsp/src/index'
 import pkg from '../package.json' with { type: 'json' }
 import type { Stereo } from './audio'
-import { checkFile, drawPng, inspect, recipes, type Checked, type Finding } from './index'
+import { checkFile, compareSounds, drawPng, readRecording, inspect, recipes, type Checked, type Finding } from './index'
 import { suggest, type Field } from './options'
 
 const HELP = `acai ${pkg.version}: write sound as code, render it to WAV
@@ -16,6 +16,8 @@ const HELP = `acai ${pkg.version}: write sound as code, render it to WAV
   acai render <file> [-o out.wav]   check, then write a WAV
               [--stems] [--mp3]     also one WAV per sound, or an MP3 (needs ffmpeg)
   acai inspect <file> [-o out.png]  draw waveform and spectrogram, print measurements
+              [--json]
+  acai compare <file> <recording>   how a sound differs from a real one (needs ffmpeg)
               [--json]
   acai list [recipe] [--json]       recipes and their options
 `
@@ -33,6 +35,14 @@ const args = <T extends NonNullable<ParseArgsConfig['options']>>(argv: string[],
 const one = (positionals: string[], what: string): string => {
   if (positionals.length !== 1) throw new Usage(`Give one ${what}.`)
   return positionals[0]!
+}
+
+const recording = (path: string): Stereo => {
+  try {
+    return readRecording(path)
+  } catch (e) {
+    throw new Usage((e as Error).message)
+  }
 }
 
 const shown = (path: string): string => relative(process.cwd(), path) || path
@@ -148,6 +158,25 @@ export default sfx({ seed: 1 }, (s) => {
     print(`Onsets      ${seen.onsets.map((o) => `${o.time}s (${o.db} dB)`).join(', ')}`)
     for (const l of seen.layers) print(`  ${l.name}: ${l.start} to ${l.end} s, loudest ${l.loudestDb} dB, peak ${l.peakDb} dB`)
     printFindings(seen.findings)
+    return 0
+  },
+
+  async compare(argv) {
+    const { positionals, values } = args(argv, { json: { type: 'boolean', default: false } })
+    if (positionals.length !== 2) throw new Usage('Give a sound file and a recording: acai compare my.acai.ts real.wav')
+    const listen = async (path: string): Promise<Stereo> => {
+      if (!/\.[cm]?[jt]s$/.test(path)) return recording(path)
+      const checked = await checkFile(path)
+      if (checked.rendered !== null) return checked.rendered
+      printFindings(checked.findings)
+      throw new Usage(`${path} has errors, so there is nothing to compare.`)
+    }
+    const result = compareSounds(await listen(positionals[0]!), await listen(positionals[1]!))
+    if (values.json) print(JSON.stringify(result, null, 2))
+    else {
+      print(`Average difference ${result.errorDb} dB (under 4 is close, over 10 is a different sound)`)
+      for (const d of result.differences) print(`  ${d.text}`)
+    }
     return 0
   },
 

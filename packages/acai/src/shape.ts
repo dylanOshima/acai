@@ -25,9 +25,9 @@ export const ring = (out: Stereo, at: number, modes: readonly Mode[], gain = 1):
 
 /** State-variable filter whose frequency may change on every sample. */
 export const filter = (q: number) => {
-  let a = 0, b = 0
+  let a = 0, b = 0, tuned = -1, g = 0
   return (x: number, freq: number): { low: number; band: number; high: number } => {
-    const g = Math.tan((Math.PI * Math.min(freq, 21000)) / SAMPLE_RATE)
+    if (freq !== tuned) g = Math.tan((Math.PI * Math.min((tuned = freq), 21000)) / SAMPLE_RATE)
     const high = (x - (g + 1 / q) * a - b) / (1 + g * (g + 1 / q))
     const band = a + g * high
     const low = b + g * band
@@ -52,6 +52,48 @@ export const hit = (out: Stereo, at: number, { seed, freq, q = 0.8, mode = 'band
     out.left[start + i]! += v
     out.right[start + i]! += v
     if (i >= rise) level *= k
+  }
+}
+
+/** Middles of the bands used by `rattle`, one octave apart, in Hz. */
+export const RATTLE_BANDS = [90, 180, 360, 720, 1450, 2900, 5800, 11000] as const
+
+export interface Rattle {
+  seed: number
+  /** Level of each band in dB. */
+  levels: readonly number[]
+  /** Seconds to fall by 60 dB. */
+  t60: number
+  gain?: number
+  /** Multiplies every band's frequency. */
+  pitch?: number
+}
+
+/** Noise with a drawn spectrum: the many small resonances of a case, a desk or a mechanism. */
+export const rattle = (out: Stereo, at: number, { seed, levels, t60, gain = 1, pitch = 1 }: Rattle): void => {
+  const random = rng(seed)
+  const voices = levels.map((db, i) => ({ f: filter(1.2), freq: RATTLE_BANDS[i]! * pitch, amp: gain * 10 ** (db / 20) / Math.sqrt(RATTLE_BANDS[i]! / 1000) }))
+  const k = decayPerSample(t60)
+  const start = samples(at), end = Math.min(out.left.length, start + samples(t60 * 1.2))
+  let level = 1
+  for (let i = start; i < end; i++, level *= k) {
+    const x = random() * 2 - 1
+    let v = 0
+    for (const { f, freq, amp } of voices) v += f(x, freq).band * amp
+    v *= level * Math.min(1, (i - start) / 12)
+    out.left[i]! += v
+    out.right[i]! += v
+  }
+}
+
+/** The slow, low push of something heavy being set down. */
+export const thump = (out: Stereo, at: number, { freq, gain, attack, t60 }: { freq: number; gain: number; attack: number; t60: number }): void => {
+  const start = samples(at), step = (2 * Math.PI * freq) / SAMPLE_RATE, k = decayPerSample(t60)
+  let level = gain
+  for (let i = 0; start + i < out.left.length && level > 1e-6; i++, level *= k) {
+    const v = Math.sin(step * i) * level * (1 - Math.exp(-i / (attack * SAMPLE_RATE)))
+    out.left[start + i]! += v
+    out.right[start + i]! += v
   }
 }
 

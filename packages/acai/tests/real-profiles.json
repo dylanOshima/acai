@@ -1,0 +1,66 @@
+{
+ "mxred": {
+  "what": "Cherry MX Red switches",
+  "source": "https://commons.wikimedia.org/wiki/File:Cherry_Mx_reds_sound_for_cherry_gmbh_wikipedia_page.wav",
+  "credit": "Xaqaii, CC BY-SA 4.0",
+  "events": 26,
+  "levels": [
+   [-17.7, -9.4, -5.5, -3.1, -5.5, -9.5, -17.2, null, null, null, null, null],
+   [-18.6, -7.5, -8.4, -8.5, -11.7, -16.6, -21.9, null, null, null, null, null],
+   [-16, -9.4, -13.2, -14.2, -18, -22.4, -22.3, null, null, null, null, null],
+   [-10, -6.2, -13.8, -15.6, -21.2, null, -17.7, -26.7, null, null, null, null],
+   [-5.1, -2.7, -10.6, -13.7, -19.8, null, -14, null, null, null, null, null],
+   [-5.1, -6.5, -11.6, -14.4, -18.7, null, -17.3, null, null, null, null, null],
+   [-4.7, -9.1, -10.7, -13.1, -18.3, -24.6, -18.9, null, null, null, null, null],
+   [-6.7, -12.6, -16, -17.1, -21.6, null, -21.3, null, null, null, null, null]
+  ]
+ },
+ "mxblue": {
+  "what": "Cherry MX Blue switches",
+  "source": "https://commons.wikimedia.org/wiki/File:Cherry_mx_blue_sound_for_ncherry_company_gmbh.wav",
+  "credit": "CC BY-SA 4.0",
+  "events": 23,
+  "levels": [
+   [null, null, -14.7, -14.4, -13.9, -15.9, null, null, null, null, null, null],
+   [-21.1, -22.2, -12.5, -12.4, -17, -20.6, null, null, null, null, null, null],
+   [-21.5, -23.2, -10.7, -14.5, -20.7, null, null, null, null, null, null, null],
+   [-17.4, -19.7, -9, -14.1, -21.4, null, null, null, null, null, null, null],
+   [-10.9, -13.8, -3.4, -10.5, -16.6, null, null, -16.7, null, null, null, null],
+   [-6.3, -9.9, -2.5, -11.1, -18.5, null, null, null, null, null, null, null],
+   [0, -6.5, -6.5, -15.5, null, null, null, null, null, null, null, null],
+   [-1, -8.7, -12.1, -20.5, null, null, null, null, null, null, null, null]
+  ]
+ },
+ "huntpeck": {
+  "what": "An ordinary computer keyboard",
+  "source": "https://commons.wikimedia.org/wiki/File:Typing_hunt_and_peck.ogg",
+  "credit": "teto_yasha, public domain",
+  "events": 46,
+  "levels": [
+   [-19.9, -16.4, -7.8, -9.1, -15.9, -23, -28.4, null, null, null, null, null],
+   [-15.8, -13.7, -10.2, -13.9, -17.7, -26.3, null, null, null, null, null, null],
+   [-11.5, -10.6, -13.8, -19.2, -25, null, null, null, null, null, null, null],
+   [-7.6, -7, -14.2, -22.4, -29.9, null, null, -32.7, null, null, null, null],
+   [-1.6, -1.4, -10.7, -22.2, -31.7, -39.7, null, -27.9, null, null, null, null],
+   [0.2, 0.9, -9.9, -22, -33.4, -40, -40.6, -26.9, null, null, null, null],
+   [-4.2, -4.3, -14.9, -26.3, -36.7, -43.8, -44.1, -32.7, null, null, null, null],
+   [-10.8, -10.6, -20.3, -32.4, -42.2, null, null, -37.2, null, null, null, null]
+  ]
+ },
+ "smithcorona": {
+  "what": "Smith-Corona Prestige Auto 12 electric typewriter",
+  "source": "https://commons.wikimedia.org/wiki/File:Smith-Corona_Prestige_Auto_12_typing.ogg",
+  "credit": "lonemonk, CC BY 3.0",
+  "events": 97,
+  "levels": [
+   [-26.8, -28.2, null, null, null, null, null, null, null, null, null, null],
+   [-21.5, -22.4, -26.9, null, -28.9, null, null, null, null, null, null, null],
+   [-16.2, -16, -21.9, -28.1, -25.4, null, null, null, null, null, null, null],
+   [-10.6, -11.6, -21.7, null, -23.4, null, null, null, null, null, null, null],
+   [-5.4, -9.3, -21.9, null, -22.8, null, null, null, null, null, null, null],
+   [0.3, -5.7, -21.5, null, -22, null, null, null, null, null, null, null],
+   [4.9, -4, null, null, null, null, null, null, null, null, null, null],
+   [1.2, -8.3, null, null, null, null, null, null, null, null, null, null]
+  ]
+ }
+}

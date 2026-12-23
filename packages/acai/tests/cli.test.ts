@@ -101,6 +101,15 @@ describe('other commands', () => {
     expect(JSON.parse(r.out)).toMatchObject({ peakDb: -3, picture: 'look.png', layers: [{ name: 'bell.ding', start: 0.2 }] })
     expect(existsSync(join(dir, 'look.png'))).toBe(true)
   })
+  it('compare measures a sound file against a recording', () => {
+    acai('render', file('a.acai.ts', wrap('s.at(0.1, bell.ding())')))
+    const same = acai('compare', 'a.acai.ts', 'a.wav', '--json')
+    expect(JSON.parse(same.out).errorDb).toBeLessThan(0.5)
+    const other = acai('compare', file('b.acai.ts', wrap('s.at(0.1, ui.click())')), 'a.wav')
+    expect(other.code).toBe(0)
+    expect(other.out).toMatch(/too (quiet|loud)/i)
+    expect(acai('compare', 'a.acai.ts', 'none.wav')).toMatchObject({ code: 1 })
+  })
   it('list shows every recipe, or one with its options', () => {
     expect(acai('list').out).toContain('keyboard.typing')
     const one = acai('list', 'bell.ding').out

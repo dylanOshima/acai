@@ -19,14 +19,15 @@ export const findOnsets = (a: Stereo, floorDb = -26): Onset[] => {
   const loudest = env.reduce((m, v) => Math.max(m, v), 0)
   const floor = loudest * 10 ** (floorDb / 10)
   const out: Onset[] = []
-  let quietUntil = -1, last = 0
+  let quietUntil = -1, last = 0, heard = -1
   for (let i = 0; i < env.length; i++) {
     const before = (env[i - 2]! || 0) + (env[i - 3]! || 0) + (env[i - 4]! || 0)
-    if ((i > quietUntil || env[i]! > last * 3) && env[i]! > floor && env[i]! > before * 1.4) {
+    if ((i > quietUntil || (i > heard + 3 && env[i]! > last * 3)) && env[i]! > floor && env[i]! > before * 1.4) {
       const strongest = Math.max(...env.slice(i, i + 4))
       out.push({ time: round((i * hop) / SAMPLE_RATE, 3), db: round(10 * Math.log10(strongest / loudest), 1) })
       quietUntil = i + 9
       last = strongest
+      heard = i // sounds within 20 ms fuse into one
     }
   }
   return out

@@ -21,6 +21,10 @@ describe('inspect', () => {
     expect(times).toHaveLength(3)
     expect(times[2]).toBeCloseTo(0.23, 2)
   })
+  it('hears a click and its landing 11 ms later as one sound', () => {
+    const snap = render(sfx({ room: 0 }, (s) => { s.at(0, tone(4000, 0.011, 0.5), { level: -12 }); s.at(0.011, tone(500, 0.1, 0.5)) }))
+    expect(findOnsets(snap)).toHaveLength(1)
+  })
   it('summarises in numbers', () => {
     const s = inspect(r)
     expect(s).toMatchObject({ durationSeconds: 0.9, peakDb: -3 })
