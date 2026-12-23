@@ -5,4 +5,4 @@ dist/
 .claude/worktrees/
 
 .mvp/
-docs/mvp/e2e/
+**/docs/mvp/e2e/

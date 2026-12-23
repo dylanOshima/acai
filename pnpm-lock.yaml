@@ -6,7 +6,9 @@ settings:
 
 importers:
 
-  .:
+  .: {}
+
+  apps/groovebox:
     devDependencies:
       '@types/node':
         specifier: ^26.6.6
