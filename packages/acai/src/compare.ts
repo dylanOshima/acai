@@ -1,3 +1,4 @@
+import { fft } from '../../dsp/src/index'
 import { SAMPLE_RATE, samples, type Stereo } from './audio'
 import { findOnsets } from './inspect'
 import { filter } from './shape'
@@ -20,10 +21,10 @@ const FLOOR_DB = -60
 const median = (v: number[]): number => [...v].sort((a, b) => a - b)[v.length >> 1] ?? 0
 const dbOf = (energy: number): number => 10 * Math.log10(energy + 1e-20)
 
-/** Measure the events in a sound. Events that overlap others are skipped when there are enough clean ones. */
-export const profileOf = (a: Stereo): Profile => {
+/** Measure the events in a sound, or only the one at a known time. Events that overlap others are skipped when there are enough clean ones. */
+export const profileOf = (a: Stereo, at?: number): Profile => {
   const mono = a.left.map((v, i) => (v + a.right[i]!) / 2)
-  const starts = findOnsets({ left: mono, right: mono }, -12).map((o) => o.time)
+  const starts = at === undefined ? findOnsets({ left: mono, right: mono }, -12).map((o) => o.time) : [at]
   const gap = (i: number) => (starts[i + 1] ?? mono.length / SAMPLE_RATE + LEAD) - starts[i]!
   const every = starts.map((start, i) => ({ start, room: gap(i), clear: start - (starts[i - 1] ?? -1) }))
   const clean = every.filter((e) => e.room > 0.13 && e.clear > 0.13)
@@ -72,12 +73,14 @@ export interface Difference {
 export interface Comparison {
   /** Average difference over everything audible in the recording. Under 4 is close; over 10 is a different sound. */
   errorDb: number
+  /** Share of the recording's clear tones, by energy, that yours also has at the same pitch. Null when it has none. */
+  tonesMatched: number | null
   /** Largest first. */
   differences: Difference[]
 }
 
 /** Compare against an already measured profile. */
-export const compareProfiles = (mine: Profile, real: Profile): Comparison => {
+export const compareProfiles = (mine: Profile, real: Profile): Omit<Comparison, 'tonesMatched'> => {
   const cells = real.levels.flatMap((row, b) => row.flatMap((v, s) =>
     (v === null || v < -45 ? [] : [{ b, s, db: Math.max(FLOOR_DB, mine.levels[b]![s] ?? FLOOR_DB) - v }])))
   const mean = (v: number[]): number => v.reduce((x, y) => x + y, 0) / Math.max(1, v.length)
@@ -92,5 +95,44 @@ export const compareProfiles = (mine: Profile, real: Profile): Comparison => {
   return { errorDb: Math.round(mean(cells.map((c) => Math.abs(c.db))) * 10) / 10, differences }
 }
 
-/** How a sound differs from a recording, ignoring overall loudness. */
-export const compareSounds = (mine: Stereo, real: Stereo): Comparison => compareProfiles(profileOf(mine), profileOf(real))
+const WINDOW = 8192
+interface Peak { hz: number; energy: number }
+
+/** Clear tones in one 170 ms window: narrow peaks far above what surrounds them. */
+const peaksAt = (mono: Float32Array, start: number): Peak[] => {
+  const re = new Float64Array(WINDOW), im = new Float64Array(WINDOW)
+  for (let i = 0; i < WINDOW; i++) re[i] = (mono[start + i] ?? 0) * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / WINDOW))
+  fft(re, im)
+  const e = Float64Array.from({ length: WINDOW / 2 }, (_, k) => re[k]! ** 2 + im[k]! ** 2)
+  const out: Peak[] = []
+  for (let k = 12; k < e.length - 40; k++) {
+    if (e[k]! < e[k - 1]! || e[k]! <= e[k + 1]!) continue
+    const reach = Math.max(16, Math.round(k * 0.1))
+    if (e[k]! > 100 * median(Array.from(e.subarray(Math.max(1, k - reach), k + reach)))) out.push({ hz: (k * SAMPLE_RATE) / WINDOW, energy: e[k]! })
+  }
+  return out
+}
+
+/** Follow the strongest event through both sounds and look for the recording's tones in yours. */
+const matchTones = (mine: Stereo, real: Stereo, at?: number): number | null => {
+  const [a, b] = [mine, real].map((s) => {
+    const onsets = at === undefined ? findOnsets(s) : [{ time: at, db: 0 }]
+    const event = onsets.reduce((m, o) => (o.db > m.db ? o : m), onsets[0] ?? { time: 0, db: 0 })
+    return { mono: s.left.map((v, i) => (v + s.right[i]!) / 2), start: samples(event.time), end: samples(onsets.find((o) => o.time > event.time)?.time ?? s.left.length / SAMPLE_RATE) }
+  }) as [{ mono: Float32Array; start: number; end: number }, { mono: Float32Array; start: number; end: number }]
+  let all = 0, same = 0, energy = 0
+  for (let at = 0; at < samples(2) && (at === 0 || b.start + at + WINDOW / 2 < b.end); at += WINDOW / 2) {
+    for (let i = 0; i < WINDOW; i++) energy += (b.mono[b.start + at + i] ?? 0) ** 2
+    const heard = peaksAt(a.mono, a.start + at)
+    for (const p of peaksAt(b.mono, b.start + at)) {
+      all += p.energy
+      if (heard.some((q) => Math.abs(q.hz - p.hz) <= Math.max(9, p.hz * 0.01))) same += p.energy
+    }
+  }
+  // A Hann-windowed sine puts 1/6 of (window length x its energy) in its top bin. Ignore stray peaks in noise.
+  return all * 6 < energy * WINDOW * 0.1 ? null : Math.round((same / all) * 100) / 100
+}
+
+/** How a sound differs from a recording, ignoring overall loudness. Give `at` when the event starts at a known time in both. */
+export const compareSounds = (mine: Stereo, real: Stereo, at?: number): Comparison =>
+  ({ ...compareProfiles(profileOf(mine, at), profileOf(real, at)), tonesMatched: matchTones(mine, real, at) })

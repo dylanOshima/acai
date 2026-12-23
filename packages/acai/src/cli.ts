@@ -6,7 +6,7 @@ import { parseArgs, type ParseArgsConfig } from 'node:util'
 import { encodeWav } from '../../dsp/src/index'
 import pkg from '../package.json' with { type: 'json' }
 import type { Stereo } from './audio'
-import { checkFile, compareSounds, drawPng, readRecording, inspect, recipes, type Checked, type Finding } from './index'
+import { checkFile, compareSounds, drawPng, readRecording, inspect, recipes, trace, type Checked, type Finding, type Traced } from './index'
 import { suggest, type Field } from './options'
 
 const HELP = `acai ${pkg.version}: write sound as code, render it to WAV
@@ -19,6 +19,9 @@ const HELP = `acai ${pkg.version}: write sound as code, render it to WAV
               [--json]
   acai compare <file> <recording>   how a sound differs from a real one (needs ffmpeg)
               [--json]
+  acai trace <recording>            turn one recorded hit into a sound file to edit (needs ffmpeg)
+              [--at s] [--length s] which hit, and how much of it, in seconds
+              [-o out.acai.ts] [--json]
   acai list [recipe] [--json]       recipes and their options
 `
 
@@ -62,6 +65,43 @@ const failed = ({ findings }: Checked): boolean => findings.some((f) => f.severi
 
 const outputFor = (file: string, extension: string): string => `${file.replace(/(\.acai)?\.[cm]?[jt]s$/, '')}${extension}`
 const writeWav = (path: string, a: Stereo, rate: number): void => writeFileSync(path, encodeWav(a.left, a.right, rate, { bits: 24 }))
+
+/** A sound file for a traced hit, laid out for editing. */
+const tracedFile = (t: Traced, recordingName: string): string => {
+  const words = recordingName.replace(/\.[^.]*$/, '').split(/[^A-Za-z0-9]+/).filter(Boolean)
+  const camel = words.map((w, i) => (i === 0 ? w[0]!.toLowerCase() : w[0]!.toUpperCase()) + w.slice(1)).join('')
+  const name = /^[a-z]/.test(camel) ? `${camel}Hit` : `hit${camel}` // never a keyword, nor the timeline's own s
+  const row = (o: object): string => `{ ${Object.entries(o).map(([k, v]) => `${k}: ${JSON.stringify(v).replaceAll(',', ', ')}`).join(', ')} }`
+  const { tones, noise } = t.sound
+  return `import { sfx, struck } from 'acai-audio'
+
+// Traced from ${JSON.stringify(recordingName)}, the hit at ${t.start} s.
+const ${name} = struck({
+  pitch: 1, // 2 is an octave up, 0.5 an octave down
+  length: 1, // 2 rings twice as long
+  brightness: 0, // -1 dull to 1 bright
+  noiseLevel: 0, // dB: lower is purer, higher is rougher
+  // Each tone: pitch, loudness in dB, seconds to fade away. Strongest first.
+  tones: [${tones.map((v) => `\n    ${row(v)},`).join('')}${tones.length > 0 ? '\n  ' : ''}],
+  // Noise in frequency bands: loudness in dB at each time.
+  noise: {
+    times: ${JSON.stringify(noise.times).replaceAll(',', ', ')},
+    bands: [${noise.bands.map((v) => `\n      ${row(v)},`).join('')}
+    ],
+  },
+})
+
+export default sfx({ seed: 1, room: 0 }, (s) => {
+  s.at(0, ${name})
+})
+`
+}
+const seconds = (flag: string, value: string | undefined, min: number, max: number): number | undefined => {
+  if (value === undefined) return undefined
+  const v = Number(value)
+  if (value.trim() === '' || !(v >= min && v <= max)) throw new Usage(`${flag} needs seconds from ${min} to ${Number(max.toFixed(2))}, not "${value}".`)
+  return v
+}
 
 const commands: Record<string, (argv: string[]) => Promise<number> | number> = {
   init(argv) {
@@ -175,8 +215,49 @@ export default sfx({ seed: 1 }, (s) => {
     if (values.json) print(JSON.stringify(result, null, 2))
     else {
       print(`Average difference ${result.errorDb} dB (under 4 is close, over 10 is a different sound)`)
+      if (result.tonesMatched !== null) print(`Tones at the right pitch: ${Math.round(result.tonesMatched * 100)}%`)
       for (const d of result.differences) print(`  ${d.text}`)
     }
+    return 0
+  },
+
+  async trace(argv) {
+    const { positionals, values } = args(argv, {
+      output: { type: 'string', short: 'o' }, at: { type: 'string' }, length: { type: 'string' }, json: { type: 'boolean', default: false },
+    })
+    const source = one(positionals, 'recording, for example: acai trace knock.wav')
+    if (/\.[cm]?[jt]s$/.test(source)) throw new Usage(`${source} is code already. Give a recording, such as a WAV or MP3.`)
+    const heard = recording(source)
+    const at = seconds('--at', values.at, 0, heard.left.length / 48000), length = seconds('--length', values.length, 0.01, 10)
+    let t: Traced
+    try {
+      t = trace(heard, { ...(at === undefined ? {} : { at }), ...(length === undefined ? {} : { length }) })
+    } catch (e) {
+      throw new Usage((e as Error).message)
+    }
+    const file = values.output ?? `${basename(source).replace(/\.[^.]*$/, '')}-traced.acai.ts`
+    try {
+      writeFileSync(file, tracedFile(t, basename(source)), { flag: 'wx' })
+    } catch (e) {
+      throw new Usage((e as NodeJS.ErrnoException).code === 'EEXIST' ? `${file} already exists. Choose another with -o.` : (e as Error).message)
+    }
+    const checked = await checkFile(file)
+    if (failed(checked) || checked.rendered === null) {
+      printFindings(checked.findings)
+      return 1
+    }
+    const { errorDb, tonesMatched } = t.compare(checked.rendered)
+    const { tones, noise } = t.sound
+    if (values.json) {
+      print(JSON.stringify({ file, start: t.start, seconds: t.seconds, tones: tones.length, noiseBands: noise.bands.length, errorDb, tonesMatched, hits: t.hits }, null, 2))
+      return 0
+    }
+    print(`Wrote ${file}`)
+    print(`Traced ${t.seconds} s from ${t.start} s: ${tones.length} ${tones.length === 1 ? 'tone' : 'tones'}, ${noise.bands.length} bands of noise`)
+    print(`Average difference ${errorDb} dB (under 4 is close)${tonesMatched === null ? '' : `, ${Math.round(tonesMatched * 100)}% of the tones at the right pitch`}`)
+    if (errorDb >= 4 || (tonesMatched ?? 1) < 0.8) print('This is not a close copy. Tracing suits things that are hit and ring; speech, slides in pitch and mixed sounds do not fit.')
+    const others = t.hits.filter((h) => Math.abs(h.time - t.start) > 0.02)
+    if (others.length > 0) print(`Other hits, for --at: ${others.slice(0, 12).map((h) => h.time).join(', ')}${others.length > 12 ? `, and ${others.length - 12} more` : ''}`)
     return 0
   },
 
@@ -189,7 +270,7 @@ export default sfx({ seed: 1 }, (s) => {
     if (values.json) print(JSON.stringify(chosen, null, 2))
     else if (name === undefined) {
       for (const r of all) print(`${r.name.padEnd(18)}${r.doc}`)
-      print('\nRun "acai list <recipe>" for options. For anything else, import "custom" and build it from oscillators and filters.')
+      print('\nRun "acai list <recipe>" for options. For anything else, import "custom" and build it from oscillators and filters,\nor run "acai trace" on a recording, which writes it as "struck".')
     } else {
       const range = (f: Field) => (f.type === 'number' ? `${f.min} to ${f.max}${f.unit === undefined ? '' : ` ${f.unit}`}` : f.type === 'choice' ? f.values.join(' | ') : `text, up to ${f.maxLength} characters`)
       print(`${name}: ${chosen[0]!.doc}`)

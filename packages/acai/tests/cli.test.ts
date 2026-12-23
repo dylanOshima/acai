@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -109,6 +109,34 @@ describe('other commands', () => {
     expect(other.code).toBe(0)
     expect(other.out).toMatch(/too (quiet|loud)/i)
     expect(acai('compare', 'a.acai.ts', 'none.wav')).toMatchObject({ code: 1 })
+  })
+  it('trace turns a recorded hit into a sound file that lints clean and sounds close', () => {
+    acai('render', file('my bell.acai.ts', "import { sfx, bell } from 'acai-audio'\nexport default sfx({ room: 0 }, (s) => { s.at(0.2, bell.ding({ decay: 0.8 })); s.at(1.4, bell.ding({ decay: 0.4, pitch: 900 }), { level: -6 }) })\n"))
+    const r = acai('trace', 'my bell.wav', '-o', 'traced.acai.ts', '--json')
+    expect(r).toMatchObject({ code: 0, err: '' })
+    const seen = JSON.parse(r.out)
+    expect(seen).toMatchObject({ file: 'traced.acai.ts', hits: [{}, {}] })
+    expect(seen.start).toBeCloseTo(0.2, 1)
+    expect(seen.errorDb).toBeLessThan(4); expect(seen.tonesMatched).toBeGreaterThan(0.9)
+    expect(acai('lint', 'traced.acai.ts', '--json').out.trim()).toBe('[]')
+    const body = readFileSync(join(dir, 'traced.acai.ts'), 'utf8')
+    for (const part of ['pitch: 1', 'length: 1', 'brightness: 0', 'noiseLevel: 0']) expect(body).toContain(part)
+  })
+  it('trace picks a hit, names the file after the recording, and never overwrites', () => {
+    const r = acai('trace', 'my bell.wav', '--at', '1.4')
+    expect(r.code).toBe(0); expect(r.out).toMatch(/1\.4\d* s/)
+    expect(readFileSync(join(dir, 'my bell-traced.acai.ts'), 'utf8')).toMatch(/const myBellHit = struck/)
+    expect(acai('trace', 'my bell.wav', '--at', '1.4')).toMatchObject({ code: 1, err: expect.stringContaining('already exists') as string })
+  })
+  it.each(['s.wav', 'new.wav', '1133.wav', '鐘.wav'])('trace writes valid code for a recording called %s', (name) => {
+    copyFileSync(join(dir, 'my bell.wav'), join(dir, name))
+    expect(acai('trace', name)).toMatchObject({ code: 0, err: '' })
+  })
+  it('trace explains bad input', () => {
+    for (const [args, why] of [[['none.wav'], /no file/], [['my bell.wav', '--at', 'soon'], /--at/], [['my bell.wav', '--at', '99'], /--at/], [['my bell.wav', '--at', '1.1'], /nearest.*1\.4/], [['my bell.wav', '--length', '0'], /--length/], [['my bell.acai.ts'], /recording/]] as const) {
+      const r = acai('trace', ...args)
+      expect(r.code).toBe(1); expect(r.err).toMatch(why); expect(r.err).not.toMatch(/\n\s+at /)
+    }
   })
   it('list shows every recipe, or one with its options', () => {
     expect(acai('list').out).toContain('keyboard.typing')

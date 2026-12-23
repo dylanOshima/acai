@@ -4,18 +4,18 @@ import { rng, SAMPLE_RATE, samples, silence, type Stereo } from './audio'
 
 const decayPerSample = (t60: number): number => 10 ** (-3 / (t60 * SAMPLE_RATE))
 
-export interface Mode { freq: number; amp: number; /** Seconds to fall by 60 dB. */ t60: number; pan?: number }
+export interface Mode { freq: number; amp: number; /** Seconds to fall by 60 dB. */ t60: number; pan?: number; /** Start within the cycle, 0 to 1. */ phase?: number }
 
 /** Struck-object resonances: sines that start together and die away at their own rates. */
 export const ring = (out: Stereo, at: number, modes: readonly Mode[], gain = 1): void => {
   const start = samples(at)
-  for (const { freq, amp, t60, pan = 0 } of modes) {
+  for (const { freq, amp, t60, pan = 0, phase = 0 } of modes) {
     if (freq > 20000 || amp === 0) continue
     const k = decayPerSample(t60)
     const step = (2 * Math.PI * freq) / SAMPLE_RATE
     let level = amp * gain
     for (let i = start; i < out.left.length && level > 1e-7; i++) {
-      const v = level * Math.sin(step * (i - start))
+      const v = level * Math.sin(step * (i - start) + 2 * Math.PI * phase)
       out.left[i]! += v * (1 - pan)
       out.right[i]! += v * (1 + pan)
       level *= k

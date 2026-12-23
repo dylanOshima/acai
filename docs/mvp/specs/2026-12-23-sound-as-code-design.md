@@ -199,7 +199,8 @@ produce no errors or warnings.
 | `acai lint <file> [--json]` | findings |
 | `acai render <file> [-o out.wav] [--stems] [--mp3]` | lints, then writes audio |
 | `acai inspect <file> [--json]` | waveform and spectrogram PNG, plus loudness, peak, duration, brightness, onsets and per-layer levels |
-| `acai compare <file> <recording>` | how loudness differs from a real recording, by frequency band and time after the hit; it does not judge pitch |
+| `acai compare <file> <recording>` | how loudness differs from a real recording, by frequency band and time after the hit; and the share of its clear tones that yours has at the same pitch |
+| `acai trace <recording> [--at s] [--length s]` | a sound file for one recorded hit, written as `struck`: fading tones plus noise in eight bands, with `pitch`, `length`, `brightness` and `noiseLevel` to change it. Says so when the copy is not close. For things that are hit and ring, not speech, pitch slides or mixtures; the result is mono |
 | `acai list [name]` | recipes, their options, ranges and defaults, generated from the validators |
 | `acai --version` | engine version |
 
