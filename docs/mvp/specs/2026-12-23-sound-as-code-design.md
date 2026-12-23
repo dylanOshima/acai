@@ -46,10 +46,11 @@ The groovebox does not depend on the new packages, and they do not depend on it.
 
 ## 3. Language
 
-A sound file is `<name>.acai.ts` with one default export. Everything is imported from `acai`.
+A sound file is `<name>.acai.ts` with one default export. Everything is imported from
+`acai-audio`, the package name, so editors find the types. The CLI also accepts `acai`.
 
 ```ts
-import { sfx, keyboard, bell } from 'acai';
+import { sfx, keyboard, bell } from 'acai-audio';
 
 export default sfx({ seed: 1 }, s => {
   const typing = s.at(0, keyboard.typing({ text: 'hello world', wpm: 80 }));
@@ -58,7 +59,7 @@ export default sfx({ seed: 1 }, s => {
 ```
 
 ```ts
-import { track, drums, synths } from 'acai';
+import { track, drums, synths } from 'acai-audio';
 
 export default track({ bpm: 100, bars: 4, seed: 1 }, t => {
   t.steps('kick',  drums.kick({ punch: 0.7 }), 'x... x... x... x...');
@@ -70,7 +71,7 @@ export default track({ bpm: 100, bars: 4, seed: 1 }, t => {
 ```
 
 ```ts
-import { voice } from 'acai';
+import { voice } from 'acai-audio';
 
 export default voice({ text: 'Welcome to Acai.', preset: 'narrator', source: 'glottal' });
 ```
@@ -115,7 +116,7 @@ Repeated hits must not be identical: each key press differs slightly in pitch, t
 ## 4. Rendering
 
 1. **Load.** The CLI imports the file with Node's built-in type stripping (Node 22.18 or later)
-   and resolves `acai` to itself. A sound file is code and runs with the user's permissions.
+   and resolves `acai-audio` to itself. A sound file is code and runs with the user's permissions.
 2. **Score.** The build callback produces plain data: layers, events, levels, sends, duration.
 3. **Layers.** Each layer renders to a stereo buffer at 48 kHz, from a DSP synth or a buffer
    function (voices use the latter).
@@ -220,9 +221,9 @@ hold worked examples and the choices specific to each output.
 skillz builds the Claude and Codex versions of the skill. More skills can be built on the same
 engine later without changing it.
 
-Until the engine is published, it is installed from a tarball made with `pnpm pack`. Publishing
-the engine to npm and the skill to GitHub are separate steps for the owner. The package name is
-chosen at that point, because `acai` is taken on npm; the command stays `acai`.
+The engine's package name is `acai-audio`, because `acai` is taken on npm; the command is `acai`.
+Until it is published, it is installed from a tarball made with `pnpm pack`. Publishing the engine
+to npm and the skill to GitHub are separate steps for the owner.
 
 ## 9. Phases and acceptance
 
