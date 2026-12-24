@@ -16,3 +16,7 @@ corepack pnpm groovebox   # start the groovebox
 corepack pnpm test        # test every package
 corepack pnpm typecheck
 ```
+
+## The agent skill
+
+`skill/` teaches Claude and Codex to use the engine. See [skill/README.md](skill/README.md) to build and install it.

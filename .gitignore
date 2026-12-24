@@ -8,3 +8,6 @@ dist/
 **/docs/mvp/e2e/
 
 renders/
+
+# Built by skillz
+.skillz/

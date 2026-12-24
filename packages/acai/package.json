@@ -1,6 +1,6 @@
 {
   "name": "acai-audio",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Sound as code: write TypeScript, render sound effects, music and speech to WAV.",
   "license": "UNLICENSED",
   "type": "module",

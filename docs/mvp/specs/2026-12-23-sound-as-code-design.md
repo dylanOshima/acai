@@ -31,7 +31,7 @@ packages/           the engine
   acai/             language, recipes, voice, lint, inspect, CLI: the installable package
   dsp/              vendored from rondocode packages/engine @ 17afe8c (MIT)
   pattern/          vendored from rondocode packages/pattern @ 17afe8c (MIT)
-skill/              the skill: .claude-plugin/plugin.json and skills/acai/, Markdown only
+skill/              the skill: .claude-plugin/plugin.json and skills/acai-audio/, Markdown only
 skillz.yaml         builds skill/ only: source claude, targets claude and codex
 ```
 
@@ -218,7 +218,7 @@ CLI is a thin layer over them.
 
 ## 8. Skill
 
-`skill/skills/acai/` is Markdown only. `SKILL.md` has the contract and the loop: pick a kind,
+`skill/skills/acai-audio/` is Markdown only. `SKILL.md` has the contract and the loop: pick a kind,
 start from a recipe, lint, inspect, render, report. `references/sfx.md`, `music.md` and `voice.md`
 hold worked examples and the choices specific to each output.
 
@@ -253,6 +253,11 @@ to npm and the skill to GitHub are separate steps for the owner.
    a recorded splash cymbal. Controls: unfiltered source 1% and 0%, consonants without a source 5%.
 4. **Skill.** Local skillz builds succeed for Claude and Codex. A fresh agent given only the skill
    and an installed engine makes one effect, one beat and one voice line that pass lint.
+   Result, 2026-12-24: met with Claude, 3 of 3, from requests that do not name the skill. With Codex, 2
+   of 3: the effect and the voice pass, but Codex says it cannot compose music in code (4 of 4 tries, one a
+   plain drum beat). It does edit an existing track. Codex also needs `$acai-audio` in the request, because it
+   otherwise prefers its own Sound generator. The skill is named `acai-audio` because Codex shows only skill
+   names, not descriptions, when many are installed.
 
 Phases 1 to 3 finish the engine with no skill present. Each of them is accepted by installing the
 packed tarball in an empty folder and running the CLI there, so hidden dependencies on this

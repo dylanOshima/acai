@@ -6,6 +6,7 @@
   "scripts": {
     "groovebox": "corepack pnpm --filter @acai/groovebox dev",
     "typecheck": "corepack pnpm -r typecheck",
-    "test": "corepack pnpm -r test"
+    "test": "corepack pnpm -r test",
+    "check:skill": "corepack pnpm --filter acai-audio build && node scripts/check-skill.mjs"
   }
 }

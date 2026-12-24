@@ -1,0 +1,14 @@
+version: 1
+source: claude
+targets: [claude, codex]
+plugin:
+  name: acai
+  description: Make sound effects, music and synthetic voices by writing code, rendered to WAV with the acai command.
+  marketplace: acai-skillz
+paths:
+  source: skill
+  skills: skill/skills
+publish:
+  branch: skillz-build
+policy:
+  unsupported: error
