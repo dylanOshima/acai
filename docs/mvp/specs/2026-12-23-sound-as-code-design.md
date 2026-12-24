@@ -29,15 +29,13 @@ sample libraries, mastering-grade mixing.
 apps/groovebox/     the existing app, moved unchanged
 packages/           the engine
   acai/             language, recipes, voice, lint, inspect, CLI: the installable package
-  dsp/              vendored from rondocode packages/engine @ 17afe8c (MIT)
-  pattern/          vendored from rondocode packages/pattern @ 17afe8c (MIT)
 skill/              the skill: .claude-plugin/plugin.json and skills/acai-audio/, Markdown only
 skillz.yaml         builds skill/ only: source claude, targets claude and codex
 ```
 
-The vendored packages keep the MIT licence and their tests. `VENDORED.md` records the commit and
-every local change. The browser realtime engine and `mic()` are not vendored.
-`packages/acai` builds to one installable package with the vendored code and pronunciation data
+The engine has no code dependencies. Phases 1 to 4 borrowed its DSP and pattern code; since 0.6.0 (2026-12-24) all of
+it is Acai's own, tested against the published standards in `tests/standards.test.ts`.
+`packages/acai` builds to one installable package with the pronunciation data
 inside. `skill/` holds no engine code, and nothing under `packages/` may import, read or mention
 `skill/`; a test enforces this. Each has its own version, so either can move to its own repository
 later without code changes.
@@ -83,7 +81,7 @@ export default voice({ text: 'Welcome to Acai.', preset: 'narrator', source: 'gl
 - `track(options, build)` works in bars and beats. `t.steps` takes a step string: `x` hit,
   `X` accent, `o` soft, `.` rest, spaces and `|` ignored. The grid is 16 steps per bar; `grid` changes it. The
   string covers a whole number of bars and loops to fill the track.
-- `t.notes` and `t.chords` take rondocode mini-notation, one cycle per bar. `rhythm` is a step string
+- `t.notes` and `t.chords` take note patterns, one cycle per bar. `rhythm` is a step string
   that replays the current note, with `-` to hold. Chords are voiced to move as little as possible;
   `arp` plays them one note at a time.
 - Layer options: `level`, `pan`, `room`, `echo`, `fade`. Track options also include `beats` and `swing`.
@@ -130,7 +128,7 @@ Repeated hits must not be identical: each key press differs slightly in pitch, t
    punch; a mix with sharper peaks than that stays quieter, and lint names the layer responsible.
 6. **Write.** 24-bit WAV. `--stems` writes one file per layer. `--mp3` uses ffmpeg if installed.
 
-Maximum length is 300 seconds, the vendored renderer's own limit.
+Maximum length is 300 seconds.
 
 ## 5. Voice
 
@@ -239,7 +237,7 @@ to npm and the skill to GitHub are separate steps for the owner.
 
 ## 9. Phases and acceptance
 
-1. **Effects.** Vendored DSP code, `sfx`, effect recipes, CLI, core lint. Typing and a ding render
+1. **Effects.** `sfx`, effect recipes, CLI, core lint. Typing and a ding render
    and pass lint; the number of detected key presses equals the characters typed; the ding's
    pitch and decay match its options; two renders are byte-identical.
 2. **Music.** `track`, drums, synths, sections, ducking, stems, mix lint. The beat in section 3
@@ -269,6 +267,4 @@ intelligibility, not whether something sounds good.
 ## 10. Known risks
 
 - Consonants are the hard part of formant speech, so phase 3 may need several rounds.
-- The vendored DSP code gives every unseeded noise node the same sequence. Recipes must seed noise per layer
-  and per hit, which may need a small, recorded change to that code.
 - Loudness and masking thresholds are starting values, to be tuned against the owner's listening.

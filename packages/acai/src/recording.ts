@@ -1,11 +1,11 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { basename, dirname, resolve } from 'node:path'
-import { decodeWav } from '../../dsp/src/index'
 import { SAMPLE_RATE, silence, type Stereo } from './audio'
 import { report, sourcePlace } from './findings'
 import { fadeEnds } from './shape'
 import type { Sound } from './sound'
+import { decodeWav } from './wav'
 
 /** Read any audio file as stereo at the engine's sample rate. Anything but a 48 kHz WAV goes through ffmpeg. */
 export const readRecording = (path: string): Stereo => {

@@ -30,6 +30,7 @@ export { AcaiError } from './findings'
 
 export type { Score, SfxScore, SfxOptions, SfxTimeline, PlaceOptions, Placed } from './score'
 export type { CustomOptions } from './custom'
+export type { Synth, Sig, Built, Envelope } from './graph'
 export type { StruckOptions, Tone, NoiseShape } from './struck'
 export type { Traced, TraceOptions } from './trace'
 export type { SayOptions, VoiceOptions } from './recipes/voice'

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { integratedLufs, truePeakDb } from '../../dsp/src/index'
+import { integratedLufs, truePeakDb } from '../src/loudness'
 import { bell, lintAudio, motion, render, sfx, track, drums, voice, wav, type SayOptions } from '../src/index'
 import { collectFindings } from '../src/findings'
 import { filter } from '../src/shape'
@@ -94,8 +94,8 @@ describe('speech', () => {
   it('voice() makes a whole file at -16 LUFS that lints clean, for every preset', () => {
     for (const preset of ['narrator', 'bright', 'deep', 'robot', 'whisper'] as const) {
       const r = render(voice({ text: 'This is a short test of my voice.', preset }))
-      expect(Math.abs(integratedLufs(r.left, r.right, 48000) + 16), preset).toBeLessThan(0.7)
-      expect(truePeakDb(r.left, r.right, 48000)).toBeLessThanOrEqual(-0.99)
+      expect(Math.abs(integratedLufs(r.left, r.right) + 16), preset).toBeLessThan(0.7)
+      expect(truePeakDb(r.left, r.right)).toBeLessThanOrEqual(-0.99)
       expect(lintAudio(r), preset).toEqual([])
     }
   })

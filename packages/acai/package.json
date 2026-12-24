@@ -1,6 +1,6 @@
 {
   "name": "acai-audio",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "Sound as code: write TypeScript, render sound effects, music and speech to WAV.",
   "keywords": [
     "audio",
@@ -23,10 +23,10 @@
   "bin": {
     "acai": "dist/cli.js"
   },
-  "types": "./dist/types/acai/src/index.d.ts",
+  "types": "./dist/types/src/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/types/acai/src/index.d.ts",
+      "types": "./dist/types/src/index.d.ts",
       "default": "./dist/index.js"
     }
   },

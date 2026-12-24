@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { integratedLufs, truePeakDb } from '../../dsp/src/index'
+import { integratedLufs, truePeakDb } from '../src/loudness'
 import { drums, findOnsets, lintAudio, motion, render, synths, track, type Layers, type TrackOptions, type TrackTimeline } from '../src/index'
 import { momentaryDb, type Stereo } from '../src/audio'
 import { collectFindings } from '../src/findings'
@@ -151,8 +151,8 @@ describe('mastering', () => {
   })
   const r = render(score())
   it('reaches -14 LUFS without peaks above -1 dBTP', () => {
-    expect(integratedLufs(r.left, r.right, 48000)).toBeCloseTo(-14, 0)
-    expect(truePeakDb(r.left, r.right, 48000)).toBeLessThanOrEqual(-0.99)
+    expect(integratedLufs(r.left, r.right)).toBeCloseTo(-14, 0)
+    expect(truePeakDb(r.left, r.right)).toBeLessThanOrEqual(-0.99)
   })
   it('stems add up to the mix', () => {
     const stems = r.stems()

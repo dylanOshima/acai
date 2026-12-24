@@ -38,8 +38,11 @@ permissions, so only render files you trust.
   `start` and `end`. `level` is in dB; 0 is already balanced.
 - `sfx` options: `seed` changes every random detail, `room` adds space, `duration` fixes the
   length, `allow` switches off lint rules by name.
-- `custom({ duration, pitch, hold }, ({ note, gate, adsr, saw, svf }) => ...)` builds a sound from
-  oscillators, filters and envelopes when no recipe fits.
+- `custom({ duration, pitch, hold }, ({ note, gate, adsr, saw, lowpass }) => ...)` builds a sound from
+  oscillators, filters and envelopes when no recipe fits. It offers `sine`, `saw`, `square`, `noise`, `lowpass`,
+  `bandpass`, `highpass`, `adsr` and `delay`; signals combine with `.mul`, `.add`, `.sub` and `.drive`. Return one
+  signal, or a `[left, right]` pair:
+  `lowpass(saw(note.freq), 1200).mul(adsr(gate, { a: 0.01, d: 0.1, s: 0.6, r: 0.2 }))`
 
 ## Writing music
 

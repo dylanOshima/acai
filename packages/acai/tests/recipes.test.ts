@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { analyze } from '../../dsp/src/index'
+import { measure } from '../src/measure'
 import { bell, camera, custom, drums, synths, track, keyboard, material, motion, sfx, typewriter, ui, voice } from '../src/index'
 import { recipes, type Schema } from '../src/options'
 import { collectFindings } from '../src/findings'
@@ -11,7 +11,7 @@ import type { Stereo } from '../src/audio'
 import { decay60, peakFreq } from './helpers'
 
 const solo = (sound: Sound, seed = 1): Stereo => render(sfx({ room: 0, seed }, (s) => { s.at(0, sound) })).layers[0]!.audio
-const stats = (sound: Sound) => analyze({ ...solo(sound), sampleRate: 48000, nonFinite: 0 })
+const stats = (sound: Sound) => measure(solo(sound))
 /** Key-down moments. Keys coming back up are quieter and are left out. */
 const presses = (a: Stereo) => findOnsets(a, -8).map((o) => o.time)
 const rms = (x: Float32Array) => Math.sqrt(x.reduce((a, v) => a + v * v, 0) / x.length)
@@ -62,7 +62,7 @@ describe('keyboard', () => {
     expect(dot / (rms(p!) * rms(q!) * 2400)).toBeLessThan(0.98)
   })
   it('makes the space bar lower than a letter', () =>
-    expect(stats(keyboard.key({ key: ' ' })).spectralCentroidHz).toBeLessThan(stats(keyboard.key({ key: 'g' })).spectralCentroidHz))
+    expect(stats(keyboard.key({ key: ' ' })).brightnessHz).toBeLessThan(stats(keyboard.key({ key: 'g' })).brightnessHz))
 })
 
 describe('typewriter', () => {
@@ -71,7 +71,7 @@ describe('typewriter', () => {
       expect(presses(solo(typewriter.typing({ text: 'It was a dark night', wpm, model }), seed))).toHaveLength(19)
   })
   it('the manual machine is heavier than the electric one', () => {
-    const low = (model: 'manual' | 'electric') => stats(typewriter.key({ model })).lowMidHighRatio[0]
+    const low = (model: 'manual' | 'electric') => stats(typewriter.key({ model })).balance[0]
     expect(low('manual')).toBeGreaterThan(3 * low('electric'))
   })
   it.each(['one', 'one\ntwo', 'one\n'])('%j ends when the sound does', (text) => {
@@ -96,7 +96,7 @@ describe('bell', () => {
     expect(Math.abs(decay60(a) / decay - 1)).toBeLessThan(0.15)
   })
   it('gets brighter', () =>
-    expect(stats(bell.ding({ brightness: 1 })).spectralCentroidHz).toBeGreaterThan(1.3 * stats(bell.ding({ brightness: 0 })).spectralCentroidHz))
+    expect(stats(bell.ding({ brightness: 1 })).brightnessHz).toBeGreaterThan(1.3 * stats(bell.ding({ brightness: 0 })).brightnessHz))
   it('chime plays separate notes', () => expect(findOnsets(solo(bell.chime({ spacing: 0.2 }))).length).toBeGreaterThanOrEqual(2))
 })
 
@@ -106,25 +106,26 @@ describe('other effects', () => {
     expect(metal).toBeGreaterThan(glass!); expect(glass).toBeGreaterThan(wood!); expect(wood).toBeGreaterThan(plastic!)
   })
   it('bigger objects sound lower', () =>
-    expect(stats(material.strike({ size: 1 })).spectralCentroidHz).toBeLessThan(stats(material.strike({ size: 0 })).spectralCentroidHz / 1.5))
+    expect(stats(material.strike({ size: 1 })).brightnessHz).toBeLessThan(stats(material.strike({ size: 0 })).brightnessHz / 1.5))
   it('a pop rises in pitch', () => {
     const { left } = solo(ui.pop())
     const crossings = (a: number, b: number) => { let n = 0; for (let i = a; i < b; i++) if (left[i]! >= 0 !== left[i + 1]! >= 0) n++; return n }
     expect(crossings(1440, 2400)).toBeGreaterThan(crossings(100, 1060))
   })
   it.each([['in', 0.6, 1], ['pass', 0.35, 0.65], ['out', 0, 0.4]] as const)('whoosh %s peaks in the right place', (direction, lo, hi) => {
-    const { envelope } = stats(motion.whoosh({ direction }))
+    const { left } = solo(motion.whoosh({ direction }))
+    const envelope = Array.from({ length: Math.floor(left.length / 960) }, (_, i) => rms(left.slice(i * 960, (i + 1) * 960)))
     const smooth = envelope.map((_, i) => envelope.slice(Math.max(0, i - 4), i + 5).reduce((a, b) => a + b, 0) / 9)
-    const at = smooth.indexOf(Math.max(...smooth)) / 50
+    const at = smooth.indexOf(Math.max(...smooth)) / smooth.length
     expect(at).toBeGreaterThanOrEqual(lo); expect(at).toBeLessThanOrEqual(hi)
   })
   it('a riser gets louder and brighter', () => {
     const { left, right } = solo(motion.riser({ duration: 2 })); const q = left.length / 4
-    const part = (i: number) => analyze({ left: left.slice(i * q, (i + 1) * q), right: right.slice(i * q, (i + 1) * q), sampleRate: 48000, nonFinite: 0 })
+    const part = (i: number) => measure({ left: left.slice(i * q, (i + 1) * q), right: right.slice(i * q, (i + 1) * q) })
     expect(part(3).rms).toBeGreaterThan(2 * part(0).rms)
-    expect(part(3).spectralCentroidHz).toBeGreaterThan(1.5 * part(0).spectralCentroidHz)
+    expect(part(3).brightnessHz).toBeGreaterThan(1.5 * part(0).brightnessHz)
   })
-  it('an impact is mostly low', () => expect(stats(motion.impact()).lowMidHighRatio[0]).toBeGreaterThan(0.6))
+  it('an impact is mostly low', () => expect(stats(motion.impact()).balance[0]).toBeGreaterThan(0.6))
   it('a shutter is two clacks', () => expect(findOnsets(solo(camera.shutter({ gap: 0.12 })))).toHaveLength(2))
 })
 

@@ -40,7 +40,7 @@ It is open source: https://github.com/dylanOshima/acai
 1. Check that Node is 22.18 or later. If it is not, tell me and stop.
 2. Install the command:
    npm install -g acai-audio
-   Then check that "acai --version" prints 0.5.1 or later.
+   Then check that "acai --version" prints 0.6.0 or later.
 3. Install the skill for the agent you are:
    - Claude Code:
      claude plugin marketplace add dylanOshima/acai@skillz-build
@@ -114,6 +114,4 @@ node scripts/make-samples.mjs   # render the samples above again
 
 ## Licence
 
-[MIT](LICENSE). It includes the DSP code of [rondocode](https://github.com/vijaypemmaraju/rondocode) by Vijay
-Pemmaraju (MIT) and the CMU Pronouncing Dictionary; see [VENDORED.md](VENDORED.md) and
-[THIRD-PARTY.md](packages/acai/THIRD-PARTY.md).
+[MIT](LICENSE). Pronunciations come from the CMU Pronouncing Dictionary; see [THIRD-PARTY.md](packages/acai/THIRD-PARTY.md).

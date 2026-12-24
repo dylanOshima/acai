@@ -1,5 +1,5 @@
-import { integratedLufs, truePeakDb } from '../../dsp/src/index'
 import { fromDb, mixInto, momentaryDb, roomOf, SAMPLE_RATE, samples, scale, silence, subSeed, type Stereo } from './audio'
+import { integratedLufs, truePeakDb } from './loudness'
 import { REFERENCE_DB, type Rendered, type RenderedLayer } from './render'
 import { filter } from './shape'
 import { isSound } from './sound'
@@ -56,9 +56,9 @@ export const master = (mix: Stereo, target = MUSIC_LUFS): { curve: Float32Array;
   const ceiling = fromDb(MUSIC_PEAK_DB - 0.4), most = (ceiling / top) * fromDb(MOST_REDUCTION_DB)
   const loudness = (curve: Float32Array): number => {
     const { left, right } = shaped(mix, curve)
-    return integratedLufs(left, right, SAMPLE_RATE)
+    return integratedLufs(left, right)
   }
-  const measured = integratedLufs(mix.left, mix.right, SAMPLE_RATE)
+  const measured = integratedLufs(mix.left, mix.right)
   // Too short to measure: go by the peak.
   if (!Number.isFinite(measured)) return { ...limiterCurve(peaks, ceiling / top, ceiling), quietDb: 0 }
   let gain = 1, best = limiterCurve(peaks, gain, ceiling), missing = target - measured
@@ -68,7 +68,7 @@ export const master = (mix: Stereo, target = MUSIC_LUFS): { curve: Float32Array;
     missing = target - loudness(best.curve)
   }
   const done = shaped(mix, best.curve)
-  const over = Math.max(0, truePeakDb(done.left, done.right, SAMPLE_RATE) - MUSIC_PEAK_DB)
+  const over = Math.max(0, truePeakDb(done.left, done.right) - MUSIC_PEAK_DB)
   return { curve: over > 0 ? best.curve.map((v) => v * fromDb(-over)) : best.curve, reductionDb: best.reductionDb, quietDb: Math.max(0, missing + over) }
 }
 

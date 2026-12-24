@@ -1,5 +1,7 @@
-import { analyze, fft, integratedLufs, truePeakDb } from '../../dsp/src/index'
 import { momentaryDb, peakOf, SAMPLE_RATE, samples, type Stereo } from './audio'
+import { fft } from './fft'
+import { integratedLufs, truePeakDb } from './loudness'
+import { measure } from './measure'
 import { Canvas, type Colour } from './png'
 import type { Rendered } from './render'
 
@@ -42,7 +44,7 @@ export interface Inspection {
   brightnessHz: number
   /** Share of energy below 250 Hz, up to 4 kHz, and above. */
   balance: { low: number; mid: number; high: number }
-  /** 0 is mono, 1 is very wide. */
+  /** 0 is mono; 0.5 is as wide as two unrelated sides. */
   stereoWidth: number
   /** Beginnings of sounds. Quieter ones, such as a key coming back up, have a lower `db`. */
   onsets: Onset[]
@@ -53,25 +55,25 @@ export interface Inspection {
 
 const sectionOf = (r: Rendered, { name, start, end }: { name: string; start: number; end: number }) => {
   const part = (a: Stereo): Stereo => ({ left: a.left.subarray(samples(start), samples(end)), right: a.right.subarray(samples(start), samples(end)) })
-  const whole = part(r), lufs = integratedLufs(whole.left, whole.right, r.sampleRate)
+  const whole = part(r), lufs = integratedLufs(whole.left, whole.right)
   const heard = r.layers.map((l) => [l.name, round(momentaryDb(part(l.audio)), 1)] as const).filter(([, v]) => v > -60)
   return { name, start: round(start), end: round(end), loudnessLufs: Number.isFinite(lufs) ? round(lufs, 1) : null, layers: Object.fromEntries(heard) }
 }
 
 /** Describe rendered audio in numbers, for a reader who cannot hear it. */
 export const inspect = (r: Rendered): Inspection => {
-  const a = analyze({ left: r.left, right: r.right, sampleRate: r.sampleRate, nonFinite: 0 })
-  const lufs = integratedLufs(r.left, r.right, r.sampleRate)
+  const a = measure(r)
+  const lufs = integratedLufs(r.left, r.right)
   const onsets = findOnsets(r)
   const db = (v: number) => (Number.isFinite(v) ? round(v, 1) : -120)
-  const [low, mid, high] = a.lowMidHighRatio
+  const [low, mid, high] = a.balance
   return {
-    durationSeconds: round(a.durationSec),
-    peakDb: db(truePeakDb(r.left, r.right, r.sampleRate)),
+    durationSeconds: round(r.left.length / SAMPLE_RATE),
+    peakDb: db(truePeakDb(r.left, r.right)),
     loudnessLufs: Number.isFinite(lufs) ? round(lufs, 1) : null,
-    brightnessHz: Math.round(a.spectralCentroidHz),
+    brightnessHz: Math.round(a.brightnessHz),
     balance: { low: round(low), mid: round(mid), high: round(high) },
-    stereoWidth: round(a.stereoWidth),
+    stereoWidth: round(a.width),
     onsets: onsets.slice(0, 200),
     layers: r.layers.map((l) => ({
       name: l.name,

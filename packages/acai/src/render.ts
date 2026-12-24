@@ -1,4 +1,4 @@
-import { truePeakDb } from '../../dsp/src/index'
+import { truePeakDb } from './loudness'
 import { fromDb, mixInto, momentaryDb, roomOf, SAMPLE_RATE, samples, scale, silence, subSeed, type Stereo } from './audio'
 import type { SourcePlace } from './findings'
 import type { RuleCode } from './rules'
@@ -74,7 +74,7 @@ const renderSfx = (score: SfxScore): Rendered => {
     }
   }
 
-  const peak = truePeakDb(mix.left, mix.right, SAMPLE_RATE)
+  const peak = truePeakDb(mix.left, mix.right)
   const master = Number.isFinite(peak) ? fromDb(SFX_PEAK_DB - peak) : 1
   return {
     ...scale(mix, master),

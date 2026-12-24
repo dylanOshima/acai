@@ -3,11 +3,11 @@ import { spawnSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join, relative } from 'node:path'
 import { parseArgs, type ParseArgsConfig } from 'node:util'
-import { encodeWav } from '../../dsp/src/index'
 import pkg from '../package.json' with { type: 'json' }
 import type { Stereo } from './audio'
 import { checkFile, compareSounds, drawPng, readRecording, inspect, recipes, trace, type Checked, type Finding, type Traced } from './index'
 import { suggest, type Field } from './options'
+import { encodeWav } from './wav'
 
 const HELP = `acai ${pkg.version}: write sound as code, render it to WAV
 
@@ -64,7 +64,7 @@ const count = (findings: Finding[]): string => {
 const failed = ({ findings }: Checked): boolean => findings.some((f) => f.severity === 'error')
 
 const outputFor = (file: string, extension: string): string => `${file.replace(/(\.acai)?\.[cm]?[jt]s$/, '')}${extension}`
-const writeWav = (path: string, a: Stereo, rate: number): void => writeFileSync(path, encodeWav(a.left, a.right, rate, { bits: 24 }))
+const writeWav = (path: string, a: Stereo, rate: number): void => writeFileSync(path, encodeWav(a, rate))
 
 /** A sound file for a traced hit, laid out for editing. */
 const tracedFile = (t: Traced, recordingName: string): string => {

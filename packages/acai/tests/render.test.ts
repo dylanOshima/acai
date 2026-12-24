@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { truePeakDb } from '../../dsp/src/index'
+import { truePeakDb } from '../src/loudness'
 import { sfx } from '../src/score'
 import { render } from '../src/render'
 import { momentaryDb } from '../src/audio'
@@ -15,7 +15,7 @@ describe('render', () => {
   })
   it('masters effects to a -3 dBTP peak', () => {
     const r = render(sfx({}, (s) => { s.at(0, tone(440, 0.5, 0.01)) }))
-    expect(truePeakDb(r.left, r.right, r.sampleRate)).toBeCloseTo(-3, 1)
+    expect(truePeakDb(r.left, r.right)).toBeCloseTo(-3, 1)
   })
   it('balances a quiet sound against a loud one before level is applied', () => {
     const r = render(sfx({ room: 0 }, (s) => {

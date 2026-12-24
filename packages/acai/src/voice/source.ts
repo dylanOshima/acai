@@ -1,4 +1,4 @@
-import { fft } from '../../../dsp/src/index'
+import { fft } from '../fft'
 import { momentaryDb, rng, SAMPLE_RATE, type Stereo } from '../audio'
 import { filter, oscillator } from '../shape'
 import type { Source } from './speak'

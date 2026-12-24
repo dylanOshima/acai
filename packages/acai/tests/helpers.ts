@@ -1,4 +1,4 @@
-import { fft } from '../../dsp/src/index'
+import { fft } from '../src/fft'
 import { rng, silence, SAMPLE_RATE, type Stereo } from '../src/audio'
 import type { Sound } from '../src/sound'
 

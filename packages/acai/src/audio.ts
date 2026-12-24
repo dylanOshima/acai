@@ -1,4 +1,5 @@
-import { fft, kWeightingFilters } from '../../dsp/src/index'
+import { fft } from './fft'
+import { heardPower } from './loudness'
 
 export const SAMPLE_RATE = 48000
 
@@ -47,21 +48,7 @@ const HOP = samples(0.01)
 
 /** K-weighted energy of each 50 ms window, every 10 ms. Short sounds need shorter windows than LUFS uses. */
 const windowEnergies = (a: Stereo): number[] => {
-  const n = a.left.length
-  const power = new Float64Array(n)
-  for (const ch of [a.left, a.right]) {
-    const filters = kWeightingFilters(SAMPLE_RATE).map((c) => ({ ...c, z1: 0, z2: 0 }))
-    for (let i = 0; i < n; i++) {
-      let x = ch[i]!
-      for (const f of filters) {
-        const y = f.b0 * x + f.z1
-        f.z1 = f.b1 * x - f.a1 * y + f.z2
-        f.z2 = f.b2 * x - f.a2 * y
-        x = y
-      }
-      power[i]! += x * x
-    }
-  }
+  const n = a.left.length, power = heardPower(a.left, a.right)
   const hops = new Float64Array(Math.ceil(n / HOP) + WINDOW / HOP)
   for (let i = 0; i < n; i++) hops[Math.floor(i / HOP)]! += power[i]!
   const out: number[] = []

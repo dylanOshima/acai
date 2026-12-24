@@ -1,4 +1,4 @@
-import { midiToName } from '../../pattern/src/index'
+import { nameOf } from './pitch'
 import { rng, roomSeconds, subSeed } from './audio'
 import { report, sourcePlace, type SourcePlace } from './findings'
 import { isInstrument, type Instrument } from './instrument'
@@ -143,7 +143,7 @@ const findClashes = (clips: Clip[], beat: number): void => {
       const key = [low.c.channel, high.c.channel].sort().join()
       if ((high.midi! - low.midi!) % 12 !== 1 || told.has(key)) continue
       told.add(key)
-      report('score/note-clash', `"${high.c.channel}" holds ${midiToName(high.midi!).toLowerCase()} against ${midiToName(low.midi!).toLowerCase()} in "${low.c.channel}", which sounds sour.`,
+      report('score/note-clash', `"${high.c.channel}" holds ${nameOf(high.midi!)} against ${nameOf(low.midi!)} in "${low.c.channel}", which sounds sour.`,
         'Move one of them to a note of the chord, or make it shorter.', { ...high.c.place, layer: high.c.channel, time: Number(b.time.toFixed(3)) })
     }
   })

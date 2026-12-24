@@ -1,4 +1,4 @@
-import { fft } from '../../dsp/src/index'
+import { fft } from './fft'
 import { mixInto, SAMPLE_RATE, samples, silence, type Stereo } from './audio'
 import { compareSounds, type Comparison } from './compare'
 import { findOnsets, type Onset } from './inspect'

@@ -1,6 +1,7 @@
-import { fft, truePeakDb } from '../../dsp/src/index'
 import { peakOf, SAMPLE_RATE, samples, toDb, type Stereo } from './audio'
+import { fft } from './fft'
 import { finding, type Finding } from './findings'
+import { truePeakDb } from './loudness'
 import type { Rendered, RenderedLayer } from './render'
 
 const FRAME = 1024
@@ -102,7 +103,7 @@ export const lintAudio = (r: Rendered): Finding[] => {
     out.push(finding('mix/spiky-layer', `Peaks in "${tallest.name}" keep the mix ${r.quietDb!.toFixed(0)} dB quieter than music usually is.`, 'Lower its level, or raise the others.', { layer: tallest.name, ...tallest.place }))
   }
 
-  const peak = truePeakDb(r.left, r.right, r.sampleRate)
+  const peak = truePeakDb(r.left, r.right)
   if (peak > r.targetDb + 0.1) out.push(finding('audio/clipped', `The mix peaks at ${peak.toFixed(1)} dBTP; the limit is ${r.targetDb}.`, 'Lower the loudest sound.'))
   // A proper ending falls away over its last moments; a cut stays level until the final sample.
   const level = (from: number, to: number) => Math.sqrt((power(r.left.slice(from, to)) + power(r.right.slice(from, to))) / 2)

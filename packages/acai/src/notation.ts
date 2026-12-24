@@ -1,5 +1,6 @@
-import { mini, noteNameToMidi, parseChord, hasOnset, Fraction, TimeSpan } from '../../pattern/src/index'
 import { report } from './findings'
+import { playPattern } from './pattern'
+import { chordOf, midiOf } from './pitch'
 
 /** Bars from the start of the layer. */
 export interface Span { start: number; end: number }
@@ -41,23 +42,19 @@ const query = (where: string, source: unknown, bars: number, read: (word: string
     report('score/bad-note', `${where}: the notes must be text.`, help)
     return null
   }
-  // The notation uses / for "slower", so slash chords travel as "C:E".
-  const text = source.replace(/([A-Ga-g][^\s<>[\]{}(),*/!@?~|]*)\/([A-Ga-g][#b]?)(?![\w#])/g, '$1:$2')
   let events
   try {
-    events = mini(text).query(new TimeSpan(new Fraction(0, 1), new Fraction(Math.ceil(bars), 1)))
+    events = playPattern(source, bars)
   } catch (e) {
     report('score/bad-note', `${where}: ${(e as Error).message}`, help)
     return null
   }
   const out: (Span & { word: string; notes: number[] })[] = []
   const bad = new Set<string>()
-  for (const e of events) {
-    if (!hasOnset(e) || e.whole!.begin.valueOf() >= bars) continue
-    const word = String(e.value).replace(':', '/')
-    const notes = typeof e.value === 'number' ? undefined : read(word)
+  for (const { word, start, end } of events) {
+    const notes = read(word)
     if (notes === undefined || notes.some((n) => n < 12 || n > 127)) bad.add(word)
-    else out.push({ word, notes, start: e.whole!.begin.valueOf(), end: Math.min(bars, e.whole!.end.valueOf()) })
+    else out.push({ word, notes, start, end: Math.min(bars, end) })
   }
   if (bad.size > 0) {
     report('score/bad-note', `${where}: cannot read ${[...bad].slice(0, 5).map((w) => `"${w}"`).join(', ')}.`, help)
@@ -72,7 +69,7 @@ const query = (where: string, source: unknown, bars: number, read: (word: string
 
 /** Single notes in mini-notation, one cycle per bar. */
 export const readNotes = (where: string, source: unknown, bars: number): Played[] | null =>
-  query(where, source, bars, (w) => { const n = /\d$/.test(w) ? noteNameToMidi(w) : undefined; return n === undefined ? undefined : [n] },
+  query(where, source, bars, (w) => { const n = midiOf(w); return n === undefined ? undefined : [n] },
     "Write names with an octave, such as 'a3 c4 e4'; c4 is middle C, sharps are c#4 and flats are bb3.")
 
 const HELP = "Write chord names, such as '<Am7 Fmaj7 C G/B>' for one per bar."
@@ -90,7 +87,7 @@ const voicings = (classes: number[]): number[][] => {
 
 /** Chords in mini-notation. Each is arranged so that its notes move as little as possible from the one before. */
 export const readChords = (where: string, source: unknown, bars: number): Played[] | null => {
-  const chords = query(where, source, bars, (w) => parseChord(w), HELP)
+  const chords = query(where, source, bars, chordOf, HELP)
   if (chords === null) return null
   let before: number[] | null = null
   return chords.map(({ word, notes, start, end }) => {
