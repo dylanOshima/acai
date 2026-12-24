@@ -11,7 +11,7 @@ const SOURCES = ['glottal', 'saw', 'strings', 'noise'] as const
 type SourceName = (typeof SOURCES)[number]
 
 const PRESETS: Record<'narrator' | 'bright' | 'deep' | 'robot' | 'whisper', Manner & { source: SourceName }> = {
-  narrator: { pitch: 108, speed: 1, tract: 1, breath: 0.15, expression: 0.5, source: 'glottal' },
+  narrator: { pitch: 98, speed: 1, tract: 1, breath: 0.15, expression: 0.5, source: 'glottal' },
   bright: { pitch: 200, speed: 1, tract: 0.86, breath: 0.25, expression: 0.55, source: 'glottal' },
   deep: { pitch: 78, speed: 0.92, tract: 1.12, breath: 0.1, expression: 0.35, source: 'glottal' },
   robot: { pitch: 100, speed: 1, tract: 1, breath: 0, expression: 0, source: 'saw' },
@@ -22,7 +22,7 @@ const SCHEMA = {
   text: text('Hello.', 2000, 'What to say. {K AE1 T} gives exact sounds'),
   preset: choice('narrator', ['narrator', 'bright', 'deep', 'robot', 'whisper'], 'Who is speaking. Sets the options below'),
   source: choice('glottal', SOURCES, 'The raw sound that is shaped into words, or any Acai sound'),
-  pitch: num(108, 40, 500, 'Middle pitch of the voice', 'Hz'),
+  pitch: num(98, 40, 500, 'Middle pitch of the voice', 'Hz'),
   speed: num(1, 0.5, 2, 'Times normal speed'),
   tract: num(1, 0.7, 1.4, 'Size of the speaker: 0.8 is a child, 1.2 a giant'),
   breath: num(0.15, 0, 1, 'Clear to breathy'),
@@ -65,7 +65,9 @@ const say = (options: SayOptions): Sound => {
     kind: 'sound', name: 'voice.say', duration: planned.seconds, trim: 3, room: 0.25,
     render: ({ seed }) => {
       const { source, dull } = sourceOf(manner.source, manner, seed)
-      return { ...speak(planned, manner, source, seed), ...(dull ? { dull } : {}) }
+      // The glottal voice breathes by itself, in time with its pulses.
+      const shape = manner.source === 'glottal' ? { ...manner, breath: 0 } : manner
+      return { ...speak(planned, shape, source, seed), ...(dull ? { dull } : {}) }
     },
   }
 }

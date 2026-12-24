@@ -31,6 +31,12 @@ describe('pronunciation', () => {
     const r = readText('Is it ready? Yes, it is. What next?')
     expect(r.phrases.map((p) => [p.words.length, p.end])).toEqual([[3, 'rise'], [1, 'comma'], [2, 'fall'], [2, 'fall']])
   })
+  it('takes long sentences in parts, breaking where a new thought starts', () => {
+    const r = readText('The children laughed while the puppy chased its tail.')
+    expect(r.phrases.map((p) => [p.words.map((w) => w.text).join(' '), p.end])).toEqual([['the children laughed while the puppy chased its tail', 'fall']])
+    const long = readText('The young children laughed out loud while the puppy chased its tail.')
+    expect(long.phrases.map((p) => [p.words[0]!.text, p.end])).toEqual([['the', 'link'], ['while', 'fall']])
+  })
   it('reports characters it cannot read and empty text', () => {
     expect(readText('!!').phrases).toEqual([])
     expect(readText('hello 世界').unread).toEqual(['世界'])
@@ -73,6 +79,16 @@ describe('speech', () => {
     const slow = voice.say({ text: 'One, two, three.', speed: 0.7 }), fast = voice.say({ text: 'One, two, three.', speed: 1.4 })
     expect(slow.duration).toBeGreaterThan(fast.duration * 1.6)
     expect(Math.abs(slow.render({ seed: 1 }).left.length / 48000 - slow.duration)).toBeLessThan(0.001)
+  })
+  it('says a sound shared by two words once', () => {
+    const seconds = (text: string) => voice.say({ text }).duration
+    expect(seconds('{B IH1 G} {G EY1 M}')).toBeLessThan(seconds('{B IH1 G} {D EY1 M}') - 0.02)
+  })
+  it('moves its pitch with expression, and not at all without', () => {
+    const at = (expression: number) => { const a = spoken({ text: 'My mother may remain.', pitch: 120, expression }); return [0.2, 0.45, 0.7, 0.9].map((x) => { const t = a.slice(Math.floor(a.length * x) - 3600, Math.floor(a.length * x) + 3600); return peakFreq({ left: t, right: t }, 70, 200) }) }
+    const spread = (x: number[]) => Math.max(...x) / Math.min(...x)
+    expect(spread(at(0))).toBeLessThan(1.04)
+    expect(spread(at(0.5))).toBeGreaterThan(1.2)
   })
   it('is the same every time', () => expect(spoken({ text: 'Again.' })).toEqual(spoken({ text: 'Again.' })))
   it('voice() makes a whole file at -16 LUFS that lints clean, for every preset', () => {

@@ -21,8 +21,12 @@ interface Sounded {
   stress: number
   /** dB */
   soft: number
+  /** Size of the pitch accent on a strong word, about 1. */
+  accent: number
   pause?: boolean
 }
+
+interface End { at: number; end: Phrase['end']; from: number }
 
 export interface Manner {
   /** Hz */
@@ -44,18 +48,28 @@ const isPlain = (s: Sounded | undefined): boolean => s?.consonant?.kind === 'sto
 const isHard = (s: Sounded | undefined): boolean => s?.consonant !== undefined && s.consonant.kind !== 'glide' && s.consonant.kind !== 'breath'
 const isOpen = (s: Sounded | undefined): boolean => s !== undefined && !s.pause && (s.vowel || s.consonant!.kind === 'glide')
 
+/** A number from 0 to 1 that is always the same for the same word, so that no two words are stressed quite alike. */
+const quirk = (word: string, place: number): number => {
+  let h = 2166136261 + place * 97
+  for (const c of word) h = Math.imul(h ^ c.charCodeAt(0), 16777619)
+  return ((h ^ (h >>> 13)) >>> 0) / 2 ** 32
+}
+
 /** Give every phoneme its length and place. */
-const timing = (phrases: readonly Phrase[], speed: number): { sounds: Sounded[]; ends: { at: number; end: Phrase['end']; from: number }[]; seconds: number } => {
-  const sounds: Sounded[] = [], ends: { at: number; end: Phrase['end']; from: number }[] = []
+const timing = (phrases: readonly Phrase[], speed: number): { sounds: Sounded[]; ends: End[]; seconds: number } => {
+  const sounds: Sounded[] = [], ends: End[] = []
+  speed *= 1.12 // the lengths in the tables are from careful speech
   let now = 0.03
   phrases.forEach((phrase, p) => {
     const first = sounds.length, began = now
-    const flat = phrase.words.flatMap((w, wi) => w.phones.map((phone, i) => ({ phone, i, w, wi, last: i === w.phones.length - 1 })))
+    // A sound that ends one word and starts the next is said once, a little longer.
+    const flat = phrase.words.flatMap((w, wi) => w.phones.map((phone, i) => ({ phone, i, w, wi, long: false })))
+      .filter((f, i, all) => { const twin = all[i + 1]?.phone === f.phone && !/\d$/.test(f.phone); if (twin) all[i + 1]!.long = true; return !twin })
     const lastVowel = flat.reduce((m, f, i) => (/\d$/.test(f.phone) ? i : m), 0)
     flat.forEach((f, k) => {
       const base = f.phone.replace(/\d$/, ''), mark = Number(/\d$/.exec(f.phone)?.[0] ?? 0)
       const before = flat[k - 1], after = flat[k + 1]
-      const late = k >= lastVowel ? (phrase.end === 'comma' ? 1.25 : 1.4) : 1
+      const late = k >= lastVowel ? { fall: 1.4, rise: 1.4, comma: 1.3, link: 1.15 }[phrase.end] : 1
       const bare = (x: typeof f | undefined): string => x?.phone.replace(/\d$/, '') ?? ''
       const vowelAfter = after !== undefined && /\d$/.test(after.phone), vowelBefore = before !== undefined && /\d$/.test(before.phone)
       if (Object.hasOwn(VOWELS, base)) {
@@ -69,15 +83,16 @@ const timing = (phrases: readonly Phrase[], speed: number): { sounds: Sounded[];
         const next = after === undefined ? undefined : CONSONANTS[bare(after)]
         if (next !== undefined && after!.wi === f.wi && !vowelAfter) scale *= next.kind === 'stop' || next.kind === 'fricative' || next.kind === 'affricate' ? (next.voiced ? 1.12 : 0.7) : 0.92
         const ms = Math.max(least * 0.8, least + (usual * scale - least))
-        sounds.push({ phone: base, vowel: true, from: vowel.from, to: vowel.to, width: vowel.width, hold: ms / 1000 / speed, release: 0, start: 0, stress: light ? 0 : f.w.strong ? 2 : 1, soft: light ? -2.5 : f.w.strong ? 0 : -1 })
+        sounds.push({ phone: base, vowel: true, from: vowel.from, to: vowel.to, width: vowel.width, hold: ms / 1000 / speed, release: 0, start: 0, stress: light ? 0 : f.w.strong ? 2 : 1, soft: light ? -3 : f.w.strong ? 0 : -1.5, accent: f.w.strong ? 0.75 + 0.5 * quirk(f.w.text, f.wi) : 0 })
         return
       }
       const c = CONSONANTS[base]!
       const nextMark = vowelAfter ? Number(/\d$/.exec(after!.phone)![0]) : 0
       // A quick tap, as in "water".
-      const tap = (base === 'T' || base === 'D') && (vowelBefore || bare(before) === 'R') && vowelAfter && nextMark === 0 && after!.wi === f.wi && before!.wi === f.wi
+      const tap = (base === 'T' || base === 'D') && (vowelBefore || (bare(before) === 'R' && before!.wi === f.wi && after?.wi === f.wi)) && vowelAfter && (after!.wi === f.wi ? nextMark === 0 && f.i > 0 : before!.wi === f.wi)
       const cluster = (after !== undefined && !vowelAfter && after.wi === f.wi) || (before !== undefined && !vowelBefore && before.wi === f.wi)
       let ms = Math.max(c.ms[1], c.ms[0] * (cluster ? 0.8 : 1) * (f.i === 0 ? 1.05 : 0.9)) * (k > lastVowel ? (c.kind === 'nasal' || c.kind === 'glide' ? 1.5 : 1.15) : 1)
+      if (f.long) ms *= 1.3
       let release = 0
       if (tap) ms = 28
       else if (c.kind === 'stop') {
@@ -88,10 +103,10 @@ const timing = (phrases: readonly Phrase[], speed: number): { sounds: Sounded[];
         else if (!opens) release = after === undefined ? 45 : 18
         else release = afterS ? [12, 18, 24][place]! : [48, 58, 65][place]! * (f.i === 0 || nextMark > 0 ? 1 : 0.7)
       } else if (c.kind === 'affricate') {
-        release = c.voiced ? 50 : 75
+        release = c.release!
         ms -= 25
       }
-      sounds.push({ phone: tap ? 'DX' : base, vowel: false, from: c.at, to: c.at, width: c.width, consonant: c, hold: ms / 1000 / speed, release: release / 1000 / Math.sqrt(speed), start: 0, stress: 0, soft: 0 })
+      sounds.push({ phone: tap ? 'DX' : base, vowel: false, from: c.at, to: c.at, width: c.width, consonant: c, hold: ms / 1000 / speed, release: release / 1000 / Math.sqrt(speed), start: 0, stress: 0, soft: 0, accent: 0 })
     })
     // The l of "ball" is darker than the l of "lamp".
     for (let i = first; i < sounds.length; i++) if (sounds[i]!.phone === 'L' && !(sounds[i + 1]?.vowel ?? false)) sounds[i] = { ...sounds[i]!, from: [430, 820, 2700], to: [430, 820, 2700] }
@@ -100,9 +115,9 @@ const timing = (phrases: readonly Phrase[], speed: number): { sounds: Sounded[];
       now += sounds[i]!.hold + sounds[i]!.release
     }
     ends.push({ at: now, end: phrase.end, from: began })
-    if (p < phrases.length - 1) {
+    if (p < phrases.length - 1 && phrase.end !== 'link') {
       const hold = (phrase.end === 'comma' ? 0.2 : 0.4) / speed
-      sounds.push({ phone: '', vowel: false, from: [500, 1500, 2500], to: [500, 1500, 2500], width: [100, 100, 150], hold, release: 0, start: now, stress: 0, soft: 0, pause: true })
+      sounds.push({ phone: '', vowel: false, from: [500, 1500, 2500], to: [500, 1500, 2500], width: [100, 100, 150], hold, release: 0, start: now, stress: 0, soft: 0, accent: 0, pause: true })
       now += hold
     }
   })
@@ -133,7 +148,7 @@ const border = (a: Sounded | undefined, b: Sounded | undefined): Three | null =>
 const ease = (x: number): number => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, x)))
 
 const STEP = 48 // controls change every millisecond
-interface Controls { count: number; pitch: Float64Array; voice: Float64Array; air: Float64Array; f: Float64Array[]; b: Float64Array[]; nose: Float64Array }
+interface Controls { count: number; pitch: Float64Array; voice: Float64Array; air: Float64Array; f: Float64Array[]; b: Float64Array[]; nose: Float64Array; /** 0 to 1: how hard the voice is pushed. */ effort: Float64Array }
 
 const smooth = (x: Float64Array, reach: number): Float64Array => {
   const out = new Float64Array(x.length)
@@ -144,24 +159,37 @@ const smooth = (x: Float64Array, reach: number): Float64Array => {
   return out
 }
 
-/** Pitch over time in semitones: a slow fall, a rise on every strong word, and a tune at the end. */
-const melody = (sounds: Sounded[], ends: { at: number; end: Phrase['end']; from: number }[], count: number): Float64Array => {
-  const points: [number, number][] = []
+/** How a phoneme itself nudges the pitch, in semitones: closed vowels sit higher, and a blocked throat slows the folds. */
+const nudge = (s: Sounded): number => (s.vowel ? (s.from[0] < 350 ? 0.5 : s.from[0] > 600 ? -0.4 : 0) : s.consonant?.voiced && isHard(s) && s.consonant.kind !== 'nasal' ? -1 : 0)
+
+/** Pitch over time in semitones: a slow fall, a hump on every strong word, and a tune at the end. */
+const melody = (sounds: Sounded[], ends: End[], count: number): Float64Array => {
+  const points: [number, number][] = [], small = new Float64Array(count)
+  let opening = 0 // parts of one sentence start lower and lower
   for (const { at, end, from } of ends) {
-    const fall = (t: number) => 1.5 - (3 * (t - from)) / Math.max(1.2, at - from)
+    const top = 1.8 - opening * 0.7, line = (t: number) => top - (3 * (t - from)) / Math.max(1.2, at - from)
     const own = sounds.filter((s) => s.vowel && s.start >= from && s.start < at)
     const strong = own.filter((s) => s.stress === 2), last = strong.at(-1) ?? own.at(-1)
-    points.push([from, fall(from)])
-    own.forEach((s) => {
-      const middle = s.start + s.hold * 0.4
-      if (s === last) {
-        if (end === 'rise') points.push([s.start, fall(s.start) - 2], [s.start + s.hold * 0.4, fall(middle) - 1])
-        else points.push([middle - s.hold * 0.15, fall(middle) + 3.5], [s.start + s.hold, fall(at) - (end === 'comma' ? 1 : 2.5)])
-      } else if (s.stress === 2) points.push([middle, fall(middle) + (s === strong[0] ? 4 : 2.8)])
-      else if (s.stress === 0) points.push([middle, fall(middle) - 0.5])
+    points.push([from, line(from) - 0.5])
+    strong.forEach((s, i) => {
+      if (s === last) return
+      const peak = s.start + s.hold * 0.7, size = (i === 0 ? 4.6 : 3.2 * 0.93 ** i) * s.accent
+      const next = strong[i + 1]!, room = next.start - s.start - s.hold
+      points.push([s.start - 0.03, line(s.start) + (i === 0 ? 0.3 : 0)], [peak, line(peak) + size])
+      if (room > 0.12) points.push([s.start + s.hold + Math.min(0.14, room * 0.6), line(peak) - 0.2])
     })
-    points.push([at, end === 'rise' ? 7 : end === 'comma' ? 0.5 : -5])
+    if (last !== undefined) {
+      const { start, hold, accent } = last, done = start + hold, tail = at - done > 0.15
+      if (end === 'rise') points.push([start, line(start) - 1.5], [start + hold * 0.45, line(start) - 1.8], [at, 7])
+      else {
+        points.push([start - 0.03, line(start) + 0.3], [start + hold * 0.35, line(start) + 4 * (accent || 0.8)])
+        if (end === 'fall') points.push([tail ? done + 0.04 : done, -3.6], [at, -5])
+        else points.push([done, line(done) - 1], [at + 0.001, end === 'comma' ? 1.8 : 0.2])
+      }
+    } else points.push([at, -3])
+    opening = end === 'comma' || end === 'link' ? opening + 1 : 0
   }
+  for (const s of sounds) for (let i = Math.round(s.start * 1000); i < Math.min(count, Math.round((s.start + s.hold + s.release) * 1000)); i++) small[i] = nudge(s)
   points.sort((a, b) => a[0] - b[0])
   const out = new Float64Array(count)
   let k = 0
@@ -171,14 +199,15 @@ const melody = (sounds: Sounded[], ends: { at: number; end: Phrase['end']; from:
     const [a, b] = [points[k]!, points[Math.min(points.length - 1, k + 1)]!]
     out[i] = a[1] + (b[1] - a[1]) * ease((t - a[0]) / Math.max(0.001, b[0] - a[0]))
   }
-  return smooth(out, 15)
+  const calm = smooth(small, 20)
+  return smooth(out, 12).map((v, i) => v + calm[i]!)
 }
 
-const controls = (sounds: Sounded[], ends: { at: number; end: Phrase['end']; from: number }[], seconds: number, m: Manner): Controls => {
+const controls = (sounds: Sounded[], ends: End[], seconds: number, m: Manner): Controls => {
   const count = Math.ceil((seconds * SAMPLE_RATE) / STEP) + 1
   const lane = (fill = 0) => new Float64Array(count).fill(fill)
   const f = [lane(500), lane(1500), lane(2500)], b = [lane(100), lane(100), lane(150)]
-  const voice = lane(), air = lane(), nose = lane()
+  const voice = lane(), air = lane(), nose = lane(), effort = lane(0.6)
   const each = (from: number, to: number, put: (i: number, t: number) => void): void => {
     for (let i = Math.max(0, Math.round(from * 1000)); i < Math.min(count, Math.round(to * 1000)); i++) put(i, i / 1000)
   }
@@ -209,7 +238,13 @@ const controls = (sounds: Sounded[], ends: { at: number; end: Phrase['end']; fro
       }
     })
     if (s.pause) return
-    const own = fromDb(s.soft + (s.consonant?.voice ?? 0))
+    // A breath runs out over a phrase, and a sentence dies away.
+    const part = ends.find((e) => s.start < e.at) ?? ends.at(-1)!, through = (s.start - part.from) / Math.max(0.8, part.at - part.from)
+    const own = fromDb(s.soft - 1.5 * through + (s.consonant?.voice ?? 0))
+    each(s.start, s.start + s.hold + s.release, (j, t) => {
+      const left = part.end === 'fall' ? Math.min(1, (part.at - t) / 0.18) : 1
+      effort[j] = Math.max(0, (0.72 + 0.045 * s.soft + 0.12 * (s.accent || 0) - 0.2 * through) * (0.35 + 0.65 * left))
+    })
     if (s.vowel || s.consonant!.kind === 'glide' || s.consonant!.kind === 'nasal' || (s.consonant!.kind === 'fricative' && s.consonant!.voiced)) {
       // After "p", "t" and "k" a glide starts as breath.
       each(s.start, s.start + s.hold, (j) => { voice[j] = own })
@@ -225,35 +260,55 @@ const controls = (sounds: Sounded[], ends: { at: number; end: Phrase['end']; fro
       if (s.consonant!.kind === 'stop' && s.consonant!.voiced) each(s.start + s.hold, s.start + s.hold + s.release, (j) => { voice[j] = isOpen(after) ? 0.6 : 0.1 })
     }
   })
+  // Voices start and stop softly.
+  for (const { at, from } of ends) {
+    each(from, from + 0.02, (j, t) => { voice[j]! *= ease((t - from) / 0.02) })
+    each(at - 0.11, at, (j, t) => { voice[j]! *= 0.04 + 0.96 * ease((at - t) / 0.11) })
+  }
   // Vowels next to m, n and ng pass a little through the nose.
   const nasal = smooth(nose, 20)
   const semis = melody(sounds, ends, count)
-  const pitch = Float64Array.from(semis, (s) => m.pitch * 2 ** ((s * m.expression * 2) / 12))
-  return { count, pitch, voice: smooth(voice, 5), air: smooth(air, 4), f: f.map((x) => smooth(x, 4)), b: b.map((x) => smooth(x, 5)), nose: nasal }
+  const pitch = Float64Array.from(semis, (s) => m.pitch * 2 ** ((s * m.expression * 3) / 12))
+  return { count, pitch, voice: smooth(voice, 5), air: smooth(air, 4), f: f.map((x) => smooth(x, 4)), b: b.map((x) => smooth(x, 5)), nose: nasal, effort: smooth(effort, 25) }
 }
 
 /** Turns pitch over time into the raw buzz a mouth can shape. */
-export type Source = (pitch: (sample: number) => number, length: number, seed: number) => Float32Array
+export type Source = (pitch: (sample: number) => number, length: number, seed: number, effort?: (sample: number) => number) => Float32Array
 
-/** Puffs of air through the vocal folds. */
-export const glottal = (breath: number): Source => (pitch, length, seed) => {
-  const out = new Float32Array(length), random = rng(seed)
-  const open = 0.55 + 0.25 * breath, dull = 1 - Math.exp((-2 * Math.PI * (5200 - 3600 * breath)) / SAMPLE_RATE)
-  let phase = 0, low = 0, waver = 0, wander = 0
+/**
+ * Puffs of air through the vocal folds. No two puffs are quite the same length or strength, a harder push is brighter,
+ * a weak one is breathy and uneven, and the breath comes in puffs too: a steady hiss would sound like a second person.
+ */
+export const glottal = (breath: number): Source => (pitch, length, seed, effort = () => 0.6) => {
+  const out = new Float32Array(length), random = rng(seed), air = rng(subSeed(seed, 7))
+  const cut = (hz: number) => 1 - Math.exp((-2 * Math.PI * hz) / SAMPLE_RATE)
+  let phase = 0, low = 0, waver = 0, wander = 0, uneven = 1, strength = 1, open = 0.6, dull = cut(5000), hush = 0.03, a1 = 0, was = 0
   for (let i = 0; i < length; i++) {
-    if (i % 480 === 0) wander = (random() - 0.5) * 0.016
-    waver += (wander - waver) * 0.002
-    const step = (pitch(i) * (1 + waver)) / SAMPLE_RATE
+    if (i % 2400 === 0) wander = (random() - 0.5) * 0.03
+    waver += (wander - waver) * 0.0006
+    const step = (pitch(i) * (1 + waver) * uneven) / SAMPLE_RATE
     phase += step
-    if (phase >= 1) phase -= 1
+    if (phase >= 1) {
+      phase -= 1
+      const push = effort(i), weak = Math.max(0, 0.45 - push) / 0.45
+      uneven = 1 + (random() - 0.5) * (0.012 + 0.07 * weak)
+      strength = 1 + (random() - 0.5) * (0.07 + 0.25 * weak)
+      open = Math.min(0.9, 0.62 + 0.25 * breath - 0.14 * (push - 0.5))
+      dull = cut((5600 - 3800 * breath) * (0.5 + 0.7 * push))
+      hush = 0.02 + 0.35 * breath + 0.05 * weak
+    }
     const x = phase / open
     let v = x < 1 ? 2 * x - 3 * x * x : 0
     // Round the corner where the folds snap shut, so that it does not ring back as wrong notes.
     const past = (phase - open) / step
     if (past >= -1 && past < 0) v += 0.5 * (1 + past) ** 2
     else if (past >= 0 && past < 1) v -= 0.5 * (1 - past) ** 2
-    low += (v - low) * dull
-    out[i] = low
+    low += (v * strength - low) * dull
+    const n = air() * 2 - 1
+    a1 += (n - a1) * 0.4
+    const gust = a1 - was
+    was += (a1 - was) * 0.08
+    out[i] = low + gust * hush * (x < 1 ? 0.3 + Math.sin(Math.PI * x) : 0.3)
   }
   return out
 }
@@ -275,17 +330,17 @@ const hiss = (out: Float32Array, at: number, seconds: number, rise: number, fall
   const gain = level / Math.sqrt(energy / n + 1e-12)
   for (let i = 0; i < n && start + i < out.length; i++) {
     const t = i / SAMPLE_RATE
-    if (start + i >= 0) out[start + i]! += raw[i]! * gain * ease(t / rise) * ease((seconds - t) / fall) * (buzz ? 0.6 + 0.4 * buzz(start + i) : 1)
+    if (start + i >= 0) out[start + i]! += raw[i]! * gain * ease(t / rise) * ease((seconds - t) / fall) * (buzz ? 0.55 + 0.9 * buzz(start + i) : 1)
   }
 }
 
-export interface Plan { sounds: Sounded[]; ends: { at: number; end: Phrase['end']; from: number }[]; seconds: number }
+export interface Plan { sounds: Sounded[]; ends: End[]; seconds: number }
 export const plan = (phrases: readonly Phrase[], speed: number): Plan => timing(phrases, speed)
 
 /** Speak. The source goes in raw; the mouth, the hisses and the timing make it words. */
 export const speak = ({ sounds, ends, seconds }: Plan, m: Manner, source: Source, seed: number): Stereo => {
   const c = controls(sounds, ends, seconds, m), length = samples(seconds)
-  const raw = source((i) => c.pitch[Math.min(c.count - 1, Math.floor(i / STEP))]!, length, subSeed(seed, 1))
+  const raw = source((i) => c.pitch[Math.min(c.count - 1, Math.floor(i / STEP))]!, length, subSeed(seed, 1), (i) => c.effort[Math.min(c.count - 1, Math.floor(i / STEP))]!)
   let power = 0
   for (const v of raw) power += v * v
   const even = 0.35 / Math.sqrt(power / length + 1e-12)
@@ -330,6 +385,10 @@ export const speak = ({ sounds, ends, seconds }: Plan, m: Manner, source: Source
   let vowel = 0, n = 0
   for (const s of sounds) if (s.vowel && s.stress > 0) for (let i = samples(s.start); i < samples(s.start + s.hold); i++) { vowel += out[i]! ** 2; n++ }
   const loud = n > 0 ? Math.sqrt(vowel / n) : 0.1
+  // Air through a buzzing throat comes in puffs.
+  const wave = new Float32Array(length)
+  for (let i = 0, phase = 0; i < length; i++) { phase += c.pitch[Math.min(c.count - 1, Math.floor(i / STEP))]! / SAMPLE_RATE; wave[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * phase) }
+  const pulse = (i: number): number => wave[Math.min(length - 1, Math.max(0, i))]!
   sounds.forEach((s, i) => {
     const noise = s.consonant?.noise
     if (noise === undefined || s.phone === 'DX') return
@@ -348,7 +407,11 @@ export const speak = ({ sounds, ends, seconds }: Plan, m: Manner, source: Source
     } else if (s.consonant!.kind === 'affricate') {
       hiss(out, s.start + s.hold, 0.014, 0.0005, 0.01, level * 1.6, [[3800, 1.2, 1]], own + 1)
       hiss(out, s.start + s.hold, s.release, 0.002, 0.03, level, bands, own)
-    } else hiss(out, s.start - 0.008, s.hold + 0.016, 0.03, 0.025, level, bands, own)
+    } else { // The last hiss of a phrase dies away. Cut short, it is heard as a t.
+      const last = after === undefined || after.pause
+      const lap = 0.012, melt = Math.min(0.045, s.hold * 0.25 + lap)
+      hiss(out, s.start - lap, s.hold + (last ? 0.05 : lap * 2), melt, last ? 0.1 : melt, level, bands, own, s.consonant!.voiced ? pulse : undefined)
+    }
   })
   const st = silence(length)
   st.left.set(out)

@@ -80,14 +80,25 @@ const ASKS = new Set('who what when where why which how whose'.split(' '))
 const SIGNS: Record<string, string> = { '&': 'and', '+': 'plus', '=': 'equals', '@': 'at', '%': 'percent' }
 
 export interface Word { text: string; phones: string[]; /** Carries the tune of the phrase. */ strong: boolean }
-/** `fall` ends a statement, `rise` a yes or no question, `comma` goes on. */
-export interface Phrase { words: Word[]; end: 'fall' | 'rise' | 'comma' }
+/** `fall` ends a statement, `rise` a yes or no question, `comma` goes on after a pause, `link` goes on without one. */
+export interface Phrase { words: Word[]; end: 'fall' | 'rise' | 'comma' | 'link' }
 export interface Reading {
   phrases: Phrase[]
   /** Words said from their spelling alone. */
   guessed: { word: string; phones: string }[]
   /** Parts of the text that cannot be said. */
   unread: string[]
+}
+
+const JOINTS = new Set('and but or because while when where that which who with without for from in into on at to so if than as by after before under over behind near through until since around between'.split(' '))
+/** Long sentences are spoken in parts. Break one where a new part of the thought starts. */
+const breathe = (words: Word[]): Word[][] => {
+  const heavy = (part: Word[]): number => part.filter((w) => w.strong).length
+  for (let i = 4; i <= words.length - 3; i++) {
+    const [first, rest] = [words.slice(0, i), words.slice(i)]
+    if (JOINTS.has(rest[0]!.text) && !JOINTS.has(first.at(-1)!.text) && first.at(-1)!.strong && heavy(first) >= 2 && heavy(rest) >= 1) return [first, ...breathe(rest)]
+  }
+  return [words]
 }
 
 /** Turn text into phrases of phonemes. */
@@ -99,7 +110,8 @@ export const readText = (text: string): Reading => {
       const asks = mark.includes('?') && !sentence.slice(0, 2).some((w) => ASKS.has(w))
       const end = /[.!?\n]/.test(mark) ? (asks ? 'rise' : 'fall') : 'comma'
       if (!words.some((w) => w.strong)) words.at(-1)!.strong = true
-      out.phrases.push({ words, end })
+      for (const part of breathe(words)) out.phrases.push({ words: part, end: 'link' })
+      out.phrases.at(-1)!.end = end
       words = []
     }
     if (/[.!?\n]/.test(mark)) sentence = []

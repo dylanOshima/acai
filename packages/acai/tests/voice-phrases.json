@@ -1,5 +1,5 @@
 {
- "about": "Speech is tuned on the first list only. The second is for the final score. Written for this project, so a recognizer cannot know them by heart.",
+ "about": "Speech is tuned on the first list only. held_out was the final score of the first version. held_out_2 showed that ch and j were weak in the second, so held_out_3 is its final score. Written for this project, so a recognizer cannot know them by heart.",
  "tuning": [
   "Welcome to the garden behind our kitchen.",
   "Seven green boats are waiting near the bridge.",
@@ -23,5 +23,41 @@
   "Let me show you a much faster way to do this.",
   "Children laughed while the puppy chased its tail.",
   "Turn left at the church and follow the river."
+ ],
+ "held_out_2": [
+  "The judge read each page of the long letter aloud.",
+  "Would you like some orange juice with your breakfast?",
+  "Nothing beats a quiet evening by the fire.",
+  "The young singer chose a cheerful song for the show.",
+  "Both of them measured the thick cloth again.",
+  "Why did the train stop outside the village?",
+  "Put the heavy boxes on the shelf, then lock the garage.",
+  "A strange noise came from the engine this afternoon.",
+  "My cousin usually catches fish near the southern shore.",
+  "Every small change makes the picture a little clearer.",
+  "We watched the planes land while it was raining.",
+  "Give the drum track more punch and turn the voice up."
+ ],
+ "held_out_3": [
+  "The village school opens again on Thursday.",
+  "Would you rather have cheese or jam on your toast?",
+  "A large shadow moved across the kitchen wall.",
+  "My aunt teaches young children how to swim.",
+  "The captain changed his mind about the voyage.",
+  "Nobody noticed the broken window until noon.",
+  "Could you please pass me the sharp scissors?",
+  "Three white geese were sleeping under the bridge.",
+  "The museum has a room full of ancient jewelry.",
+  "Fold the paper in half and cut along the edge.",
+  "He whispered something funny to the girl beside him.",
+  "This recipe calls for butter, eggs and fresh ginger.",
+  "The bus was late, which made everybody angry.",
+  "Watch how the river bends around that big rock.",
+  "I would love to visit your new house in the south.",
+  "Her voice sounded calm, though her hands were shaking.",
+  "The hungry bear searched the bushes for berries.",
+  "Do these gloves belong to your older brother?",
+  "They built a tiny boat out of wood and string.",
+  "Sunlight poured through the dusty glass."
  ]
 }
