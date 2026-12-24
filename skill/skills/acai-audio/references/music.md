@@ -25,6 +25,17 @@ export default track({ bpm: 92, seed: 3, swing: 0.1 }, (t) => {
 })
 ```
 
+## Starting from the hype track
+
+`acai init <name> --kind hype` writes a finished 60 second track: intro, build, drop, break, build, bigger drop, last
+hit. Its settings are at the top. To make it the user's own, change the chords, the bass notes under them and
+the tune together, then the tempo. A comment in the file gives the second each section starts on, at 128 bpm.
+
+- **Shorter:** remove sections at the bottom. Keep a build before a drop; that contrast is where the energy comes from.
+- **Drop on a cut** at `cut` seconds: `bpm = bars before the drop * 240 / cut`, staying between about 120 and 150.
+  Add or remove bars of intro to get there.
+- **Harder:** more `grit` on the bass, more `punch` on the kick. **Lighter:** lower `brightness` on `wall`, or drop the claps.
+
 ## Writing it down
 
 - **Steps:** `x` hit, `X` accent, `o` soft, `.` rest. Sixteen make a bar of four beats. A pattern loops to
@@ -41,7 +52,7 @@ export default track({ bpm: 92, seed: 3, swing: 0.1 }, (t) => {
 
 Without a clear brief, these choices rarely go wrong:
 
-- **Tempo:** 70 to 85 calm, 90 to 110 warm and steady, 115 to 128 energetic, 130 and up urgent.
+- **Tempo:** 70 to 85 calm, 90 to 110 warm and steady, 115 to 140 energetic, above that urgent.
 - **Chords:** four, one per bar, looping. `<Am7 Fmaj7 C G>` hopeful; `<Cmaj7 Am7 Dm7 G7>` easy and warm;
   `<Cm7 Abmaj7 Eb Bb>` moody; `<Dm Bb Gm A>` tense. Put them in another key to suit the melody.
 - **Bass** plays the root of each chord, low: about `f1` to `e2`. Let some of its hits land with the kick.

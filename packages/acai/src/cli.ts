@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join, relative } from 'node:path'
 import { parseArgs, type ParseArgsConfig } from 'node:util'
 import { encodeWav } from '../../dsp/src/index'
@@ -11,7 +11,7 @@ import { suggest, type Field } from './options'
 
 const HELP = `acai ${pkg.version}: write sound as code, render it to WAV
 
-  acai init <name> [--kind k]       create <name>.acai.ts: a sound effect, a beat (track) or speech (voice)
+  acai init <name> [--kind k]       create <name>.acai.ts: sfx, track (a beat), voice, or hype (a 60 s backing track)
   acai lint <file> [--json]         check a sound file and its audio
   acai render <file> [-o out.wav]   check, then write a WAV
               [--stems] [--mp3]     also one WAV per sound, or an MP3 (needs ffmpeg)
@@ -107,9 +107,9 @@ const commands: Record<string, (argv: string[]) => Promise<number> | number> = {
   init(argv) {
     const { positionals, values } = args(argv, { kind: { type: 'string', default: 'sfx' } })
     const name = one(positionals, 'name, for example: acai init my-sound').replace(/\.acai\.ts$/, '')
-    if (!['sfx', 'track', 'voice'].includes(values.kind)) throw new Usage(`--kind is sfx, track or voice, not "${values.kind}".`)
+    if (!['sfx', 'track', 'voice', 'hype'].includes(values.kind)) throw new Usage(`--kind is sfx, track, voice or hype, not "${values.kind}".`)
     const file = `${name}.acai.ts`
-    const body = values.kind === 'voice' ? `import { voice } from 'acai-audio'
+    const body = values.kind === 'hype' ? readFileSync(new URL('./templates/hype.acai.ts', import.meta.url), 'utf8') : values.kind === 'voice' ? `import { voice } from 'acai-audio'
 
 // ${basename(name)}: see "acai list voice.say" for every option.
 export default voice({ text: 'Hello. This voice is made of code.', preset: 'narrator' })

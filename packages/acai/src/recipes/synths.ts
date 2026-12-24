@@ -115,6 +115,21 @@ export const synths = namespace('synths', {
     },
   })),
 
+  /** A wall of sound for the biggest moment. */
+  saws: instrument('synths.saws', 'Huge wide wall of sound, for chords and hooks in a drop', {
+    brightness: num(0.6, 0, 1, 'Dark to blazing'),
+    punch: num(0.5, 0, 1, 'Even to a sharp stab at the start'),
+    release: num(0.15, 0.03, 4, 'Time to die away', 'seconds'),
+  }, (o) => ({
+    release: o.release, trim: -6, room: 0.5,
+    play: ({ freq, seconds, seed }) => play({
+      freq, seed, seconds: seconds + o.release * RELEASED, q: 0.8, drive: 0.15,
+      voices: [-17, -9, -4, 0, 4, 10, 17].map((c, i) => ({ wave: 'saw' as const, ratio: cents(c), amp: [0.07, 0.1, 0.13, 0.24, 0.13, 0.1, 0.07][i]!, pan: [-0.9, 0.6, -0.3, 0, 0.3, -0.6, 0.9][i]! })),
+      cutoff: (t) => freq + between(900, 15000, o.brightness) * (between(1, 0.45, o.punch) + 0.9 * o.punch * Math.exp(-t / 0.09)),
+      level: envelope(0.003, 0.15, between(1, 0.6, o.punch), seconds, o.release),
+    }),
+  })),
+
   /** Electric piano. */
   keys: instrument('synths.keys', 'Electric piano, for chords and melodies', {
     brightness: BRIGHT,

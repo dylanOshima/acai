@@ -14,6 +14,7 @@ export default sfx({ seed: 1 }, (s) => {
 ```
 
 ```sh
+acai init hello                # start a file; --kind track, voice or hype for the others
 acai render hello.acai.ts      # check, then write hello.wav
 acai inspect hello.acai.ts     # picture and measurements
 acai compare hello.acai.ts recording.wav   # how it differs from a real recording (needs ffmpeg)

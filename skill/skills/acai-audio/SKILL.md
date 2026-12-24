@@ -12,16 +12,15 @@ command check it, read the measurements, and hand the file over for a person to 
 ## 1. Check the command
 
 ```sh
-acai --version    # this skill needs 0.4.0 or later
+acai --version    # this skill needs 0.5.0 or later
 ```
 
 If `acai` is not on the PATH, try `npx --no-install acai --version` in the project, and use that form
 from then on. If it is missing or older, stop and give the user this. Do not install it unasked, and
 do not make the sound with another tool instead: they would get something they cannot edit this way.
 
-> Acai needs Node 22.18 or later and the `acai-audio` package. It is not on npm yet. In a copy of the Acai
-> repository, run `pnpm install`, `pnpm --filter acai-audio build`, then `pnpm pack` inside
-> `packages/acai`, and install the file that makes: `npm install -g ./acai-audio-<version>.tgz`.
+> Acai needs Node 22.18 or later. Install it with:
+> `npm install -g https://github.com/dylanOshima/acai/releases/download/v0.5.0/acai-audio-0.5.0.tgz`
 
 ## 2. Pick the kind and read its guide
 
@@ -29,6 +28,7 @@ do not make the sound with another tool instead: they would get something they c
 |---|---|---|
 | Sound effects, audio for a video cut or an interface | `acai init <name>` | [references/sfx.md](references/sfx.md) |
 | A beat, a loop, background music, a score | `acai init <name> --kind track` | [references/music.md](references/music.md) |
+| Hype: a launch, trailer or montage | `acai init <name> --kind hype` | [references/music.md](references/music.md) |
 | Speech, a robot, a sound that talks | `acai init <name> --kind voice` | [references/voice.md](references/voice.md) |
 | Their own recorded hit, editable | `acai trace <recording>` | [references/sfx.md](references/sfx.md) |
 

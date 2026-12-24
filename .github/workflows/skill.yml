@@ -1,0 +1,16 @@
+name: Skill
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  publish:
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dylanOshima/skillz@e28be9fefece1eb0e35d3463c25c790cbae1a1e9 # v1
+        with:
+          mode: publish

@@ -107,6 +107,12 @@ describe('tracks', () => {
 })
 
 describe('speech', () => {
+  it('init --kind hype writes the whole template, and it lints clean', () => {
+    expect(acai('init', 'loud', '--kind', 'hype').code).toBe(0)
+    expect(JSON.parse(acai('lint', 'loud.acai.ts', '--json').out)).toEqual([])
+    const seen = JSON.parse(acai('inspect', 'loud.acai.ts', '--json').out) as { sections: { name: string; start: number }[] }
+    expect(seen.sections.filter((s) => s.name.startsWith('drop')).map((s) => s.start)).toEqual([15, 45])
+  })
   it('init --kind voice writes a file that lints clean', () => {
     expect(acai('init', 'talk', '--kind', 'voice').code).toBe(0)
     expect(JSON.parse(acai('lint', 'talk.acai.ts', '--json').out)).toEqual([])
@@ -173,9 +179,9 @@ describe('other commands', () => {
     const one = acai('list', 'bell.ding').out
     for (const s of ['pitch', '200 to 6000 Hz', 'default 1760']) expect(one).toContain(s)
     expect(acai('list', 'bell.dong')).toMatchObject({ code: 1 })
-    expect(JSON.parse(acai('list', '--json').out)).toHaveLength(29)
+    expect(JSON.parse(acai('list', '--json').out)).toHaveLength(30)
   })
-  it('prints its version', () => expect(acai('--version').out.trim()).toBe('0.4.0'))
+  it('prints its version', () => expect(acai('--version').out.trim()).toBe('0.5.0'))
   it('explains a wrong command, a missing file and an unknown flag', () => {
     for (const args of [['rendr'], ['render'], ['render', 'missing.acai.ts'], ['render', 'ding.acai.ts', '--stemz'], ['init', 'x', '--kind', 'opera']]) {
       const r = acai(...args)
