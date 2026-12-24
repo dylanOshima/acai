@@ -90,5 +90,11 @@ export default voice({ text: 'Welcome back.', preset: 'narrator' })
 - The voice is understandable and synthetic. It does not imitate real people.
 - `wav(path)` also places a recording in any sound file. The path starts from that file's folder.
 
-From a program: `loadScore`, `checkFile`, `render`, `lintAudio`, `inspect` and `drawPng` are
+## Licence
+
+MIT. The code and data it includes are listed in [THIRD-PARTY.md](THIRD-PARTY.md).
+
+## From a program
+
+`loadScore`, `checkFile`, `render`, `lintAudio`, `inspect` and `drawPng` are
 exported from the same package.

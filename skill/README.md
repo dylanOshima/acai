@@ -7,6 +7,8 @@ Teaches a coding agent to make sound effects, music and synthetic voices with th
 - `corepack pnpm check:skill` lints every example in it, and checks the recipe names, links and version.
 - `skillz build --config skillz.yaml --output .skillz/build` builds both versions, from the repository root.
 
+MIT licensed.
+
 ## Install from a local build
 
 First the engine, from the repository root:

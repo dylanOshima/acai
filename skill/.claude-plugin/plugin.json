@@ -1,5 +1,6 @@
 {
   "name": "acai",
   "version": "0.1.0",
+  "license": "MIT",
   "description": "Make sound effects, music and synthetic voices by writing code, rendered to WAV with the acai command."
 }
