@@ -20,7 +20,7 @@ from then on. If it is missing or older, stop and give the user this. Do not ins
 do not make the sound with another tool instead: they would get something they cannot edit this way.
 
 > Acai needs Node 22.18 or later. Install it with:
-> `npm install -g https://github.com/dylanOshima/acai/releases/download/v0.5.0/acai-audio-0.5.0.tgz`
+> `npm install -g acai-audio`
 
 ## 2. Pick the kind and read its guide
 

@@ -1,7 +1,18 @@
 {
   "name": "acai-audio",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Sound as code: write TypeScript, render sound effects, music and speech to WAV.",
+  "keywords": [
+    "audio",
+    "sound-effects",
+    "music",
+    "synthesizer",
+    "text-to-speech",
+    "sound-design",
+    "wav",
+    "cli"
+  ],
+  "homepage": "https://github.com/dylanOshima/acai#readme",
   "license": "MIT",
   "repository": {
     "type": "git",

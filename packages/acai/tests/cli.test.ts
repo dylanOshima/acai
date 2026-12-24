@@ -181,7 +181,7 @@ describe('other commands', () => {
     expect(acai('list', 'bell.dong')).toMatchObject({ code: 1 })
     expect(JSON.parse(acai('list', '--json').out)).toHaveLength(30)
   })
-  it('prints its version', () => expect(acai('--version').out.trim()).toBe('0.5.0'))
+  it('prints its version', () => expect(acai('--version').out.trim()).toBe('0.5.1'))
   it('explains a wrong command, a missing file and an unknown flag', () => {
     for (const args of [['rendr'], ['render'], ['render', 'missing.acai.ts'], ['render', 'ding.acai.ts', '--stemz'], ['init', 'x', '--kind', 'opera']]) {
       const r = acai(...args)

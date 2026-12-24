@@ -18,7 +18,7 @@ First the engine, from the repository root:
 ```sh
 corepack pnpm install && corepack pnpm --filter acai-audio build
 (cd packages/acai && corepack pnpm pack)
-npm install -g ./packages/acai/acai-audio-0.5.0.tgz
+npm install -g ./packages/acai/acai-audio-0.5.1.tgz
 ```
 
 Then the skill, for either agent:

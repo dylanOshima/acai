@@ -4,6 +4,12 @@ Write a sound, a piece of music or speech as a short TypeScript file and render 
 and programs that want audio from code: the recipes are balanced by default, the same file always gives the
 same audio, and `acai lint` explains problems in text.
 
+```sh
+npm install -g acai-audio
+```
+
+[Listen to samples, or set it up with your coding agent](https://github.com/dylanOshima/acai#readme).
+
 ```ts
 import { sfx, keyboard, bell } from 'acai-audio'
 

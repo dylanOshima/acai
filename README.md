@@ -39,8 +39,8 @@ It is open source: https://github.com/dylanOshima/acai
 
 1. Check that Node is 22.18 or later. If it is not, tell me and stop.
 2. Install the command:
-   npm install -g https://github.com/dylanOshima/acai/releases/download/v0.5.0/acai-audio-0.5.0.tgz
-   Then check that "acai --version" prints 0.5.0.
+   npm install -g acai-audio
+   Then check that "acai --version" prints 0.5.1 or later.
 3. Install the skill for the agent you are:
    - Claude Code:
      claude plugin marketplace add dylanOshima/acai@skillz-build
@@ -67,7 +67,7 @@ and voices and edited existing tracks, but declined to write new music. Claude d
 ## Use it yourself
 
 ```sh
-npm install -g https://github.com/dylanOshima/acai/releases/download/v0.5.0/acai-audio-0.5.0.tgz
+npm install -g acai-audio
 
 acai init my-video --kind hype     # start from the hype track; also sfx, track or voice
 acai render my-video.acai.ts       # check it, then write my-video.wav
