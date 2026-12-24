@@ -40,6 +40,8 @@ A second render costs seconds. Ask only when a wrong guess would waste the user'
 
 ## 3. Write it
 
+- Work in the user's current folder, or where their project keeps audio, not in a temporary folder. They will
+  want both files later.
 - Look options up with `acai list` and `acai list <recipe>`. Those are the facts for the installed
   version; do not guess names or ranges.
 - Start from a recipe at its default settings, then change only what the request calls for. Defaults
