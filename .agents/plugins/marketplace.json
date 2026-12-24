@@ -1,0 +1,12 @@
+{
+  "name": "acai-skillz",
+  "plugins": [
+    {
+      "name": "acai",
+      "source": {
+        "path": "./codex",
+        "source": "local"
+      }
+    }
+  ]
+}

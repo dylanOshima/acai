@@ -1,0 +1,13 @@
+{
+  "name": "acai-skillz",
+  "owner": {
+    "name": "Skillz"
+  },
+  "plugins": [
+    {
+      "description": "Make sound effects, music and synthetic voices by writing code, rendered to WAV with the acai command.",
+      "name": "acai",
+      "source": "./claude"
+    }
+  ]
+}

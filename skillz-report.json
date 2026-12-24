@@ -1,0 +1,25 @@
+{
+  "version": 2,
+  "source": "claude",
+  "targets": [
+    "claude",
+    "codex"
+  ],
+  "source_commit": "07173cad0324195f09f80bdc7d9e66d48f7565f6",
+  "action_ref": "",
+  "per_target": [
+    {
+      "harness": "claude",
+      "compatibility": "portable",
+      "degraded_features": [],
+      "diagnostics": []
+    },
+    {
+      "harness": "codex",
+      "compatibility": "portable",
+      "degraded_features": [],
+      "diagnostics": []
+    }
+  ],
+  "checksums": "SHA256SUMS"
+}

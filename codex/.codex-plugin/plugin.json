@@ -1,0 +1,6 @@
+{
+  "description": "Make sound effects, music and synthetic voices by writing code, rendered to WAV with the acai command.",
+  "name": "acai",
+  "skills": "./skills",
+  "version": "0.1.0"
+}
